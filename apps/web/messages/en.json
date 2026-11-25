@@ -26,6 +26,8 @@
     "filter": "Category",
     "viewCart": "View cart",
     "exploreCategories": "Explore categories",
+    "previousCategories": "Previous categories",
+    "nextCategories": "Next categories",
     "pauseRotation": "Pause rotation",
     "resumeRotation": "Resume rotation",
     "viewCategory": "View {name}"
