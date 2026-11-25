@@ -27,7 +27,7 @@ pnpm --filter @magenis/api seed
 pnpm dev
 ```
 
-La semilla carga tres productos de muestra y crea el administrador inicial si están definidos `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Repetirla conserva los registros existentes. El panel se abre en `/admin/sign-in`.
+La semilla carga tres productos de muestra y crea el administrador inicial si están definidos `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Repetirla conserva los registros existentes. La entrada al panel es `/admin`. Una sesión administrativa abre Productos y cualquier otro visitante accede al formulario de ingreso administrativo.
 
 ## Estructura
 

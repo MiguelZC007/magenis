@@ -22,6 +22,7 @@ export const API_ENDPOINTS = {
     },
     categories: {
       list: route('GET', '/categories'),
+      previews: route('GET', '/categories/previews'),
       manage: route('GET', '/admin/categories'),
       save: route('POST', '/admin/categories'),
     },

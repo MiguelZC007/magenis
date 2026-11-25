@@ -5,6 +5,9 @@ export interface Category {
   name: string;
   slug: string;
 }
+export interface CategoryPreview extends Category {
+  products: Pick<Product, 'slug' | 'name' | 'image'>[];
+}
 export interface Product {
   id: string;
   slug: string;

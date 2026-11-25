@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
 import { API_ENDPOINTS, type AdminRow } from '@magenis/api-contract';
-import { authenticated, signOut } from '@/lib/api/session';
+import { authenticated } from '@/lib/api/session';
 import { ApiError } from '@/lib/api/request';
 import { Feedback } from '@/components/feedback';
 import { money } from '@/lib/money';
-import { Link, useRouter } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 import { QuotationList } from '../orders/quotation-list';
 
-import { panelSections, type Section } from './sections';
+import { type Section } from './sections';
 import { Editor } from './editor';
 const lists = {
   categories: API_ENDPOINTS.catalog.categories.manage,
@@ -23,17 +23,12 @@ const lists = {
 } as const;
 export function Panel({ section }: { section: Section }) {
   const t = useTranslations(),
-    locale = useLocale(),
-    router = useRouter();
+    locale = useLocale();
   const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null),
     [revision, setRevision] = useState(0),
     [filter, setFilter] = useState('');
-  const [open, setOpen] = useState(false),
-    [rows, setRows] = useState<AdminRow[] | null>(null),
+  const [rows, setRows] = useState<AdminRow[] | null>(null),
     [error, setError] = useState<unknown>(null);
-  useEffect(() => {
-    setOpen(window.matchMedia('(min-width:721px)').matches);
-  }, []);
   useEffect(() => {
     let active = true;
     setRows(null);
@@ -52,42 +47,6 @@ export function Panel({ section }: { section: Section }) {
   }, [section, revision]);
   return (
     <div className="panel">
-      <div>
-        <Button
-          aria-expanded={open}
-          aria-label={t(open ? 'nav.closeMenu' : 'nav.openMenu')}
-          onClick={() => setOpen(!open)}
-        >
-          ☰
-        </Button>
-        {open && (
-          <aside className="sidebar" aria-label={t('nav.admin')}>
-            <Button aria-label={t('nav.closeMenu')} onClick={() => setOpen(false)}>
-              ×
-            </Button>
-            {panelSections.map((s) => (
-              <Link
-                key={s}
-                aria-current={section === s ? 'page' : undefined}
-                href={'/admin/' + s}
-                onClick={() => {
-                  if (window.innerWidth <= 720) setOpen(false);
-                }}
-              >
-                {t('panel.' + s)}
-              </Link>
-            ))}
-            <Button
-              onClick={async () => {
-                await signOut();
-                router.push('/admin/sign-in');
-              }}
-            >
-              {t('nav.signOut')}
-            </Button>
-          </aside>
-        )}
-      </div>
       {section === 'quotations' ? (
         <QuotationList admin />
       ) : (

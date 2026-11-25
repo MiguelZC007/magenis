@@ -21,14 +21,47 @@ test('Spanish default, catalog filters, identical product and cart across langua
   await expect(page.getByRole('heading', { name: 'My cart' })).toBeVisible();
   await expect(page.getByRole('spinbutton')).toHaveValue('1');
 });
-test('administration defaults to Spanish and keeps the section on language switch', async ({
+test('administration requires admin login and preserves the language', async ({
   page,
 }) => {
-  await page.goto('/admin/products');
+  await page.goto('/products');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Administración' }).click();
+  await expect(page).toHaveURL(/\/admin\/sign-in$/);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Magenis Store Administración' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Carrito', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('contentinfo')).toHaveCount(0);
+  await page.getByLabel('Correo electrónico').fill(process.env.TEST_ADMIN_EMAIL!);
+  await page.getByLabel('Contraseña').fill(process.env.TEST_ADMIN_PASSWORD!);
+  await page.getByRole('button', { name: 'Acceso administrativo' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/products');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Administración' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
   await page.getByRole('link', { name: 'English' }).click();
-  await expect(page).toHaveURL(/\/en\/admin\/products$/);
+  await expect(page).toHaveURL(/\/en\/admin$/);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Magenis Store Administration' })).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible();
+  const sidebar = page.getByRole('complementary', { name: 'Administration' });
+  const sections = sidebar.getByRole('navigation');
+  await sidebar.getByRole('button', { name: 'Close menu' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Open menu' })).toBeVisible();
+  await expect(sections.getByRole('link')).toHaveCount(8);
+  await expect(sections.locator('svg')).toHaveCount(8);
+  const categories = sections.getByRole('link', { name: 'Categories', exact: true });
+  await expect(categories).toHaveText('');
+  await categories.click();
+  await expect(categories).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Open menu' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await sidebar.getByRole('button', { name: 'Open menu' }).click();
+  await expect(categories).toHaveText('Categories');
+  await sections.getByRole('link', { name: 'Inventory' }).click();
+  await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Open menu' })).toBeVisible();
+
 });
 test('a customer submits a quotation and the seller approves from the English panel', async ({
   page,
@@ -74,13 +107,15 @@ test('a customer submits a quotation and the seller approves from the English pa
       await panel.getByLabel('Email address').fill(email!);
       await panel.getByLabel('Password').fill(password!);
       await panel.getByRole('button', { name: 'Administrator sign-in' }).click();
-      await expect(panel).toHaveURL(/\/en\/admin\/products$/);
+      await expect(panel).toHaveURL(/\/en\/admin$/);
       await panel.getByRole('link', { name: 'Quotations', exact: true }).click();
       const quote = panel.locator('article').filter({ hasText: 'Test ' + phone });
       await quote.getByRole('button', { name: 'Approve quotation' }).click();
       await expect(quote).toContainText('Approved');
       await page.reload();
       await expect(page.getByText(/Aprobada/)).toBeVisible();
+      await page.getByRole('contentinfo').getByRole('link', { name: 'Administración' }).click();
+      await expect(page).toHaveURL(/\/admin\/sign-in$/);
     } finally {
       await admin.close();
     }

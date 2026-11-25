@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { API_ENDPOINTS, type Product, type Category } from '@magenis/api-contract';
+import { API_ENDPOINTS, type Product, type CategoryPreview } from '@magenis/api-contract';
+import { CategoryHero } from './category-hero';
 import { request } from '@/lib/api/request';
 import { Link } from '@/i18n/navigation';
 import { localizedPath } from '@/i18n/routing';
@@ -20,7 +21,7 @@ export async function Catalog({
     states = await getTranslations('states');
   const [products, categories] = await Promise.all([
     request<Product[]>(API_ENDPOINTS.catalog.products.list, { query: { q: search, category } }),
-    request<Category[]>(API_ENDPOINTS.catalog.categories.list),
+    request<CategoryPreview[]>(API_ENDPOINTS.catalog.categories.previews),
   ]);
   function categoryHref(value: string) {
     const query = new URLSearchParams();
@@ -32,8 +33,18 @@ export async function Catalog({
   }
   return (
     <>
-      <h1>{title ?? t('title')}</h1>
-      <div className="toolbar">
+      <CategoryHero
+        key={category}
+        title={title ?? t('title')}
+        selected={category}
+        categories={categories
+          .filter((item) => item.products.length > 0)
+          .map((item) => ({
+            ...item,
+            href: categoryHref(item.slug) + '#catalog-results',
+          }))}
+      />
+      <div className="toolbar" id="catalog-results">
         <nav aria-label={t('filter')} className="chips">
           <Link
             className="chip"

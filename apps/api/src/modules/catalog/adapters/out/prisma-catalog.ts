@@ -33,4 +33,19 @@ export class PrismaCatalog implements CatalogReader {
       orderBy: { name: 'asc' },
     });
   }
+  categoryPreviews() {
+    return this.db.category.findMany({
+      where: { active: true },
+      orderBy: { name: 'asc' },
+      select: {
+        ...categoryFields,
+        products: {
+          where: { active: true },
+          select: { slug: true, name: true, image: true },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          take: 3,
+        },
+      },
+    });
+  }
 }

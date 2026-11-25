@@ -41,7 +41,7 @@ export function AuthForm({
     const {ref,...props}=register(key);
     return {...props,inputRef:ref};
   }
-  const destination = admin ? '/admin/products' : from === 'cart' ? '/cart' : '/my-orders';
+  const destination = admin ? '/admin' : from === 'cart' ? '/cart' : '/my-orders';
   return (
     <section className="narrow">
       <h1>{t(mode)}</h1>

@@ -24,7 +24,11 @@
     "count": "{count, plural, one {# producto} other {# productos}}",
     "availability": "Disponibilidad",
     "filter": "Categoría",
-    "viewCart": "Ver carrito"
+    "viewCart": "Ver carrito",
+    "exploreCategories": "Explorar categorías",
+    "pauseRotation": "Pausar rotación",
+    "resumeRotation": "Reanudar rotación",
+    "viewCategory": "Ver {name}"
   },
   "states": {
     "AVAILABLE": "Disponible",

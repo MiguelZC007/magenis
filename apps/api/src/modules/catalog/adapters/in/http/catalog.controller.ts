@@ -17,4 +17,8 @@ export class CatalogController {
   categories() {
     return this.catalog.categories();
   }
+  @HttpEndpoint(API_ENDPOINTS.catalog.categories.previews, 'PUBLIC')
+  categoryPreviews() {
+    return this.catalog.categoryPreviews();
+  }
 }

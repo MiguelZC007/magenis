@@ -1,6 +1,6 @@
 # Magenis Store — Especificación de Requisitos de Software
 
-**Versión:** 0.22 — **Borrador para validación**  
+**Versión:** 0.23 — **Borrador para validación**\
 **Estado:** borrador con requisitos confirmados, propuestos y pendientes.  
 **Idioma del documento:** español. **Interfaz:** español por defecto e inglés por selección explícita. **Mercado inicial:** Cochabamba, Bolivia.
 
@@ -51,7 +51,7 @@ Los identificadores son estables. En la versión 0.15 se retiran RF-24, RF-25 y 
 | RF-09 | Confirmado | Un administrador podrá crear y modificar productos, precios y estados respetando RF-07. Editar el carrito no modifica el stock ni el estado. Vender o retirar la última unidad cambia el estado a Vendido. Reponer unidades desde cero lo cambia a Disponible. |
 | RF-10 | Confirmado | El costo unitario de compra solo estará disponible para los administradores. No se expondrá en el catálogo, el carrito ni las respuestas públicas. |
 | RF-11 | Confirmado | El sistema permitirá varios administradores con los mismos permisos, incluidos gestionar catálogo y acceso administrativo. No habrá roles separados de propietario y colaborador. No se podrá dar de baja al último administrador habilitado. |
-| RF-12 | Confirmado | El acceso al panel administrativo requerirá una cuenta de administrador y autenticación con correo electrónico y contraseña. La cuenta no necesitará confirmar su dirección de correo para iniciar sesión. |
+| RF-12 | Confirmado | El acceso al panel administrativo requerirá una cuenta de administrador y autenticación con correo electrónico y contraseña. La cuenta no necesitará confirmar su dirección de correo para iniciar sesión. El enlace «Administración» abrirá el inicio del panel con una sesión administrativa válida y el formulario de acceso administrativo para visitantes y clientes. |
 | RF-13 | Confirmado | La administración permitirá agregar y retirar fotos y videos, ordenar los medios y elegir una foto como portada. |
 
 ### Medios de producto
@@ -137,7 +137,7 @@ Los objetivos marcados como **propuestos** requieren revisión. Sus criterios me
 | RC-04 | Propuesto | Validar el contenido y tipo real de los archivos y manejar errores de carga sin publicar medios inválidos ni exponer información sensible. Acordar formatos y límites técnicos. |
 | RC-05 | Propuesto | Evitar cargar galerías completas y videos al listar productos. Priorizar una portada optimizada por producto y diferir medios fuera de pantalla. No se fija aún un tiempo de respuesta objetivo. |
 | RC-06 | Pendiente | Acordar objetivos de rendimiento, disponibilidad, navegadores, accesibilidad, seguridad, copias de respaldo, privacidad y retención. |
-| RC-07 | Confirmado | El panel administrativo tendrá un menú lateral izquierdo que se puede mostrar y ocultar mediante botones de solo ícono, con un nombre accesible para cada acción. Al abrirse, se desplazará desde el borde izquierdo hacia la derecha, salvo cuando el dispositivo pida movimiento reducido. En pantallas chicas, quedará cerrado inicialmente y, al abrirse, se superpondrá al contenido. |
+| RC-07 | Confirmado | El acceso administrativo y el panel compartirán un layout propio, independiente del encabezado y el pie de página de la tienda. El panel administrativo tendrá un menú lateral izquierdo fijo de arriba abajo que se puede expandir y contraer mediante botones de solo ícono, con un nombre accesible para cada acción. Al abrirse, se desplazará desde el borde izquierdo hacia la derecha, salvo cuando el dispositivo pida movimiento reducido. Al contraerlo, cada sección conservará su icono navegable, nombre accesible e indicador de selección. En pantallas chicas, quedará contraído inicialmente y, al expandirse, se superpondrá al contenido. |
 | RC-08 | Confirmado | Toda la interfaz, incluido el panel, estará disponible en español e inglés. Las rutas sin prefijo de idioma mostrarán español y /en mostrará inglés. Cambiar de idioma conservará la ruta, los filtros y el carrito. El contenido cargado por la tienda conservará su idioma y todos los importes estarán en BOB. |
 
 ## 7. Identidad gráfica
@@ -147,6 +147,7 @@ Los objetivos marcados como **propuestos** requieren revisión. Sus criterios me
 | RG-01 | Confirmado | La identidad visual debe usar el logo oficial de Magenis Store e inspirarse en sus colores. |
 | RG-02 | Pendiente | No se dispone de una lectura verificable de la imagen del logo en el contexto de este documento. La paleta, la tipografía y la guía de uso del logo deberán validarse con el recurso visual legible antes de definir la interfaz. Quedan pendientes los nombres de color y los valores HEX. |
 | RG-03 | Confirmado | El encabezado tendrá fondo transparente y permanecerá visible al desplazarse en móvil y escritorio. El pie de página incluirá enlaces a Facebook, WhatsApp y TikTok. El enlace a WhatsApp es independiente del flujo de cotizaciones. |
+| RG-04 | Confirmado | La portada mostrará un carrusel de categorías con productos publicados. Al pasar el cursor sobre un círculo o enfocarlo con el teclado, se mostrará un abanico de productos de esa categoría. La vista previa rotará en bucle. Al activar el círculo con clic, toque o teclado, el catálogo aplicará el filtro de esa categoría y conservará la búsqueda. |
 
 ## 8. Criterios de aceptación de la versión 1
 
