@@ -1,3 +1,4 @@
+import type { CatalogSort } from '@magenis/api-contract';
 import type { CatalogReader } from '../../application/ports/catalog-reader.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { publicProduct } from '../../domain/product.js';
@@ -6,7 +7,7 @@ import { BusinessError } from '../../../shared/business-error.js';
 export const categoryFields = { id: true, slug: true, name: true } as const;
 export class PrismaCatalog implements CatalogReader {
   constructor(private db: Database) {}
-  async list(search?: string, category?: string) {
+  async list(search?: string, category?: string, sort: CatalogSort = 'name') {
     const rows = await this.db.product.findMany({
       where: {
         active: true,
@@ -14,7 +15,10 @@ export class PrismaCatalog implements CatalogReader {
         ...(category ? { category: { slug: category } } : {}),
       },
       include: { category: { select: categoryFields } },
-      orderBy: { name: 'asc' },
+      orderBy:
+        sort === 'name'
+          ? [{ name: 'asc' }, { id: 'asc' }]
+          : [{ price: sort === 'price-asc' ? 'asc' : 'desc' }, { name: 'asc' }, { id: 'asc' }],
     });
     return rows.map(publicProduct);
   }

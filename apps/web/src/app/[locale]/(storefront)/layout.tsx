@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { LanguageSwitch } from '@/components/language-switch';
+import { StoreIcon } from '@/components/store-icon';
 import { StoreFooter } from '@/components/store-footer';
 
 export default async function StorefrontLayout({ children }: { children: React.ReactNode }) {
@@ -13,9 +14,18 @@ export default async function StorefrontLayout({ children }: { children: React.R
           Magenis Store
         </Link>
         <nav className="main-nav">
-          <Link href="/products">{t('products')}</Link>
-          <Link href="/my-orders">{t('orders')}</Link>
-          <Link href="/cart">{t('cart')}</Link>
+          <Link href="/products" aria-label={t('products')} title={t('products')}>
+            <StoreIcon name="products" />
+            <span>{t('products')}</span>
+          </Link>
+          <Link href="/my-orders" aria-label={t('orders')} title={t('orders')}>
+            <StoreIcon name="orders" />
+            <span>{t('orders')}</span>
+          </Link>
+          <Link href="/cart" aria-label={t('cart')} title={t('cart')}>
+            <StoreIcon name="cart" />
+            <span>{t('cart')}</span>
+          </Link>
         </nav>
         <Suspense>
           <LanguageSwitch />

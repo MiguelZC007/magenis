@@ -1,4 +1,8 @@
 export * from './endpoints.js';
+export type CatalogSort = 'name' | 'price-asc' | 'price-desc';
+export function parseCatalogSort(value: unknown): CatalogSort {
+  return value === 'price-asc' || value === 'price-desc' ? value : 'name';
+}
 export type ProductState = 'AVAILABLE' | 'IN_QUOTATION' | 'SOLD';
 export interface Category {
   id: string;

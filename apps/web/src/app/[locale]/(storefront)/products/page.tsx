@@ -13,8 +13,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function Products({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; sort?: string }>;
 }) {
-  const { q, category } = await searchParams;
-  return <Catalog search={q ?? ''} category={category ?? ''} />;
+  const { q, category, sort } = await searchParams;
+  return <Catalog sort={sort} search={q ?? ''} category={category ?? ''} />;
 }

@@ -7,7 +7,7 @@ import { languageAlternates } from '@/lib/seo';
 import { Catalog } from '@/features/catalog/catalog';
 type Props = {
   params: Promise<{ locale: string; slug: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string }>;
 };
 const loadCategory = cache(async (slug: string) => {
   const categories = await request<Category[]>(API_ENDPOINTS.catalog.categories.list);
@@ -25,5 +25,6 @@ export async function generateMetadata({ params }: Props) {
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { slug } = await params,
     category = await loadCategory(slug);
-  return <Catalog search={(await searchParams).q ?? ''} category={slug} title={category.name} />;
+  const { q, sort } = await searchParams;
+  return <Catalog sort={sort} search={q ?? ''} category={slug} title={category.name} />;
 }
