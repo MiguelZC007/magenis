@@ -1,0 +1,40 @@
+'use client';
+
+import { useState } from 'react';
+import Image from 'next/image';
+import { useTranslations } from 'next-intl';
+
+export function ProductGallery({ name, images }: { name: string; images: string[] }) {
+  const t = useTranslations('catalog');
+  const [selected, setSelected] = useState(0);
+  const photoLabel = (index: number) =>
+    t('galleryPhoto', { name, position: index + 1, total: images.length });
+
+  return (
+    <div className="detail-gallery">
+      <Image
+        src={images[selected]!}
+        alt={images.length > 1 ? photoLabel(selected) : name}
+        width={700}
+        height={875}
+        sizes="(max-width:720px) 96vw, (max-width:1440px) 46vw, 660px"
+        loading="eager"
+      />
+      {images.length > 1 && (
+        <div className="gallery-thumbnails">
+          {images.map((image, index) => (
+            <button
+              key={image}
+              type="button"
+              aria-label={photoLabel(index)}
+              aria-pressed={selected === index}
+              onClick={() => setSelected(index)}
+            >
+              <Image src={image} alt="" width={64} height={80} sizes="64px" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

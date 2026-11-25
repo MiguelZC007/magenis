@@ -1,5 +1,4 @@
 import { cache } from 'react';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { API_ENDPOINTS, type ProductDetail } from '@magenis/api-contract';
@@ -8,6 +7,7 @@ import { languageAlternates } from '@/lib/seo';
 import { money } from '@/lib/money';
 import { Link } from '@/i18n/navigation';
 import { ProductGrid } from '@/features/catalog/product-grid';
+import { ProductGallery } from '@/features/catalog/product-gallery';
 import { AddProduct } from '@/features/cart/add-product';
 type Props = { params: Promise<{ locale: string; slug: string }> };
 const productBySlug = cache(async (slug: string) => {
@@ -38,7 +38,7 @@ export default async function ProductPage({ params }: Props) {
     '@type': 'Product',
     name: p.name,
     description: p.description,
-    image: new URL(p.image, process.env.SITE_ORIGIN ?? 'http://localhost:3000').href,
+    image: p.images.map((image) => new URL(image, process.env.SITE_ORIGIN ?? 'http://localhost:3000').href),
     offers: {
       '@type': 'Offer',
       price: (p.price / 100).toFixed(2),
@@ -56,14 +56,7 @@ export default async function ProductPage({ params }: Props) {
         <Link href="/products">← {t('back')}</Link>
       </p>
       <div className="detail">
-        <Image
-          src={p.image}
-          alt={p.name}
-          width={700}
-          height={875}
-          sizes="(max-width:720px) 90vw, 45vw"
-          priority
-        />
+        <ProductGallery key={p.id} name={p.name} images={p.images} />
         <article>
           <span>{p.category.name}</span>
           <h1>{p.name}</h1>

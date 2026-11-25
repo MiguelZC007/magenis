@@ -280,9 +280,36 @@ select {
   gap: 7%;
   align-items: center;
 }
-.detail img {
+.detail-gallery {
+  min-width: 0;
+}
+.detail-gallery > img {
+  display: block;
   max-height: 640px;
   height: auto;
+}
+.gallery-thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gallery-thumbnails button {
+  width: 64px;
+  padding: 3px;
+  background: transparent;
+  color: inherit;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.gallery-thumbnails button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.gallery-thumbnails img {
+  display: block;
+  height: auto;
+  aspect-ratio: 4 / 5;
 }
 .detail h1 {
   font-size: clamp(42px, 6vw, 76px);

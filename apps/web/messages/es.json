@@ -34,6 +34,7 @@
     "viewCart": "Ver carrito",
     "previousPhoto": "Imagen anterior de {name}",
     "nextPhoto": "Imagen siguiente de {name}",
+    "galleryPhoto": "{name}, foto {position} de {total}",
     "exploreCategories": "Explorar categorías",
     "previousCategories": "Categorías anteriores",
     "nextCategories": "Categorías siguientes",
