@@ -1,0 +1,79 @@
+import { cache } from 'react';
+import Image from 'next/image';
+import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { API_ENDPOINTS, type Product } from '@magenis/api-contract';
+import { request, ApiError } from '@/lib/api/request';
+import { languageAlternates } from '@/lib/seo';
+import { money } from '@/lib/money';
+import { Link } from '@/i18n/navigation';
+import { AddProduct } from '@/features/cart/add-product';
+type Props = { params: Promise<{ locale: string; slug: string }> };
+const productBySlug = cache(async (slug: string) => {
+  try {
+    return await request<Product>(API_ENDPOINTS.catalog.products.bySlug, { params: { slug } });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    throw error;
+  }
+});
+export async function generateMetadata({ params }: Props) {
+  const { slug, locale } = await params,
+    p = await productBySlug(slug),
+    t = await getTranslations({ locale, namespace: 'states' });
+  return {
+    title: p.name + ' · ' + t(p.state) + ' · Magenis Store',
+    description: p.description,
+    alternates: languageAlternates(locale, '/products/' + slug),
+  };
+}
+export default async function ProductPage({ params }: Props) {
+  const { slug, locale } = await params,
+    p = await productBySlug(slug),
+    t = await getTranslations('catalog'),
+    states = await getTranslations('states');
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    description: p.description,
+    image: new URL(p.image, process.env.SITE_ORIGIN ?? 'http://localhost:3000').href,
+    offers: {
+      '@type': 'Offer',
+      price: (p.price / 100).toFixed(2),
+      priceCurrency: 'BOB',
+      availability: 'https://schema.org/' + (p.canAdd ? 'InStock' : 'OutOfStock'),
+    },
+  };
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
+      />
+      <p>
+        <Link href="/products">← {t('back')}</Link>
+      </p>
+      <div className="detail">
+        <Image
+          src={p.image}
+          alt={p.name}
+          width={700}
+          height={875}
+          sizes="(max-width:720px) 90vw, 45vw"
+          priority
+        />
+        <article>
+          <span>{p.category.name}</span>
+          <h1>{p.name}</h1>
+          <strong className="money">{money(p.price, locale)}</strong>
+          <p>{p.description}</p>
+          <p>
+            {t('availability')}: {states(p.state)}
+          </p>
+          <AddProduct product={p} />
+        </article>
+      </div>
+    </>
+  );
+}

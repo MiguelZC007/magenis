@@ -1,0 +1,115 @@
+import { SaleCancellations } from './modules/sales/application/ports/sale-cancellations.js';
+import { CustomerAccounts } from './modules/customers/application/ports/customer-accounts.js';
+import { StockAdjustments } from './modules/inventory/application/ports/stock-adjustments.js';
+import { AdminAccounts } from './modules/administrators/application/ports/admin-accounts.js';
+import { PanelReader } from './modules/administrators/application/ports/panel-reader.js';
+import { ProductImages } from './modules/catalog/application/ports/product-images.js';
+import { CatalogEditor } from './modules/catalog/application/ports/catalog-editor.js';
+import { CatalogReader } from './modules/catalog/application/ports/catalog-reader.js';
+import { PrismaCatalogEditor } from './modules/catalog/adapters/out/prisma-catalog-editor.js';
+import { MinioImages } from './modules/catalog/adapters/out/minio-images.js';
+import { PrismaStock } from './modules/inventory/adapters/out/prisma-stock.js';
+import { PrismaSales } from './modules/sales/adapters/out/prisma-sales.js';
+import { PrismaCustomers } from './modules/customers/adapters/out/prisma-customers.js';
+import { PrismaAdministrators } from './modules/administrators/adapters/out/prisma-administrators.js';
+import { CatalogEditorController } from './modules/catalog/adapters/in/http/catalog-editor.controller.js';
+import { MediaController } from './modules/catalog/adapters/in/http/media.controller.js';
+import { PanelEditorController } from './modules/administrators/adapters/in/http/panel-editor.controller.js';
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import * as argon from 'argon2';
+import { connectDatabase, type Database } from './infrastructure/database/client.js';
+import { AuthController } from './modules/auth/adapters/in/http/auth.controller.js';
+import { AccessGuard } from './modules/auth/adapters/in/http/access.guard.js';
+import { AuthService } from './modules/auth/application/auth-service.js';
+import { PrismaIdentityStore } from './modules/auth/adapters/out/prisma-identity-store.js';
+import { TokenService } from './modules/auth/adapters/out/token-service.js';
+import { PrismaCatalog } from './modules/catalog/adapters/out/prisma-catalog.js';
+import { CatalogController } from './modules/catalog/adapters/in/http/catalog.controller.js';
+import { PrismaPanel } from './modules/administrators/adapters/out/prisma-panel.js';
+import { PanelController } from './modules/administrators/adapters/in/http/panel.controller.js';
+import { QuotationService } from './modules/quotations/application/quotation-service.js';
+import { PrismaQuotations } from './modules/quotations/adapters/out/prisma-quotations.js';
+import { QuotationsController } from './modules/quotations/adapters/in/http/quotations.controller.js';
+
+import { BearerProvider } from './modules/auth/adapters/in/http/bearer-provider.js';
+import { ApproveQuotation } from './modules/quotations/application/use-cases/approve-quotation.js';
+import { PrismaApproval } from './modules/quotations/adapters/out/prisma-approval.js';
+export const DATABASE = Symbol('database');
+@Module({
+  controllers: [
+    CatalogEditorController,
+    MediaController,
+    PanelEditorController,
+    AuthController,
+    CatalogController,
+    PanelController,
+    QuotationsController,
+  ],
+  providers: [
+    { provide: DATABASE, useFactory: connectDatabase },
+    {
+      provide: AuthService,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new AuthService(new PrismaIdentityStore(db), argon),
+    },
+    {
+      provide: TokenService,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new TokenService(db, process.env.JWT_SECRET ?? ''),
+    },
+    {
+      provide: CatalogReader,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaCatalog(db),
+    },
+    { provide: PanelReader, inject: [DATABASE], useFactory: (db: Database) => new PrismaPanel(db) },
+    {
+      provide: QuotationService,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new QuotationService(new PrismaQuotations(db)),
+    },
+    {
+      provide: CatalogEditor,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaCatalogEditor(db),
+    },
+    {
+      provide: ProductImages,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new MinioImages(db),
+    },
+    {
+      provide: StockAdjustments,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaStock(db),
+    },
+    {
+      provide: SaleCancellations,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaSales(db),
+    },
+    {
+      provide: CustomerAccounts,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaCustomers(db),
+    },
+    {
+      provide: AdminAccounts,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaAdministrators(db),
+    },
+    {
+      provide: BearerProvider,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new BearerProvider(db, process.env.JWT_SECRET ?? ''),
+    },
+    {
+      provide: ApproveQuotation,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new ApproveQuotation(new PrismaApproval(db)),
+    },
+    { provide: APP_GUARD, useClass: AccessGuard },
+  ],
+})
+export class AppModule {}

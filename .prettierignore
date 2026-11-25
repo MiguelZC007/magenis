@@ -1,0 +1,8 @@
+node_modules
+.next
+dist
+apps/api/src/generated
+pnpm-lock.yaml
+test-results
+playwright-report
+docs/SRS.md

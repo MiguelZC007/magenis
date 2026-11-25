@@ -1,0 +1,25 @@
+{
+  "name": "@magenis/workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm prepare:workspace && pnpm --parallel --filter @magenis/web --filter @magenis/api dev",
+    "build": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api build && pnpm --filter @magenis/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "prepare:workspace": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api generate",
+    "test:integration": "node --env-file-if-exists=.env --test tests/*.integration.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "@types/node": "26.6.10",
+    "@playwright/test": "1.65.1",
+    "prettier": "3.10.1"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "26.x"
+  }
+}

@@ -1,0 +1,29 @@
+import {API_PREFIX} from '@magenis/api-contract';
+
+// Keep the browser on the storefront origin and resolve the backend at runtime.
+async function forward(request: Request) {
+  const incoming=new URL(request.url);
+  const origin=process.env.API_ORIGIN??'http://127.0.0.1:4310';
+  const upstream=new URL(origin);
+  upstream.pathname=incoming.pathname;
+  upstream.search=incoming.search;
+  if(!upstream.pathname.startsWith(API_PREFIX+'/'))return new Response(null,{status:404});
+  const headers=new Headers();
+  for(const key of ['authorization','cookie','content-type','accept']){
+    const value=request.headers.get(key);
+    if(value)headers.set(key,value);
+  }
+  try{
+    const init:RequestInit & {duplex?:'half'}={method:request.method,headers,cache:'no-store',redirect:'manual',signal:request.signal};
+    if(request.method!=='GET' && request.body){init.body=request.body;init.duplex='half';}
+    const result=await fetch(upstream,init);
+    const responseHeaders=new Headers({'cache-control':'private, no-store'});
+    const contentType=result.headers.get('content-type');
+    if(contentType)responseHeaders.set('content-type',contentType);
+    for(const cookie of result.headers.getSetCookie())responseHeaders.append('set-cookie',cookie);
+    return new Response(result.body,{status:result.status,headers:responseHeaders});
+  }catch{
+    return Response.json({code:'INTERNAL_ERROR'},{status:502});
+  }
+}
+export {forward as GET,forward as POST};

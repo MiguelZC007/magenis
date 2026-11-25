@@ -1,0 +1,58 @@
+# Magenis Store
+
+Tienda de productos de distintas categorías para Cochabamba. El equipo de la tienda gestiona las categorías desde el panel. El visitante arma su carrito y envía una cotización. Al aprobarla, el vendedor registra la venta y descuenta las existencias en PostgreSQL.
+
+## Desarrollo local
+
+El proyecto usa Node.js 26.13.1, pnpm 12.23.0 y TypeScript estricto. Las dependencias directas tienen versiones exactas. Para actualizar, selecciona la última versión estable compatible y conserva el lockfile. La etiqueta `latest` de un paquete puede apuntar a una versión candidata.
+
+El entorno configurado usa estos servicios locales:
+
+| Recurso | Dirección |
+|---|---|
+| Frontend | http://localhost:3000 |
+| API | http://127.0.0.1:4310/api |
+| PostgreSQL existente | 127.0.0.1:9000 |
+| MinIO existente, API S3 | http://127.0.0.1:9002 |
+
+En otro equipo, crea `.env` a partir de `.env.example` y `apps/web/.env` a partir de su ejemplo. La API y Prisma leen el archivo de la raíz. El frontend usa `API_ORIGIN` y `SITE_ORIGIN`. Configura `FACEBOOK_URL`, `WHATSAPP_URL` y `TIKTOK_URL` en `apps/web/.env` con los enlaces públicos de la tienda. Si quedan vacíos, el pie de página abre las páginas principales de las plataformas. Configura una base de desarrollo, un bucket privado, sus credenciales y una clave JWT aleatoria. Los archivos locales con credenciales están excluidos de Git.
+
+```bash
+fnm use
+pnpm install --frozen-lockfile
+pnpm prepare:workspace
+pnpm --filter @magenis/api db:deploy
+pnpm --filter @magenis/api build
+pnpm --filter @magenis/api seed
+pnpm dev
+```
+
+La semilla carga tres productos de muestra y crea el administrador inicial si están definidos `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Repetirla conserva los registros existentes. El panel se abre en `/admin/sign-in`.
+
+## Estructura
+
+- `apps/web` presenta las páginas en Next.js con MUI y valida formularios con Zod. Las rutas sin prefijo muestran español. El selector abre la ruta equivalente en `/en` y conserva los parámetros de búsqueda. Los mensajes están en `apps/web/messages`.
+- `apps/api` contiene los módulos de autenticación, catálogo, clientes, administradores, inventario, carrito, cotizaciones y ventas. Los casos de uso y los puertos aíslan las reglas comerciales de los controladores NestJS y de los adaptadores Prisma y S3.
+- `packages/api-contract` exporta `API_ENDPOINTS`, los tipos de transporte y el constructor de URL. Para incorporar un endpoint, añade su método y patrón al módulo correspondiente, usa ese descriptor en el controlador y consúmelo desde el cliente. El prefijo `/api` lo añade el transporte.
+- `packages/tsconfig` contiene la configuración estricta común. El SRS está en [docs/SRS.md](docs/SRS.md).
+
+La API expresa los importes en centavos de boliviano. Los precios, totales, estados y permisos los determina el backend. El acceso privado usa JWT Bearer de 15 minutos y una credencial de renovación rotativa con expiración de 14 días. Las cookies de producción requieren HTTPS.
+
+## Pruebas
+
+`DATABASE_URL` identifica la base de uso normal. `TEST_DATABASE_URL` identifica otra base del mismo servidor para las pruebas que crean clientes, alteran el stock o registran ventas. En el entorno local se usan `magenis` y `magenis_test`. Las pruebas del contrato y de mensajes pueden ejecutarse sin datos.
+
+```bash
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm test:integration
+```
+
+Playwright migra y prepara la base de pruebas y arranca sus propias aplicaciones en los puertos 3411 y 4311. Para ejecutar únicamente las pruebas de integración, aplica primero las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL`. La prueba de medios usa un objeto temporal en MinIO y lo elimina al terminar.
+
+## Medios de muestra
+
+La semilla usa tres fotos locales de [pantalón](https://images.unsplash.com/photo-1594633312681-425c7b97ccd1), [labial](https://images.unsplash.com/photo-1586495777744-4413f21062fa) y [abrigo](https://images.unsplash.com/photo-1548126032-079a0fb0099d). Las nuevas portadas se cargan desde el panel, se validan en la API y se guardan en MinIO. La tipografía y los colores del prototipo son provisionales hasta recibir el logo oficial.

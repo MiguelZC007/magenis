@@ -1,0 +1,122 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum QuoteState {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Account {
+  id           String           @id @default(uuid())
+  name         String
+  role         Role
+  phone        String?          @unique
+  email        String?          @unique
+  passwordHash String
+  enabled      Boolean          @default(true)
+  sessions     RefreshSession[]
+  quotations   Quotation[]
+}
+
+model RefreshSession {
+  tokenHash String   @id
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id])
+  expiresAt DateTime
+}
+
+model Category {
+  id            String        @id @default(uuid())
+  name          String        @unique
+  slug          String        @unique
+  active        Boolean       @default(true)
+  products      Product[]
+  subcategories Subcategory[]
+}
+
+model Subcategory {
+  id         String     @id @default(uuid())
+  name       String     @unique
+  active     Boolean    @default(true)
+  categories Category[]
+  products   Product[]
+}
+
+model Product {
+  id            String            @id @default(uuid())
+  slug          String            @unique
+  name          String
+  description   String            @default("")
+  image         String
+  categoryId    String
+  category      Category          @relation(fields: [categoryId], references: [id])
+  subcategories Subcategory[]
+  price         Int
+  cost          Int
+  stock         Int               @default(1)
+  adjustments   StockAdjustment[]
+  active        Boolean           @default(true)
+  inQuotation   Boolean           @default(false)
+  lines         QuoteLine[]
+}
+
+model Quotation {
+  id         String      @id @default(uuid())
+  customerId String
+  customer   Account     @relation(fields: [customerId], references: [id])
+  requestId  String
+  status     QuoteState  @default(PENDING)
+  createdAt  DateTime    @default(now())
+  lines      QuoteLine[]
+  sale       Sale?
+
+  @@unique([customerId, requestId])
+}
+
+model QuoteLine {
+  quotationId String
+  productId   String
+  name        String
+  quantity    Int
+  price       Int
+  quotation   Quotation @relation(fields: [quotationId], references: [id])
+  product     Product   @relation(fields: [productId], references: [id])
+
+  @@id([quotationId, productId])
+}
+
+model Sale {
+  id          String    @id @default(uuid())
+  cancelled   Boolean   @default(false)
+  quotationId String    @unique
+  quotation   Quotation @relation(fields: [quotationId], references: [id])
+  createdAt   DateTime  @default(now())
+}
+
+model StockAdjustment {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+model UploadedImage {
+  key         String   @id
+  contentType String
+  createdAt   DateTime @default(now())
+}

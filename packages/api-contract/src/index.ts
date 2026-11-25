@@ -1,0 +1,68 @@
+export * from './endpoints.js';
+export type ProductState = 'AVAILABLE' | 'IN_QUOTATION' | 'SOLD';
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+}
+export interface Product {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  image: string;
+  category: Category;
+  price: number;
+  stock: number;
+  state: ProductState;
+  canAdd: boolean;
+}
+export interface Selection {
+  productId: string;
+  quantity: number;
+  expectedPrice: number;
+}
+export interface CartLine extends Selection {
+  name: string;
+  availableStock: number;
+  price: number;
+  subtotal: number;
+  issue: 'UNAVAILABLE' | 'INSUFFICIENT_STOCK' | 'PRICE_CHANGED' | null;
+}
+export interface CartReview {
+  lines: CartLine[];
+  total: number;
+  canSubmit: boolean;
+}
+export type QuoteState = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export interface QuoteView {
+  id: string;
+  status: QuoteState;
+  customerName: string;
+  total: number;
+  lines: { name: string; quantity: number; price: number }[];
+}
+export interface Principal {
+  id: string;
+  name: string;
+  role: 'CUSTOMER' | 'ADMIN';
+}
+export interface SignInResult {
+  accessToken: string;
+  user: Principal;
+}
+export interface AdminRow {
+  id: string;
+  name: string;
+  detail?: string;
+  amount?: number;
+  stock?: number;
+  state?: string;
+  active?: boolean;
+  categoryId?: string;
+  linkedIds?: string[];
+  cost?: number;
+  image?: string;
+  description?: string;
+  inQuotation?: boolean;
+}
