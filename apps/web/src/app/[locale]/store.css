@@ -85,6 +85,9 @@ h2 {
   min-height: 72vh;
   padding-block: clamp(30px, 5vw, 65px);
 }
+.store-main:has(> .detail) {
+  padding: 1rem;
+}
 h1 {
   font-size: clamp(46px, 7vw, 88px);
   letter-spacing: -0.045em;
@@ -203,7 +206,18 @@ select {
 .product-purchase .product-cart-button:disabled { opacity: .45; }
 .product-purchase .product-cart-button:focus-visible { outline: 3px solid #5869aa; }
 .product-purchase [role='status'], .product-purchase [role='alert'] { grid-column: 1 / -1; margin: 0; }
-.product h2 {
+.related-products {
+  margin-top: clamp(40px, 6vw, 80px);
+  border-top: 1px solid #e7e6e8;
+  padding-top: 28px;
+}
+.related-products > h2 { margin-bottom: 20px; }
+.product h3 {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.product h2, .product h3 {
   overflow-wrap: anywhere;
   font-size: clamp(20px, 1.8vw, 28px);
   margin: 5px 0;

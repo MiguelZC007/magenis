@@ -24,6 +24,9 @@ export interface Product {
   state: ProductState;
   canAdd: boolean;
 }
+export interface ProductDetail extends Product {
+  related: Product[];
+}
 export interface Selection {
   productId: string;
   quantity: number;

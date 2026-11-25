@@ -25,6 +25,7 @@
     "add": "Agregar al carrito",
     "addNamed": "Agregar {name} al carrito",
     "added": "Agregado al carrito",
+    "related": "Productos relacionados",
     "back": "Volver al catálogo",
     "count": "{count, plural, one {# producto} other {# productos}}",
     "availability": "Disponibilidad",

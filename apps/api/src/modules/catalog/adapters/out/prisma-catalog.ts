@@ -25,10 +25,39 @@ export class PrismaCatalog implements CatalogReader {
   async detail(slug: string) {
     const row = await this.db.product.findFirst({
       where: { slug, active: true },
-      include: { category: { select: categoryFields } },
+      include: { category: { select: categoryFields }, subcategories: { select: { id: true } } },
     });
     if (!row) throw new BusinessError('NOT_FOUND', 404);
-    return publicProduct(row);
+
+    const limit = 4;
+    const options = {
+      include: { category: { select: categoryFields } },
+      orderBy: [{ name: 'asc' as const }, { id: 'asc' as const }],
+    };
+    const shared = row.subcategories.length
+      ? await this.db.product.findMany({
+          ...options,
+          where: {
+            active: true,
+            id: { not: row.id },
+            subcategories: { some: { id: { in: row.subcategories.map(({ id }) => id) } } },
+          },
+          take: limit,
+        })
+      : [];
+    const remaining = limit - shared.length;
+    const sameCategory = remaining
+      ? await this.db.product.findMany({
+          ...options,
+          where: {
+            active: true,
+            categoryId: row.categoryId,
+            id: { notIn: [row.id, ...shared.map(({ id }) => id)] },
+          },
+          take: remaining,
+        })
+      : [];
+    return { ...publicProduct(row), related: [...shared, ...sameCategory].map(publicProduct) };
   }
   categories() {
     return this.db.category.findMany({

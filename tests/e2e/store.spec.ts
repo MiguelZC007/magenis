@@ -9,7 +9,7 @@ test('Spanish default, catalog filters, identical product and cart across langua
   await page.getByRole('link', { name: 'English' }).click();
   await expect(page).toHaveURL(/\/en\/products\?category=ropa&q=abrigo/);
   await page.getByRole('heading', { name: 'Abrigo clásico' }).click();
-  await expect(page.getByText('Available', { exact: false })).toBeVisible();
+  await expect(page.getByText('Availability: Available', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await expect(page.getByRole('status')).toHaveText('Added to cart');
   await page.getByRole('link', { name: 'Español' }).click();
