@@ -18,6 +18,7 @@ export class PrismaPanel implements PanelReader {
       amount: row.price,
       cost: row.cost,
       image: row.image,
+      additionalImages: row.additionalImages,
       active: row.active,
       inQuotation: row.inQuotation,
       categoryId: row.categoryId,

@@ -65,21 +65,30 @@ export function Editor({
           });
           break;
         case 'products': {
-          let image = row?.image;
-          const file = data.get('image');
-          if (file instanceof File && file.size) {
+          async function upload(file: File) {
             const payload = new FormData();
             payload.append('image', file);
-            image = (
-              await authenticated<{ image: string }>(api.catalog.media.upload, { body: payload })
-            ).image;
+            const result = await authenticated<{ image: string }>(api.catalog.media.upload, {
+              body: payload,
+            });
+            return result.image;
           }
+          const cover = data.get('image');
+          const image = cover instanceof File && cover.size ? await upload(cover) : row?.image;
           if (!image) throw new ApiError('INVALID_IMAGE', 400);
+          const removed = new Set(data.getAll('removedImages'));
+          const additionalImages = (row?.additionalImages ?? []).filter(
+            (path) => !removed.has(path),
+          );
+          for (const file of data.getAll('galleryFiles')) {
+            if (file instanceof File && file.size) additionalImages.push(await upload(file));
+          }
           const body = {
             id,
             name,
             active,
             image,
+            additionalImages,
             categoryId: text('category'),
             subcategoryIds: data.getAll('subcategories'),
             description: text('description'),
@@ -213,6 +222,22 @@ export function Editor({
                   lang={locale}
                 />
               </label>
+              <label>
+                {t('editor.galleryFiles')}
+                <input
+                  type="file"
+                  name="galleryFiles"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  lang={locale}
+                />
+              </label>
+              {row?.additionalImages?.map((path, index) => (
+                <label key={path}>
+                  <input type="checkbox" name="removedImages" value={path} />
+                  {t('editor.removeGalleryPhoto', { number: index + 2 })}
+                </label>
+              ))}
               <label>
                 <input type="checkbox" name="inQuotation" defaultChecked={row?.inQuotation} />
                 {t('states.IN_QUOTATION')}

@@ -6,6 +6,7 @@ export interface ProductRecord {
   name: string;
   description: string;
   image: string;
+  additionalImages: string[];
   category: Category;
   price: number;
   stock: number;
@@ -20,6 +21,7 @@ export function publicProduct(row: ProductRecord): Product {
     name,
     description,
     image,
+    images: [image, ...row.additionalImages],
     category,
     price,
     stock,

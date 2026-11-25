@@ -134,3 +134,37 @@ test('a customer submits a quotation and the seller approves from the English pa
     await db.$disconnect();
   }
 });
+
+test('only multi-photo cards rotate on hover and allow manual navigation with reduced motion', async ({ page }) => {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  const db = connectDatabase();
+  const slug = 'gallery-' + randomUUID();
+  try {
+    const category = await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } });
+    await db.product.create({ data: {
+      name: slug, slug, categoryId: category.id, price: 1000, cost: 500,
+      image: '/samples/coat.jpg', additionalImages: ['/samples/trousers.jpg'],
+    } });
+    await page.goto('/products#catalog-results');
+    const card = page.locator('.product').filter({ has: page.getByRole('heading', { name: slug, exact: true }) });
+    const photo = card.locator('.product-media img').first();
+    await expect(card.locator('img')).toHaveCount(1);
+    await expect(page.locator('.product').filter({hasText:'Abrigo clásico'}).getByRole('button',{name:/imagen/i})).toHaveCount(0);
+    await card.hover();
+    await expect(card.locator('.photo-progress')).toBeVisible();
+    await expect(photo).toHaveAttribute('src', /trousers/, { timeout: 7000 });
+    await expect(photo).toHaveAttribute('src', /coat/, { timeout: 7000 });
+    await page.mouse.move(0, 0);
+    await expect(card.locator('.photo-progress')).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await card.hover();
+    await expect(card.locator('.photo-progress')).toHaveCount(0);
+    await card.getByRole('button', {name: /Imagen anterior/}).click();
+    await expect(photo).toHaveAttribute('src', /trousers/);
+    await card.getByRole('button', {name: /Imagen siguiente/}).press('Enter');
+    await expect(photo).toHaveAttribute('src', /coat/);
+  } finally {
+    await db.product.deleteMany({ where: { slug } });
+    await db.$disconnect();
+  }
+});

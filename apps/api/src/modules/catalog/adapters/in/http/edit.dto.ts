@@ -27,6 +27,12 @@ export class ProductEdit extends CategoryEdit {
   @IsInt() @Min(0) @Max(2147483647) price!: number;
   @IsInt() @Min(0) @Max(2147483647) cost!: number;
   @IsString() @Length(1, 256) image!: string;
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Length(1, 256, { each: true })
+  additionalImages?: string[];
   @IsBoolean() inQuotation!: boolean;
   @IsOptional() @IsInt() @Min(0) @Max(2147483647) initialStock?: number;
 }

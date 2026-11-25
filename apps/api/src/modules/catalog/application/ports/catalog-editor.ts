@@ -13,6 +13,7 @@ export interface ProductCommand extends CategoryCommand {
   price: number;
   cost: number;
   image: string;
+  additionalImages?: string[];
   inQuotation: boolean;
   initialStock?: number;
 }

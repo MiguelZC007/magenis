@@ -92,15 +92,23 @@ export class PrismaCatalogEditor implements CatalogEditor {
         if (!category || applicable !== input.subcategoryIds.length)
           throw new BusinessError('INVALID_CLASSIFICATION');
       }
-      if (input.image !== previous?.image) {
-        const key = input.image.split('/').at(-1) ?? '';
-        if (
-          !key ||
-          input.image !== endpointPath(API_ENDPOINTS.catalog.media.image, { key }) ||
-          !(await tx.uploadedImage.findUnique({ where: { key } }))
-        )
-          throw new BusinessError('INVALID_IMAGE', 400);
-      }
+      const additionalImages = input.additionalImages ?? previous?.additionalImages ?? [];
+      const paths = [input.image, ...additionalImages];
+      if (new Set(paths).size !== paths.length) throw new BusinessError('INVALID_IMAGE', 400);
+      const known = new Set(previous ? [previous.image, ...previous.additionalImages] : []);
+      const keys = paths
+        .filter((path) => !known.has(path))
+        .map((path) => {
+          const key = path.split('/').at(-1) ?? '';
+          if (!key || path !== endpointPath(API_ENDPOINTS.catalog.media.image, { key }))
+            throw new BusinessError('INVALID_IMAGE', 400);
+          return key;
+        });
+      if (
+        keys.length &&
+        (await tx.uploadedImage.count({ where: { key: { in: keys } } })) !== keys.length
+      )
+        throw new BusinessError('INVALID_IMAGE', 400);
       const data = {
         name: nameOf(input.name),
         description: input.description,
@@ -109,6 +117,7 @@ export class PrismaCatalogEditor implements CatalogEditor {
         price: input.price,
         cost: input.cost,
         image: input.image,
+        additionalImages,
         inQuotation: stock > 0 && input.inQuotation,
       };
       const links = input.subcategoryIds.map((id) => ({ id }));

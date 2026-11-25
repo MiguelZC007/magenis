@@ -18,6 +18,7 @@ export interface Product {
   name: string;
   description: string;
   image: string;
+  images: string[];
   category: Category;
   price: number;
   stock: number;
@@ -73,6 +74,7 @@ export interface AdminRow {
   linkedIds?: string[];
   cost?: number;
   image?: string;
+  additionalImages?: string[];
   description?: string;
   inQuotation?: boolean;
 }

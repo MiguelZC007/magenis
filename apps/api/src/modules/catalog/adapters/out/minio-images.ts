@@ -63,7 +63,7 @@ export class MinioImages implements ProductImages {
     if (
       !image ||
       !(await this.db.product.findFirst({
-        where: { active: true, image: path },
+        where: { active: true, OR: [{ image: path }, { additionalImages: { has: path } }] },
         select: { id: true },
       }))
     )

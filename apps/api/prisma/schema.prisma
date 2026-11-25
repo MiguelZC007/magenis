@@ -61,6 +61,7 @@ model Product {
   name          String
   description   String            @default("")
   image         String
+  additionalImages String[]       @default([])
   categoryId    String
   category      Category          @relation(fields: [categoryId], references: [id])
   subcategories Subcategory[]
