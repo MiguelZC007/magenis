@@ -4,7 +4,7 @@ import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
 import { PanelReader } from '../../../application/ports/panel-reader.js';
 @Controller()
 export class PanelController {
-  constructor(@Inject(PanelReader) private panel: PanelReader) {}
+  constructor(@Inject(PanelReader) private readonly panel: PanelReader) {}
   @HttpEndpoint(routes.catalog.products.manage, 'ADMIN') products() {
     return this.panel.products();
   }

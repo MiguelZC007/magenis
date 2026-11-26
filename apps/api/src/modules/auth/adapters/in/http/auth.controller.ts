@@ -16,8 +16,8 @@ const cookieOptions = {
 @Controller()
 export class AuthController {
   constructor(
-    @Inject(AuthService) private auth: AuthService,
-    @Inject(TokenService) private tokens: TokenService,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(TokenService) private readonly tokens: TokenService,
   ) {}
   private respond(
     reply: FastifyReply,

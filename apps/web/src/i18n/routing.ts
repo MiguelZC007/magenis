@@ -7,5 +7,6 @@ export const routing = defineRouting({
   localeCookie: false,
 });
 export function localizedPath(locale: string, path: string) {
-  return locale === 'en' ? (path === '/' ? '/en' : '/en' + path) : path;
+  if (locale !== 'en') return path;
+  return path === '/' ? '/en' : '/en' + path;
 }

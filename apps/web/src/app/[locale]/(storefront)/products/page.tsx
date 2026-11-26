@@ -1,7 +1,9 @@
 import { getTranslations } from 'next-intl/server';
 import { Catalog } from '@/features/catalog/catalog';
 import { languageAlternates } from '@/lib/seo';
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+export async function generateMetadata({
+  params,
+}: Readonly<{ params: Promise<{ locale: string }> }>) {
   const { locale } = await params,
     t = await getTranslations({ locale, namespace: 'catalog' });
   return {
@@ -12,9 +14,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 export default async function Products({
   searchParams,
-}: {
+}: Readonly<{
   searchParams: Promise<{ q?: string; category?: string; sort?: string }>;
-}) {
+}>) {
   const { q, category, sort } = await searchParams;
   return <Catalog sort={sort} search={q ?? ''} category={category ?? ''} />;
 }

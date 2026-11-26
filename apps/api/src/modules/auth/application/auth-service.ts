@@ -21,8 +21,8 @@ function normalizePhone(input: string) {
 }
 export class AuthService {
   constructor(
-    private store: IdentityStore,
-    private passwords: Passwords,
+    private readonly store: IdentityStore,
+    private readonly passwords: Passwords,
   ) {}
   async register(name: string, phone: string, password: string) {
     if (!name.trim()) throw new BusinessError('INVALID_INPUT', 400);

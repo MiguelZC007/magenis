@@ -15,6 +15,9 @@ export interface ProductRecord {
 }
 export function publicProduct(row: ProductRecord): Product {
   const { id, slug, name, description, image, category, price, stock } = row;
+  let state: Product['state'] = 'AVAILABLE';
+  if (stock === 0) state = 'SOLD';
+  else if (row.inQuotation) state = 'IN_QUOTATION';
   return {
     id,
     slug,
@@ -25,7 +28,7 @@ export function publicProduct(row: ProductRecord): Product {
     category,
     price,
     stock,
-    state: stock === 0 ? 'SOLD' : row.inQuotation ? 'IN_QUOTATION' : 'AVAILABLE',
+    state,
     canAdd: row.active && stock > 0,
   };
 }

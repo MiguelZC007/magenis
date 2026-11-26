@@ -5,18 +5,32 @@
   "scripts": {
     "dev": "pnpm prepare:workspace && pnpm --parallel --filter @magenis/web --filter @magenis/api dev",
     "build": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api build && pnpm --filter @magenis/web build",
-    "typecheck": "pnpm -r typecheck",
-    "test": "node --test tests/*.test.mjs",
-    "test:e2e": "playwright test",
+    "typecheck": "pnpm -r typecheck && tsc --project tests/tsconfig.json",
+    "test": "node scripts/test-cache.mjs contract",
+    "test:e2e": "node scripts/test-cache.mjs e2e",
     "prepare:workspace": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api generate",
-    "test:integration": "node --env-file-if-exists=.env --test tests/*.integration.mjs"
+    "test:integration": "node scripts/test-cache.mjs integration",
+    "test:unit": "node scripts/test-cache.mjs unit",
+    "test:integration:uncached": "c8 --reporter=lcov --reporter=json --reports-dir=coverage/integration --include='apps/api/**' --include='packages/api-contract/**' --exclude='**/generated/**' --exclude-after-remap node --env-file-if-exists=.env --test tests/*.integration.mjs",
+    "test:coverage": "pnpm test:unit && pnpm test:integration",
+    "sonar": "node --env-file-if-exists=.env scripts/sonar-scan.mjs",
+    "quality": "pnpm build && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm test:e2e && pnpm sonar"
   },
   "dependencies": {},
   "devDependencies": {
-    "typescript": "7.0.2",
-    "@types/node": "26.6.10",
     "@playwright/test": "1.65.1",
-    "prettier": "3.10.1"
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.10",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "c8": "12.0.0",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@12.23.0",
   "engines": {

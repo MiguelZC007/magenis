@@ -5,10 +5,10 @@ import { API_ENDPOINTS, type Category } from '@magenis/api-contract';
 import { request } from '@/lib/api/request';
 import { languageAlternates } from '@/lib/seo';
 import { Catalog } from '@/features/catalog/catalog';
-type Props = {
+type Props = Readonly<{
   params: Promise<{ locale: string; slug: string }>;
   searchParams: Promise<{ q?: string; sort?: string }>;
-};
+}>;
 const loadCategory = cache(async (slug: string) => {
   const categories = await request<Category[]>(API_ENDPOINTS.catalog.categories.list);
   return categories.find((category) => category.slug === slug) ?? notFound();

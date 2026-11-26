@@ -13,12 +13,12 @@ export function CategoryFilters({
   selected,
   search,
   sort,
-}: {
+}: Readonly<{
   options: FilterOption[];
   selected: string;
   search: string;
   sort: CatalogSort;
-}) {
+}>) {
   const t = useTranslations('catalog');
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -34,6 +34,9 @@ export function CategoryFilters({
       setOpen(false);
       if (toggle.current?.offsetWidth) toggle.current.focus();
     }
+  }
+  function onKeyDown(event: React.KeyboardEvent<HTMLSelectElement>) {
+    if (event.key === 'Escape') close();
   }
   return (
     <>
@@ -52,17 +55,11 @@ export function CategoryFilters({
           <path d="m3 6 5 5 5-5" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
-      <div
-        id={panelId}
-        className="catalog-selects"
-        data-open={open}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') close();
-        }}
-      >
+      <div id={panelId} className="catalog-selects" data-open={open}>
         <label>
           {t('filter')}
           <select
+            onKeyDown={onKeyDown}
             value={selected}
             disabled={pending}
             onChange={(event) => apply(event.target.value, sort)}
@@ -78,6 +75,7 @@ export function CategoryFilters({
         <label>
           {t('sortBy')}
           <select
+            onKeyDown={onKeyDown}
             value={sort}
             disabled={pending}
             onChange={(event) => apply(selected, parseCatalogSort(event.target.value))}

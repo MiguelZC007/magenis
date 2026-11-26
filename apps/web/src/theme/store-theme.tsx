@@ -11,7 +11,7 @@ const options = {
   shape: { borderRadius: 4 },
 };
 const themes = { es: createTheme(options, esES), en: createTheme(options, enUS) };
-export function StoreTheme({ children }: { children: React.ReactNode }) {
+export function StoreTheme({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = useLocale();
   return <ThemeProvider theme={themes[locale === 'en' ? 'en' : 'es']}>{children}</ThemeProvider>;
 }

@@ -8,8 +8,8 @@ const routes = API_ENDPOINTS.quotations;
 @Controller()
 export class QuotationsController {
   constructor(
-    @Inject(QuotationService) private service: QuotationService,
-    @Inject(ApproveQuotation) private approveQuotation: ApproveQuotation,
+    @Inject(QuotationService) private readonly service: QuotationService,
+    @Inject(ApproveQuotation) private readonly approveQuotation: ApproveQuotation,
   ) {}
   @HttpEndpoint(API_ENDPOINTS.cart.review, 'PUBLIC')
   review(@Body() body: CartDto) {

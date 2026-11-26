@@ -29,7 +29,7 @@ async function price(tx: Prisma.TransactionClient, items: Selection[]) {
   return reviewCart(items, products);
 }
 export class PrismaQuotations implements QuotationStore {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   review(items: Selection[]) {
     return price(this.db, items);
   }

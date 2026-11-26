@@ -8,7 +8,7 @@ import { useRouter } from '@/i18n/navigation';
 import { authenticated } from '@/lib/api/session';
 import { ApiError } from '@/lib/api/request';
 
-export function AdminAccess({ children }: { children: React.ReactNode }) {
+export function AdminAccess({ children }: Readonly<{ children: React.ReactNode }>) {
   const router = useRouter();
   const t = useTranslations('common');
   const [allowed, setAllowed] = useState(false);
@@ -30,10 +30,12 @@ export function AdminAccess({ children }: { children: React.ReactNode }) {
           setError(cause);
         }
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   if (error) return <Feedback error={error} />;
-  if (!allowed) return <p role="status">{t('loading')}</p>;
+  if (!allowed) return <output>{t('loading')}</output>;
   return children;
 }

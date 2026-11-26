@@ -9,10 +9,12 @@ import { Link } from '@/i18n/navigation';
 import { ProductGrid } from '@/features/catalog/product-grid';
 import { ProductGallery } from '@/features/catalog/product-gallery';
 import { AddProduct } from '@/features/cart/add-product';
-type Props = { params: Promise<{ locale: string; slug: string }> };
+type Props = Readonly<{ params: Promise<{ locale: string; slug: string }> }>;
 const productBySlug = cache(async (slug: string) => {
   try {
-    return await request<ProductDetail>(API_ENDPOINTS.catalog.products.bySlug, { params: { slug } });
+    return await request<ProductDetail>(API_ENDPOINTS.catalog.products.bySlug, {
+      params: { slug },
+    });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
@@ -38,7 +40,9 @@ export default async function ProductPage({ params }: Props) {
     '@type': 'Product',
     name: p.name,
     description: p.description,
-    image: p.images.map((image) => new URL(image, process.env.SITE_ORIGIN ?? 'http://localhost:3000').href),
+    image: p.images.map(
+      (image) => new URL(image, process.env.SITE_ORIGIN ?? 'http://localhost:3000').href,
+    ),
     offers: {
       '@type': 'Offer',
       price: (p.price / 100).toFixed(2),
@@ -50,7 +54,9 @@ export default async function ProductPage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(schema).replaceAll('<', String.raw`\u003c`),
+        }}
       />
       <p>
         <Link href="/products">← {t('back')}</Link>

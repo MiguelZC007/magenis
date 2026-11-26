@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import Tooltip from '@mui/material/Tooltip';
 import { useTranslations } from 'next-intl';
@@ -11,7 +11,7 @@ import { signOut } from '@/lib/api/session';
 import { NavigationIcon } from './navigation-icon';
 import { panelSections } from './sections';
 
-export function AdminWorkspace({ children }: { children: React.ReactNode }) {
+export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNode }>) {
   const t = useTranslations();
   const pathname = usePathname();
   const router = useRouter();
@@ -27,14 +27,19 @@ export function AdminWorkspace({ children }: { children: React.ReactNode }) {
     setMobileOpen(false);
     toggle.current?.focus();
   }
+  useEffect(() => {
+    if (!overlay) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        toggle.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [overlay]);
   return (
-    <div
-      className="admin-workspace"
-      data-expanded={open}
-      onKeyDown={(event) => {
-        if (overlay && event.key === 'Escape') closeOverlay();
-      }}
-    >
+    <div className="admin-workspace" data-expanded={open}>
       <aside className="admin-navigation" aria-label={t('nav.admin')}>
         <div className="admin-navigation-head">
           {open && (

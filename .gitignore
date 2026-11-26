@@ -6,4 +6,8 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+.scannerwork/
 apps/api/src/generated/
+coverage/*
+coverage/
+.test-cache/

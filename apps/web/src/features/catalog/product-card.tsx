@@ -5,14 +5,14 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 
-type Props = {
+type Props = Readonly<{
   name: string;
   href: string;
   images: string[];
   sizes: string;
   eager: boolean;
   children: ReactNode;
-};
+}>;
 
 export function ProductCard({ name, href, images, sizes, eager, children }: Props) {
   const t = useTranslations('catalog');
@@ -68,6 +68,7 @@ export function ProductCard({ name, href, images, sizes, eager, children }: Prop
         <Link href={href} aria-label={name} tabIndex={-1}>
           {(next === null ? [current] : [current, next]).map((index) => {
             const incoming = index === next;
+            const incomingClass = loaded ? 'photo-incoming photo-loaded' : 'photo-incoming';
             return (
               <Image
                 key={index}
@@ -77,9 +78,7 @@ export function ProductCard({ name, href, images, sizes, eager, children }: Prop
                 height={750}
                 sizes={sizes}
                 loading={incoming || eager ? 'eager' : 'lazy'}
-                className={
-                  incoming ? (loaded ? 'photo-incoming photo-loaded' : 'photo-incoming') : undefined
-                }
+                className={incoming ? incomingClass : undefined}
                 onLoad={incoming ? () => setLoaded(true) : undefined}
                 onError={
                   incoming

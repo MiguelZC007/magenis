@@ -11,7 +11,7 @@ import { Link } from '@/i18n/navigation';
 import { QuotationList } from '../orders/quotation-list';
 
 import { type Section } from './sections';
-import { Editor } from './editor';
+import { Editor, editorAction } from './editor';
 const lists = {
   categories: API_ENDPOINTS.catalog.categories.manage,
   subcategories: API_ENDPOINTS.catalog.subcategories.manage,
@@ -21,7 +21,7 @@ const lists = {
   inventory: API_ENDPOINTS.inventory.list,
   sales: API_ENDPOINTS.sales.list,
 } as const;
-export function Panel({ section }: { section: Section }) {
+export function Panel({ section }: Readonly<{ section: Section }>) {
   const t = useTranslations(),
     locale = useLocale();
   const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null),
@@ -112,13 +112,7 @@ export function Panel({ section }: { section: Section }) {
                         <td>
                           {row.state !== 'CANCELLED' && (
                             <Button onClick={() => setEditor({ row })}>
-                              {t(
-                                section === 'sales'
-                                  ? 'editor.cancelSale'
-                                  : section === 'inventory'
-                                    ? 'editor.adjust'
-                                    : 'editor.edit',
-                              )}
+                              {t(editorAction(section))}
                             </Button>
                           )}
                         </td>

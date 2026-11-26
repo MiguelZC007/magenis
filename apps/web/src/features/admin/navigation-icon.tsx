@@ -16,7 +16,7 @@ const paths = {
   signOut: 'M10 4H4v16h6 M9 12h12 m-5-5 5 5-5 5',
 } satisfies Record<Section | 'collapse' | 'expand' | 'signOut', string>;
 
-export function NavigationIcon({ name }: { name: keyof typeof paths }) {
+export function NavigationIcon({ name }: Readonly<{ name: keyof typeof paths }>) {
   return (
     <svg
       aria-hidden="true"

@@ -8,12 +8,12 @@ El proyecto usa Node.js 26.13.1, pnpm 12.23.0 y TypeScript estricto. Las depende
 
 El entorno configurado usa estos servicios locales:
 
-| Recurso | Dirección |
-|---|---|
-| Frontend | http://localhost:3000 |
-| API | http://127.0.0.1:4310/api |
-| PostgreSQL existente | 127.0.0.1:9000 |
-| MinIO existente, API S3 | http://127.0.0.1:9002 |
+| Recurso                 | Dirección                 |
+| ----------------------- | ------------------------- |
+| Frontend                | http://localhost:3000     |
+| API                     | http://127.0.0.1:4310/api |
+| PostgreSQL existente    | 127.0.0.1:9000            |
+| MinIO existente, API S3 | http://127.0.0.1:9002     |
 
 En otro equipo, crea `.env` a partir de `.env.example` y `apps/web/.env` a partir de su ejemplo. La API y Prisma leen el archivo de la raíz. El frontend usa `API_ORIGIN` y `SITE_ORIGIN`. Configura `FACEBOOK_URL`, `WHATSAPP_URL` y `TIKTOK_URL` en `apps/web/.env` con los enlaces públicos de la tienda. Si quedan vacíos, el pie de página abre las páginas principales de las plataformas. Configura una base de desarrollo, un bucket privado, sus credenciales y una clave JWT aleatoria. Los archivos locales con credenciales están excluidos de Git.
 
@@ -49,9 +49,14 @@ pnpm test
 pnpm exec playwright install chromium
 pnpm test:e2e
 pnpm test:integration
+pnpm test:coverage
 ```
 
 Playwright migra y prepara la base de pruebas y arranca sus propias aplicaciones en los puertos 3411 y 4311. Para ejecutar únicamente las pruebas de integración, aplica primero las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL`. La prueba de medios usa un objeto temporal en MinIO y lo elimina al terminar.
+
+Los comandos de pruebas guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
+
+`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 95,1 % y duplicación máxima de 0,9 %. `pnpm quality` compila, verifica tipos, ejecuta las suites con caché y publica el análisis.
 
 ## Medios de muestra
 

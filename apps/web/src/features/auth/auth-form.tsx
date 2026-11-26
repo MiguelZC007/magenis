@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { API_ENDPOINTS, type SignInResult } from '@magenis/api-contract';
+import { API_ENDPOINTS, type SignInResult, type Endpoint } from '@magenis/api-contract';
 import { remember } from '@/lib/api/session';
 import { request } from '@/lib/api/request';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -15,10 +15,10 @@ import { Feedback } from '@/components/feedback';
 export function AuthForm({
   mode,
   from,
-}: {
+}: Readonly<{
   mode: 'signIn' | 'signUp' | 'adminSignIn';
   from?: string;
-}) {
+}>) {
   const t = useTranslations('auth'),
     router = useRouter(),
     [error, setError] = useState<unknown>(null);
@@ -37,11 +37,14 @@ export function AuthForm({
     resolver: zodResolver(schema),
     defaultValues: { identifier: '', password: '', name: '' },
   });
-  function inputProps(key:'name'|'identifier'|'password') {
-    const {ref,...props}=register(key);
-    return {...props,inputRef:ref};
+  function inputProps(key: 'name' | 'identifier' | 'password') {
+    const { ref, ...props } = register(key);
+    return { ...props, inputRef: ref };
   }
-  const destination = admin ? '/admin' : from === 'cart' ? '/cart' : '/my-orders';
+  let destination = from === 'cart' ? '/cart' : '/my-orders';
+  if (admin) destination = '/admin';
+  let endpoint: Endpoint = registering ? API_ENDPOINTS.auth.register : API_ENDPOINTS.auth.signIn;
+  if (admin) endpoint = API_ENDPOINTS.auth.adminSignIn;
   return (
     <section className="narrow">
       <h1>{t(mode)}</h1>
@@ -58,11 +61,6 @@ export function AuthForm({
                   password: values.password,
                   ...(registering ? { name: values.name } : {}),
                 };
-            const endpoint = admin
-              ? API_ENDPOINTS.auth.adminSignIn
-              : registering
-                ? API_ENDPOINTS.auth.register
-                : API_ENDPOINTS.auth.signIn;
             remember(await request<SignInResult>(endpoint, { body }));
             router.replace(destination);
           } catch (e) {

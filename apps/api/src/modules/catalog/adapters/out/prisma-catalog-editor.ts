@@ -1,10 +1,10 @@
-import type { CatalogEditor } from '../../application/ports/catalog-editor.js';
 import { randomUUID } from 'node:crypto';
 import { API_ENDPOINTS, endpointPath } from '@magenis/api-contract';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
 import { BusinessError } from '../../../shared/business-error.js';
 import type {
+  CatalogEditor,
   CategoryCommand,
   SubcategoryCommand,
   ProductCommand,
@@ -21,7 +21,7 @@ function nameOf(name: string) {
   return name.trim();
 }
 export class PrismaCatalogEditor implements CatalogEditor {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   category(input: CategoryCommand) {
     return serialTransaction(this.db, async (tx) => {
       const name = nameOf(input.name);

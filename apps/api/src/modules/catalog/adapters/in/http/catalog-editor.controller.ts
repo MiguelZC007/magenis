@@ -6,7 +6,7 @@ import { CategoryEdit, SubcategoryEdit, ProductEdit } from './edit.dto.js';
 const { catalog } = API_ENDPOINTS;
 @Controller()
 export class CatalogEditorController {
-  constructor(@Inject(CatalogEditor) private editor: CatalogEditor) {}
+  constructor(@Inject(CatalogEditor) private readonly editor: CatalogEditor) {}
   @HttpEndpoint(catalog.categories.save, 'ADMIN') category(@Body() body: CategoryEdit) {
     return this.editor.category(body);
   }

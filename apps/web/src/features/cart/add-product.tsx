@@ -32,10 +32,10 @@ function enqueueAddition(product: CartProduct) {
 export function AddProduct({
   product,
   iconOnly = false,
-}: {
+}: Readonly<{
   product: CartProduct;
   iconOnly?: boolean;
-}) {
+}>) {
   const t = useTranslations('catalog');
   const [busy, setBusy] = useState(false),
     [added, setAdded] = useState(false),
@@ -66,7 +66,7 @@ export function AddProduct({
         >
           <StoreIcon name="add" />
         </IconButton>
-        {added && <small role="status">{t('added')}</small>}
+        {added && <output>{t('added')}</output>}
         {!!error && <Feedback error={error} />}
       </>
     );
@@ -79,7 +79,7 @@ export function AddProduct({
         </Button>
         {added && <Link href="/cart">{t('viewCart')}</Link>}
       </div>
-      {added && <small role="status">{t('added')}</small>}
+      {added && <output>{t('added')}</output>}
       {!!error && <Feedback error={error} />}
     </div>
   );

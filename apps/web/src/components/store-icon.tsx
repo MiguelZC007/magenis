@@ -5,7 +5,7 @@ const paths = {
   add: 'M2 3h3l3 12h11l1.2-5 M9 18.5a1.3 1.3 0 1 0 .1 0z M18 18.5a1.3 1.3 0 1 0 .1 0z M14 2v8 M10 6h8',
 } as const;
 
-export function StoreIcon({ name }: { name: keyof typeof paths }) {
+export function StoreIcon({ name }: Readonly<{ name: keyof typeof paths }>) {
   return (
     <svg
       width="21"

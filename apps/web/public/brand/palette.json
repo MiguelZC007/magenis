@@ -1,0 +1,31 @@
+{
+  "name": "Magenis Store",
+  "source": "logo-original.png",
+  "method": "Representative colors clustered from the supplied raster logo",
+  "colors": [
+    {
+      "name": "Purple",
+      "hex": "#703075"
+    },
+    {
+      "name": "Pink",
+      "hex": "#EB6993"
+    },
+    {
+      "name": "Lilac",
+      "hex": "#C89AD9"
+    },
+    {
+      "name": "Cream",
+      "hex": "#F7E4D5"
+    },
+    {
+      "name": "Gold",
+      "hex": "#EEAD28"
+    },
+    {
+      "name": "White",
+      "hex": "#FFFFFF"
+    }
+  ]
+}

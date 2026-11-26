@@ -9,10 +9,10 @@ import { AdminAccounts } from '../../../application/ports/admin-accounts.js';
 @Controller()
 export class PanelEditorController {
   constructor(
-    @Inject(AdminAccounts) private admins: AdminAccounts,
-    @Inject(CustomerAccounts) private customers: CustomerAccounts,
-    @Inject(StockAdjustments) private stock: StockAdjustments,
-    @Inject(SaleCancellations) private sales: SaleCancellations,
+    @Inject(AdminAccounts) private readonly admins: AdminAccounts,
+    @Inject(CustomerAccounts) private readonly customers: CustomerAccounts,
+    @Inject(StockAdjustments) private readonly stock: StockAdjustments,
+    @Inject(SaleCancellations) private readonly sales: SaleCancellations,
   ) {}
   @HttpEndpoint(routes.administrators.save, 'ADMIN') async admin(@Body() data: AdminEdit) {
     await this.admins.save(data);

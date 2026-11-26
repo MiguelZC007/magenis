@@ -63,14 +63,14 @@ export function CartPage() {
     <section className="narrow">
       <h1>{t('title')}</h1>
       {!!error && <Feedback error={error} />}
-      {!review ? (
-        !error && <p>{common('loading')}</p>
-      ) : review.lines.length === 0 ? (
+      {!review && !error && <p>{common('loading')}</p>}
+      {review?.lines.length === 0 && (
         <>
           <p>{t('empty')}</p>
           <Link href="/products">{common('home')}</Link>
         </>
-      ) : (
+      )}
+      {review && review.lines.length > 0 && (
         <>
           <div className="rows">
             {review.lines.map((line) => (
@@ -78,7 +78,7 @@ export function CartPage() {
                 <div>
                   <h2>{line.name || t('unavailable')}</h2>
                   <span>{t('stock', { count: line.availableStock })}</span>
-                  {line.issue && <p role="status">{errors(line.issue)}</p>}
+                  {line.issue && <output>{errors(line.issue)}</output>}
                 </div>
                 <div className="actions">
                   <label>

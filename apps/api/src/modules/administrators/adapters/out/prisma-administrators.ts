@@ -1,11 +1,10 @@
-import type { AdminAccounts } from '../../application/ports/admin-accounts.js';
+import type { AdminAccounts, AdminCommand } from '../../application/ports/admin-accounts.js';
 import { hash } from 'argon2';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
 import { BusinessError } from '../../../shared/business-error.js';
-import type { AdminCommand } from '../../application/ports/admin-accounts.js';
 export class PrismaAdministrators implements AdminAccounts {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   async save(input: AdminCommand) {
     const data = {
       name: input.name.trim(),

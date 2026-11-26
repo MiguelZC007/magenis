@@ -1,0 +1,12 @@
+{
+  "extends": "../apps/web/tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vitest/globals"],
+    "paths": { "@/*": ["../apps/web/src/*"] },
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "incremental": false
+  },
+  "include": ["unit/**/*.ts", "unit/**/*.tsx", "../apps/web/.next/types/**/*.ts"],
+  "exclude": ["../node_modules"]
+}

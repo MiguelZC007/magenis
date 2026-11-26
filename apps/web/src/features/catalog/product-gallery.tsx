@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 
-export function ProductGallery({ name, images }: { name: string; images: string[] }) {
+export function ProductGallery({ name, images }: Readonly<{ name: string; images: string[] }>) {
   const t = useTranslations('catalog');
   const [selected, setSelected] = useState(0);
   const photoLabel = (index: number) =>

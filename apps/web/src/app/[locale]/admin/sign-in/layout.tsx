@@ -3,7 +3,9 @@ import { getTranslations } from 'next-intl/server';
 import { LanguageSwitch } from '@/components/language-switch';
 import { Link } from '@/i18n/navigation';
 
-export default async function AdminSignInLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminSignInLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   const t = await getTranslations('nav');
   return (
     <div className="admin-shell">

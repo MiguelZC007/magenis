@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import './web-setup';
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { ProductGallery } from '../../apps/web/src/features/catalog/product-gallery';
+import { ProductCard } from '../../apps/web/src/features/catalog/product-card';
+import { CategoryFilters } from '../../apps/web/src/features/catalog/category-filters';
+import { CategoryHero } from '../../apps/web/src/features/catalog/category-hero';
+import { Feedback } from '../../apps/web/src/components/feedback';
+import { StoreIcon } from '../../apps/web/src/components/store-icon';
+import { NavigationIcon } from '../../apps/web/src/features/admin/navigation-icon';
+import { LanguageSwitch } from '../../apps/web/src/components/language-switch';
+import { ApiError } from '../../apps/web/src/lib/api/request';
+import { routing } from './web-setup';
+
+const gallery = { name: 'P', images: ['/cover.jpg', '/second.jpg', '/third.jpg'] };
+function renderCard(images = gallery.images) {
+  return render(
+    <ProductCard {...gallery} images={images} href="/products/p" sizes="200px" eager={false}>
+      <h2>P</h2>
+    </ProductCard>,
+  );
+}
+describe('product gallery', () => {
+  it('changes the large photo through accessible thumbnails', () => {
+    const { container, rerender } = render(<ProductGallery {...gallery} />);
+    fireEvent.click(screen.getByRole('button', { name: 'P, foto 3 de 3' }));
+    expect(container.querySelector('img')?.src).toContain('third.jpg');
+    expect(
+      screen.getByRole('button', { name: 'P, foto 3 de 3' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    rerender(<ProductGallery name="P" images={['/cover.jpg']} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+describe('catalog card', () => {
+  it('keeps single-image products static', () => {
+    const { container } = renderCard(['/cover.jpg']);
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.pointerEnter(container.querySelector('article')!);
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+  });
+  it('loads the next image on request, fades, loops and skips failed images', async () => {
+    const { container } = renderCard();
+    const article = container.querySelector('article')!;
+    fireEvent.pointerEnter(article, { pointerType: 'mouse' });
+    await waitFor(() => expect(container.querySelector('.photo-progress')).not.toBeNull());
+    fireEvent.animationEnd(container.querySelector('.photo-progress > span')!);
+    let incoming = container.querySelector('.photo-incoming')!;
+    expect(incoming.getAttribute('src')).toBe('/second.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Imagen siguiente de P' }));
+    expect(container.querySelectorAll('img')).toHaveLength(2);
+    fireEvent.load(incoming);
+    expect(incoming.className).toContain('photo-loaded');
+    fireEvent.animationEnd(incoming);
+    fireEvent.click(screen.getByRole('button', { name: 'Imagen anterior de P' }));
+    incoming = container.querySelector('.photo-incoming')!;
+    fireEvent.load(incoming);
+    fireEvent.animationEnd(incoming);
+    fireEvent.click(screen.getByRole('button', { name: 'Imagen anterior de P' }));
+    incoming = container.querySelector('.photo-incoming')!;
+    expect(incoming.getAttribute('src')).toBe('/third.jpg');
+    fireEvent.error(incoming);
+    fireEvent.click(screen.getByRole('button', { name: 'Imagen anterior de P' }));
+    incoming = container.querySelector('.photo-incoming')!;
+    expect(incoming.getAttribute('src')).toBe('/second.jpg');
+    fireEvent.load(incoming);
+    fireEvent.animationEnd(incoming);
+    fireEvent.focus(screen.getByRole('button', { name: 'Imagen siguiente de P' }));
+    expect(
+      (container.querySelector('.photo-progress > span') as HTMLElement).style.animationPlayState,
+    ).toBe('paused');
+    fireEvent.blur(screen.getByRole('button', { name: 'Imagen siguiente de P' }), {
+      relatedTarget: document.body,
+    });
+    fireEvent.pointerLeave(article);
+    expect(container.querySelector('.photo-progress')).toBeNull();
+  });
+  it('respects reduced motion and uses manual controls on touch', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as never);
+    const { container } = renderCard();
+    fireEvent.pointerEnter(container.querySelector('article')!, { pointerType: 'touch' });
+    fireEvent.click(screen.getByRole('button', { name: 'Imagen siguiente de P' }));
+    fireEvent.load(container.querySelector('.photo-incoming')!);
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(1));
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/second.jpg');
+    expect(container.querySelector('.photo-progress')).toBeNull();
+  });
+});
+describe('filters and category previews', () => {
+  it('changes category and ordering, collapses on mobile and handles Escape', () => {
+    const { container } = render(
+      <CategoryFilters
+        options={[{ name: 'Ropa', slug: 'ropa' }]}
+        selected=""
+        search="body"
+        sort="name"
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: /Filtros/ });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(screen.getByLabelText('Categoría'), { key: 'Escape' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'ropa' } });
+    expect(routing.push).toHaveBeenCalledWith('/categories/ropa?q=body#catalog-results');
+    fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'price-desc' } });
+    expect(routing.push).toHaveBeenCalledWith('/products?q=body&sort=price-desc#catalog-results');
+    expect(container.querySelector('select')).not.toBeNull();
+  });
+  it('renders an empty hero safely', () => {
+    render(<CategoryHero categories={[]} selected="" title="Catalog" />);
+    expect(screen.getByRole('heading').textContent).toBe('Catalog');
+  });
+  it('rotates previews, fades the fan, pauses and navigates category pages', async () => {
+    vi.useFakeTimers();
+    const categories = Array.from({ length: 8 }, (_, i) => ({
+      id: String(i),
+      name: 'C' + i,
+      slug: 'c' + i,
+      href: '/categories/c' + i,
+      products: [{ name: 'Product ' + i, slug: 'p' + i, image: '/cover.jpg' }],
+    }));
+    const { container } = render(
+      <CategoryHero categories={categories} selected="c0" title="Catalog" />,
+    );
+    fireEvent.animationEnd(container.querySelector('.hero-progress circle')!);
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(container.querySelector('.hero-filter')?.textContent).toContain('C1');
+    const category = container.querySelector('.hero-category')!;
+    fireEvent.pointerEnter(category, { pointerType: 'mouse' });
+    fireEvent.focus(category);
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    fireEvent.pointerLeave(category);
+    fireEvent.blur(category, { relatedTarget: document.body });
+    fireEvent.pointerEnter(container.querySelector('.hero-fan')!, { pointerType: 'touch' });
+    fireEvent.pointerLeave(container.querySelector('.hero-fan')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar rotación' }));
+    expect(screen.getByRole('button', { name: 'Reanudar rotación' })).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reanudar rotación' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Categorías siguientes' }));
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(container.querySelector('.hero-filter')?.textContent).toContain('C6');
+    fireEvent.click(screen.getByRole('button', { name: 'Categorías anteriores' }));
+    await act(async () => {
+      vi.advanceTimersByTime(160);
+    });
+    expect(container.querySelector('.hero-filter')?.textContent).toContain('C0');
+    vi.useRealTimers();
+  });
+});
+describe('shared presentation', () => {
+  it('translates known errors and conceals unknown exception details', () => {
+    const { rerender } = render(<Feedback error={new ApiError('INVALID_INPUT', 400)} />);
+    expect(screen.getByRole('alert').textContent).not.toBe('errors.INVALID_INPUT');
+    rerender(<Feedback error={new Error('private database detail')} />);
+    expect(screen.getByRole('alert').textContent).not.toContain('private database detail');
+    rerender(<Feedback error={new ApiError('UNKNOWN', 500)} />);
+    expect(screen.getByRole('alert').textContent).not.toContain('UNKNOWN');
+  });
+  it('renders navigation icons and switches language with current query', () => {
+    routing.params = new URLSearchParams('q=body');
+    const { container } = render(
+      <>
+        <StoreIcon name="cart" />
+        <NavigationIcon name="products" />
+        <LanguageSwitch />
+      </>,
+    );
+    expect(container.querySelectorAll('svg')).toHaveLength(2);
+    const english = screen.getByRole('link', { name: 'English' });
+    expect(english.getAttribute('href')).toContain('q=body');
+  });
+});

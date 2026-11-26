@@ -14,11 +14,11 @@ export function CategoryHero({
   categories,
   selected,
   title,
-}: {
+}: Readonly<{
   categories: (CategoryPreview & { href: string })[];
   selected: string;
   title: string;
-}) {
+}>) {
   const t = useTranslations('catalog');
   const [preview, setPreview] = useState(selected);
   const [paused, setPaused] = useState(false);
@@ -97,7 +97,11 @@ export function CategoryHero({
                     key={category.id}
                     href={category.href}
                     className="hero-category"
-                    style={{ '--circle-x': x + '%', '--circle-y': y * 100 + '%' } as CSSProperties}
+                    style={{
+                      '--circle-x': x + '%',
+                      '--circle-y': y * 100 + '%',
+                      '--category-order': visible.indexOf(category),
+                    } as CSSProperties}
                     data-preview={category.slug === active.slug}
                     aria-current={category.slug === selected ? 'page' : undefined}
                     onPointerEnter={(event) => {
@@ -148,13 +152,12 @@ export function CategoryHero({
         })}
       </nav>
       <div className="hero-showcase">
-        <div
+        <fieldset
           className="hero-fan"
           data-fading-out={fadingOut}
           style={{ '--fan-fade-out': FAN_FADE_OUT_MS + 'ms' } as CSSProperties}
           inert={fadingOut}
           aria-label={displayed.name}
-          role="group"
           {...interaction}
         >
           {displayed.products.map((product, index) => (
@@ -176,7 +179,7 @@ export function CategoryHero({
               </span>
             </Link>
           ))}
-        </div>
+        </fieldset>
       </div>
       <div className="hero-controls">
         {pageCount > 1 && (

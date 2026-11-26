@@ -5,7 +5,7 @@ import { publicProduct } from '../../../catalog/domain/product.js';
 import { categoryFields } from '../../../catalog/adapters/out/prisma-catalog.js';
 
 export class PrismaPanel implements PanelReader {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   async products(): Promise<AdminRow[]> {
     const products = await this.db.product.findMany({
       include: { category: { select: categoryFields }, subcategories: { select: { id: true } } },

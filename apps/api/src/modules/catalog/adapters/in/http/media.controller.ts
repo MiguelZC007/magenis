@@ -6,7 +6,7 @@ import { BusinessError } from '../../../../shared/business-error.js';
 import { ProductImages } from '../../../application/ports/product-images.js';
 @Controller()
 export class MediaController {
-  constructor(@Inject(ProductImages) private images: ProductImages) {}
+  constructor(@Inject(ProductImages) private readonly images: ProductImages) {}
   @HttpEndpoint(API_ENDPOINTS.catalog.media.upload, 'ADMIN')
   async upload(@Req() req: FastifyRequest) {
     const file = await req.file({

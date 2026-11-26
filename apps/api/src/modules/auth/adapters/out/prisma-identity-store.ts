@@ -3,7 +3,7 @@ import type { Database } from '../../../../infrastructure/database/client.js';
 import type { IdentityStore } from '../../application/auth-service.js';
 export const publicIdentity = { id: true, name: true, role: true } as const;
 export class PrismaIdentityStore implements IdentityStore {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   create(name: string, phone: string, passwordHash: string) {
     return this.db.account.create({
       data: { name, phone, passwordHash, role: 'CUSTOMER' },

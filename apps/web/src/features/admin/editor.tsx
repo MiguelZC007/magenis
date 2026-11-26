@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, type SubmitEvent } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -12,17 +12,50 @@ import { ApiError } from '@/lib/api/request';
 import { Feedback } from '@/components/feedback';
 import type { Section } from './sections';
 
+export function editorAction(section: Section, editing = true) {
+  if (section === 'sales') return 'editor.cancelSale';
+  if (section === 'inventory') return 'editor.adjust';
+  return editing ? 'editor.edit' : 'editor.create';
+}
+
+function formText(data: FormData, key: string) {
+  const value = data.get(key);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+async function upload(file: File) {
+  const payload = new FormData();
+  payload.append('image', file);
+  const result = await authenticated<{ image: string }>(api.catalog.media.upload, {
+    body: payload,
+  });
+  return result.image;
+}
+
+async function productImages(data: FormData, row: AdminRow | null) {
+  const cover = data.get('image');
+  const image = cover instanceof File && cover.size ? await upload(cover) : row?.image;
+  if (!image) throw new ApiError('INVALID_IMAGE', 400);
+  const removed = new Set(data.getAll('removedImages'));
+  const kept = (row?.additionalImages ?? []).filter((path) => !removed.has(path));
+  const files = data
+    .getAll('galleryFiles')
+    .filter((file): file is File => file instanceof File && file.size > 0);
+  const uploaded = await Promise.all(files.map(upload));
+  return { image, additionalImages: [...kept, ...uploaded] };
+}
+
 export function Editor({
   section,
   row,
   close,
   saved,
-}: {
+}: Readonly<{
   section: Section;
   row: AdminRow | null;
   close: () => void;
   saved: () => void;
-}) {
+}>) {
   const t = useTranslations(),
     locale = useLocale();
   const [categories, setCategories] = useState<AdminRow[]>([]),
@@ -43,13 +76,13 @@ export function Editor({
         .catch(setError);
     }
   }, [section]);
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setError(null);
     setBusy(true);
-    const text = (key: string) => String(data.get(key) ?? '').trim();
-    const num = (key: string) => z.coerce.number().finite().parse(text(key));
+    const text = (key: string) => formText(data, key);
+    const num = (key: string) => z.number().parse(Number(text(key)));
     const name = text('name'),
       id = row?.id,
       active = data.has('active');
@@ -65,24 +98,7 @@ export function Editor({
           });
           break;
         case 'products': {
-          async function upload(file: File) {
-            const payload = new FormData();
-            payload.append('image', file);
-            const result = await authenticated<{ image: string }>(api.catalog.media.upload, {
-              body: payload,
-            });
-            return result.image;
-          }
-          const cover = data.get('image');
-          const image = cover instanceof File && cover.size ? await upload(cover) : row?.image;
-          if (!image) throw new ApiError('INVALID_IMAGE', 400);
-          const removed = new Set(data.getAll('removedImages'));
-          const additionalImages = (row?.additionalImages ?? []).filter(
-            (path) => !removed.has(path),
-          );
-          for (const file of data.getAll('galleryFiles')) {
-            if (file instanceof File && file.size) additionalImages.push(await upload(file));
-          }
+          const { image, additionalImages } = await productImages(data, row);
           const body = {
             id,
             name,
@@ -154,14 +170,7 @@ export function Editor({
       />
     </label>
   );
-  const action =
-    section === 'sales'
-      ? 'editor.cancelSale'
-      : section === 'inventory'
-        ? 'editor.adjust'
-        : row
-          ? 'editor.edit'
-          : 'editor.create';
+  const action = editorAction(section, row !== null);
   return (
     <Dialog
       open

@@ -27,7 +27,7 @@ export async function moveUnits(tx: Prisma.TransactionClient, id: string, quanti
   });
 }
 export class PrismaStock implements StockAdjustments {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   adjust(productId: string, input: { requestId: string; quantity: number; reason: string }) {
     if (!input.quantity || !input.reason.trim()) throw new BusinessError('INVALID_INPUT', 400);
     return serialTransaction(this.db, async (tx) => {

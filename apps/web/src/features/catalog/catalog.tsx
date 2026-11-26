@@ -17,12 +17,12 @@ export async function Catalog({
   category,
   title,
   sort: requestedSort,
-}: {
+}: Readonly<{
   search: string;
   category: string;
   title?: string;
   sort?: string;
-}) {
+}>) {
   const locale = await getLocale(),
     t = await getTranslations('catalog');
   const sort = parseCatalogSort(requestedSort);
@@ -86,11 +86,7 @@ export async function Catalog({
         </aside>
         <div className="catalog-list">
           <p className="muted">{t('count', { count: products.length })}</p>
-          {products.length === 0 ? (
-            <p>{t('empty')}</p>
-          ) : (
-            <ProductGrid products={products} />
-          )}
+          {products.length === 0 ? <p>{t('empty')}</p> : <ProductGrid products={products} />}
         </div>
       </div>
     </>

@@ -15,13 +15,10 @@ export function reviewCart(selection: Selection[], products: PricedProduct[]): C
     const product = byId.get(item.productId);
     const availableStock = product?.active ? product.stock : 0;
     const price = product?.active ? product.price : 0;
-    const issue = !availableStock
-      ? 'UNAVAILABLE'
-      : availableStock < item.quantity
-        ? 'INSUFFICIENT_STOCK'
-        : price !== item.expectedPrice
-          ? 'PRICE_CHANGED'
-          : null;
+    let issue: CartLine['issue'] = null;
+    if (!availableStock) issue = 'UNAVAILABLE';
+    else if (availableStock < item.quantity) issue = 'INSUFFICIENT_STOCK';
+    else if (price !== item.expectedPrice) issue = 'PRICE_CHANGED';
     return {
       ...item,
       price,

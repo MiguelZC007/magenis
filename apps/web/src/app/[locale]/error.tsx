@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
 import Button from '@mui/material/Button';
-export default function ErrorPage({ reset }: { reset: () => void }) {
+export default function ErrorPage({ reset }: Readonly<{ reset: () => void }>) {
   const t = useTranslations();
   return (
     <section role="alert">

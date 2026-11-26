@@ -8,7 +8,7 @@ import { ApiError } from '@/lib/api/request';
 import { money } from '@/lib/money';
 import { Feedback } from '@/components/feedback';
 import { Link } from '@/i18n/navigation';
-export function QuotationList({ admin = false }: { admin?: boolean }) {
+export function QuotationList({ admin = false }: Readonly<{ admin?: boolean }>) {
   const t = useTranslations(),
     locale = useLocale(),
     [quotes, setQuotes] = useState<QuoteView[] | null>(null),

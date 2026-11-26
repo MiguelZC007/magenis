@@ -32,18 +32,29 @@ try {
       cost: 16000,
     },
   ];
-  for (const { category, ...sample } of samples) {
-    const group = await db.category.upsert({
-      where: { name: category },
-      create: { name: category, slug: category.toLowerCase() },
-      update: {},
-    });
-    await db.product.upsert({
-      where: { slug: sample.slug },
-      create: { ...sample, categoryId: group.id, stock: 5 },
-      update: {},
-    });
-  }
+  const categoryNames = [...new Set(samples.map((sample) => sample.category))];
+  const categories = await Promise.all(
+    categoryNames.map((name) =>
+      db.category.upsert({
+        where: { name },
+        create: { name, slug: name.toLowerCase() },
+        update: {},
+      }),
+    ),
+  );
+  await Promise.all(
+    samples.map(({ category, ...sample }) =>
+      db.product.upsert({
+        where: { slug: sample.slug },
+        create: {
+          ...sample,
+          categoryId: categories.find((group) => group.name === category)!.id,
+          stock: 5,
+        },
+        update: {},
+      }),
+    ),
+  );
   if (process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD) {
     const email = process.env.SEED_ADMIN_EMAIL.trim().toLowerCase();
     const passwordHash = await hash(process.env.SEED_ADMIN_PASSWORD);

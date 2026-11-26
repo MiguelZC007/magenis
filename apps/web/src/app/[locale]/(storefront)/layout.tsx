@@ -1,17 +1,27 @@
 import { Suspense } from 'react';
+import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { LanguageSwitch } from '@/components/language-switch';
 import { StoreIcon } from '@/components/store-icon';
 import { StoreFooter } from '@/components/store-footer';
 
-export default async function StorefrontLayout({ children }: { children: React.ReactNode }) {
+export default async function StorefrontLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   const t = await getTranslations('nav');
   return (
     <>
       <header className="masthead">
         <Link href="/" className="wordmark">
-          Magenis Store
+          <Image
+            className="brand-logo"
+            src="/brand/logo-circle.webp"
+            alt=""
+            width={44}
+            height={44}
+          />
+          <span>Magenis Store</span>
         </Link>
         <nav className="main-nav">
           <Link href="/products" aria-label={t('products')} title={t('products')}>

@@ -13,7 +13,7 @@ import type { Database } from '../../../../infrastructure/database/client.js';
 import { BusinessError } from '../../../shared/business-error.js';
 
 export class MinioImages implements ProductImages {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   private storage() {
     const {
       MINIO_ENDPOINT: endpoint,

@@ -13,8 +13,8 @@ import type { Access, RequestWithUser } from '../../../../../infrastructure/http
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
-    @Inject(Reflector) private reflector: Reflector,
-    @Inject(BearerProvider) private bearer: BearerProvider,
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(BearerProvider) private readonly bearer: BearerProvider,
   ) {}
   async canActivate(context: ExecutionContext) {
     const access = this.reflector.get<Access>('access', context.getHandler());

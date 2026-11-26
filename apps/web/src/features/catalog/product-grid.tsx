@@ -8,10 +8,10 @@ import { money } from '@/lib/money';
 export async function ProductGrid({
   products,
   related = false,
-}: {
+}: Readonly<{
   products: Product[];
   related?: boolean;
-}) {
+}>) {
   const locale = await getLocale();
   const states = await getTranslations('states');
   const Heading = related ? 'h3' : 'h2';

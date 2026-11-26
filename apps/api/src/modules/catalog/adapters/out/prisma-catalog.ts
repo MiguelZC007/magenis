@@ -6,7 +6,7 @@ import { BusinessError } from '../../../shared/business-error.js';
 
 export const categoryFields = { id: true, slug: true, name: true } as const;
 export class PrismaCatalog implements CatalogReader {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   async list(search?: string, category?: string, sort: CatalogSort = 'name') {
     const rows = await this.db.product.findMany({
       where: {

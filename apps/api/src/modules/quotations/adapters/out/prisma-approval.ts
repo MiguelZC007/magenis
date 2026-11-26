@@ -1,7 +1,7 @@
 import type { Database } from '../../../../infrastructure/database/client.js';
 import type { ApprovalStore, ApprovalTransaction } from '../../application/ports/approval-store.js';
 export class PrismaApproval implements ApprovalStore {
-  constructor(private db: Database) {}
+  constructor(private readonly db: Database) {}
   transaction<T>(work: (transaction: ApprovalTransaction) => Promise<T>) {
     return this.db.$transaction((tx) =>
       work({

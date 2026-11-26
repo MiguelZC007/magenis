@@ -9,9 +9,9 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 const audience = 'magenis-web';
 const issuer = 'magenis-api';
 export class TokenService {
-  private signer: JwtSigner;
+  private readonly signer: JwtSigner;
   constructor(
-    private db: Database,
+    private readonly db: Database,
     secret: string,
   ) {
     if (secret.length < 32) throw new Error('JWT_SECRET must have at least 32 characters');

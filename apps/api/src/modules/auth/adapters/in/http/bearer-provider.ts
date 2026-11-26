@@ -4,7 +4,7 @@ import type { Database } from '../../../../../infrastructure/database/client.js'
 import { publicIdentity } from '../../out/prisma-identity-store.js';
 export class BearerProvider extends JwtBearerProvider<Principal> {
   constructor(
-    private db: Database,
+    private readonly db: Database,
     secret: string,
   ) {
     super({ key: secret, issuer: 'magenis-api', audience: 'magenis-web', algorithms: ['HS256'] });
