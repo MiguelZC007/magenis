@@ -1,2 +1,7 @@
 import createNextIntlPlugin from 'next-intl/plugin';
-export default createNextIntlPlugin()({});
+import { fileURLToPath } from 'node:url';
+
+export default createNextIntlPlugin()({
+  output: 'standalone',
+  outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
+});

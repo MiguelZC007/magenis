@@ -1,0 +1,48 @@
+name: magenis
+services:
+  api:
+    image: magenis-api:${RELEASE:?Set RELEASE}
+    pull_policy: never
+    container_name: magenis-api
+    restart: unless-stopped
+    env_file: .env.api
+    networks: [magenis, traefik-public]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: traefik-public
+      traefik.http.routers.magenis-api.rule: Host(`api.magenis.store`)
+      traefik.http.routers.magenis-api.entrypoints: websecure
+      traefik.http.routers.magenis-api.tls.certresolver: le
+      traefik.http.services.magenis-api.loadbalancer.server.port: '4310'
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+  web:
+    image: magenis-web:${RELEASE:?Set RELEASE}
+    pull_policy: never
+    container_name: magenis-web
+    restart: unless-stopped
+    env_file: .env.web
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [magenis, traefik-public]
+    volumes:
+      - web-cache:/app/apps/web/.next/cache
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: traefik-public
+      traefik.http.routers.magenis-web.rule: Host(`magenis.store`)
+      traefik.http.routers.magenis-web.entrypoints: websecure
+      traefik.http.routers.magenis-web.tls.certresolver: le
+      traefik.http.services.magenis-web.loadbalancer.server.port: '3000'
+    logging: *logging
+networks:
+  magenis:
+    external: true
+  traefik-public:
+    external: true
+volumes:
+  web-cache:

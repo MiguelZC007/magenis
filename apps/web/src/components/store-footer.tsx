@@ -6,14 +6,14 @@ export async function StoreFooter() {
   const links = [
     {
       name: 'Facebook',
-      href: process.env.FACEBOOK_URL || 'https://www.facebook.com/',
+      href: process.env.FACEBOOK_URL || 'https://www.facebook.com/share/16UME9Z9DTF/',
       icon: (
         <path d="M14 22v-9h3l.5-3.5H14V7.3c0-1.1.4-1.8 1.9-1.8H18V2.3c-.6-.1-1.6-.3-2.9-.3-3 0-5 1.9-5 5.2v2.3H7V13h3.1v9H14Z" />
       ),
     },
     {
       name: 'WhatsApp',
-      href: process.env.WHATSAPP_URL || 'https://www.whatsapp.com/',
+      href: process.env.WHATSAPP_URL || 'https://wa.me/59169680252',
       icon: (
         <>
           <path
@@ -28,7 +28,7 @@ export async function StoreFooter() {
     },
     {
       name: 'TikTok',
-      href: process.env.TIKTOK_URL || 'https://www.tiktok.com/',
+      href: process.env.TIKTOK_URL || 'https://vt.tiktok.com/ZSsMcHxHs/',
       icon: (
         <path d="M13.2 2h3.4a5.3 5.3 0 0 0 4.5 4.6V10a8.5 8.5 0 0 1-4.5-1.6v7.2a6.4 6.4 0 1 1-6.4-6.4l1 .1v3.5a3 3 0 1 0 2 2.8V2Z" />
       ),

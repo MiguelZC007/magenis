@@ -15,7 +15,7 @@ El entorno configurado usa estos servicios locales:
 | PostgreSQL existente    | 127.0.0.1:9000            |
 | MinIO existente, API S3 | http://127.0.0.1:9002     |
 
-En otro equipo, crea `.env` a partir de `.env.example` y `apps/web/.env` a partir de su ejemplo. La API y Prisma leen el archivo de la raíz. El frontend usa `API_ORIGIN` y `SITE_ORIGIN`. Configura `FACEBOOK_URL`, `WHATSAPP_URL` y `TIKTOK_URL` en `apps/web/.env` con los enlaces públicos de la tienda. Si quedan vacíos, el pie de página abre las páginas principales de las plataformas. Configura una base de desarrollo, un bucket privado, sus credenciales y una clave JWT aleatoria. Los archivos locales con credenciales están excluidos de Git.
+En otro equipo, crea `.env` a partir de `.env.example` y `apps/web/.env` a partir de su ejemplo. La API y Prisma leen el archivo de la raíz. El frontend usa `API_ORIGIN` y `SITE_ORIGIN`. `FACEBOOK_URL`, `WHATSAPP_URL` y `TIKTOK_URL` en `apps/web/.env` permiten cambiar los destinos de los botones sociales. Los valores por defecto son los enlaces oficiales proporcionados por la tienda; WhatsApp abre el contacto +591 69680252. Configura una base de desarrollo, un bucket privado, sus credenciales y una clave JWT aleatoria. Los archivos locales con credenciales están excluidos de Git.
 
 ```bash
 fnm use
@@ -30,6 +30,8 @@ pnpm dev
 La semilla carga tres productos de muestra y crea el administrador inicial si están definidos `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Repetirla conserva los registros existentes. La entrada al panel es `/admin`. Una sesión administrativa abre Productos y cualquier otro visitante accede al formulario de ingreso administrativo.
 
 ## Estructura
+
+El procedimiento de producción con Docker, Traefik y los servicios del servidor está en [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 - `apps/web` presenta las páginas en Next.js con MUI y valida formularios con Zod. Las rutas sin prefijo muestran español. El selector abre la ruta equivalente en `/en` y conserva los parámetros de búsqueda. Los mensajes están en `apps/web/messages`.
 - `apps/api` contiene los módulos de autenticación, catálogo, clientes, administradores, inventario, carrito, cotizaciones y ventas. Los casos de uso y los puertos aíslan las reglas comerciales de los controladores NestJS y de los adaptadores Prisma y S3.

@@ -197,13 +197,13 @@ describe('layouts and locale configuration', () => {
     render(await NotFound());
     expect(screen.getByRole('link').getAttribute('href')).toBe('/products');
   });
-  it('uses configured social URLs and falls back to platform home pages', async () => {
+  it('uses configured social URLs and falls back to store profiles', async () => {
     for (const configured of [false, true]) {
       const value = configured ? 'https://social.example/profile' : '';
       for (const key of ['FACEBOOK_URL', 'WHATSAPP_URL', 'TIKTOK_URL']) vi.stubEnv(key, value);
       const { unmount } = render(await StoreFooter());
       expect(screen.getByRole('link', { name: 'Facebook' }).getAttribute('href')).toBe(
-        value || 'https://www.facebook.com/',
+        value || 'https://www.facebook.com/share/16UME9Z9DTF/',
       );
       unmount();
     }

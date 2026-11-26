@@ -3,6 +3,8 @@ node_modules/
 dist/
 .env
 .env.local
+.env.api
+.env.web
 *.tsbuildinfo
 test-results/
 playwright-report/
