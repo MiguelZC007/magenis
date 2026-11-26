@@ -8,8 +8,8 @@
   flex-wrap: wrap;
   gap: 12px 24px;
   padding: 16px clamp(16px, 3vw, 48px);
-  color: #fff;
-  background: #252328;
+  color: var(--brand-white);
+  background: var(--brand-purple);
 }
 .admin-brand {
   display: inline-flex;
@@ -19,13 +19,13 @@
 }
 .admin-brand span {
   padding-inline-start: 12px;
-  border-inline-start: 1px solid #817d84;
-  color: #dedce1;
+  border-inline-start: 1px solid var(--brand-lilac);
+  color: var(--brand-border);
   font-size: 14px;
   font-weight: 400;
 }
 .admin-bar :focus-visible {
-  outline-color: white;
+  outline-color: var(--brand-white);
 }
 .admin-main {
   padding: clamp(20px, 3vw, 48px);
@@ -56,8 +56,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  color: #f9f8fa;
-  background: #29272b;
+  color: var(--brand-white);
+  background: var(--brand-purple);
 }
 .admin-navigation-head, .admin-workbar {
   min-height: 66px;
@@ -68,7 +68,7 @@
 .admin-navigation-head {
   flex: none;
   padding-inline: 14px;
-  border-bottom: 1px solid #49464a;
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-lilac) 45%, var(--brand-purple));
   font-size: 18px;
   font-weight: 650;
 }
@@ -79,7 +79,7 @@
   scrollbar-width: thin;
   padding: 20px 8px;
 }
-.admin-navigation-foot { border-top: 1px solid #49464a; padding: 8px; }
+.admin-navigation-foot { border-top: 1px solid color-mix(in srgb, var(--brand-lilac) 45%, var(--brand-purple)); padding: 8px; }
 .admin-navigation nav a, .admin-navigation button {
   display: flex;
   align-items: center;
@@ -97,20 +97,22 @@
 .admin-navigation .admin-toggle { padding: 8px; min-height: 40px; }
 .admin-navigation-foot button { width: 100%; }
 .admin-navigation svg { flex-shrink: 0; }
-.admin-navigation nav a:hover, .admin-navigation button:hover { background: #37343a; }
+.admin-navigation nav a:hover, .admin-navigation button:hover { background: var(--brand-dark); }
 .admin-navigation nav a[aria-current] {
-  background: #49444d;
-  box-shadow: inset 3px 0 #eeeaf0;
+  background: var(--brand-dark);
+  box-shadow: inset 3px 0 var(--brand-gold);
 }
-.admin-navigation :focus-visible { outline-color: #fff; outline-offset: -3px; }
+.admin-navigation :focus-visible { outline-color: var(--brand-white); outline-offset: -3px; }
 .admin-workarea { min-width: 0; margin-left: var(--sidebar-width); }
 .admin-workbar {
+  background: var(--brand-surface);
+  color: var(--brand-purple);
   padding: 12px clamp(16px, 3vw, 48px);
-  border-bottom: 1px solid #dedce1;
+  border-bottom: 1px solid var(--brand-border);
   font-weight: 600;
 }
 .admin-workbar .languages { font-weight: 400; }
-.admin-backdrop { position: fixed; inset: 0; z-index: 9; width: 100%; border: 0; background: #16141959; }
+.admin-backdrop { position: fixed; inset: 0; z-index: 9; width: 100%; border: 0; background: color-mix(in srgb, var(--brand-dark) 35%, transparent); }
 @media (max-width: 720px) {
   .admin-workspace { --rail-width: 56px; --menu-width: min(240px, 85vw); }
   .admin-navigation-head { padding-inline: 10px; }
@@ -123,3 +125,5 @@
   .admin-navigation { transition: width .18s ease-out; }
   .admin-workarea { transition: margin-left .18s ease-out; }
 }
+
+.admin-main .panel thead { background: var(--brand-surface); color: var(--brand-purple); }

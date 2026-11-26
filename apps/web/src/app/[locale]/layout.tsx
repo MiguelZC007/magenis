@@ -7,6 +7,7 @@ import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import { routing } from '@/i18n/routing';
 import { StoreTheme } from '@/theme/store-theme';
+import { brandCssVariables } from '@/theme/brand-colors';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_ORIGIN ?? 'http://localhost:3000'),
   applicationName: 'Magenis Store',
@@ -27,7 +28,7 @@ export default async function Layout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   return (
-    <html lang={locale}>
+    <html lang={locale} style={brandCssVariables}>
       <body>
         <NextIntlClientProvider>
           <AppRouterCacheProvider>

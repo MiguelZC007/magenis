@@ -1,14 +1,27 @@
 'use client';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { createTheme, ThemeProvider, type ThemeOptions } from '@mui/material/styles';
 import { esES, enUS } from '@mui/material/locale';
 import { useLocale } from 'next-intl';
-const options = {
-  palette: { primary: { main: '#28262a' } },
+import { brandColors } from './brand-colors';
+const options: ThemeOptions = {
+  palette: {
+    primary: { main: brandColors.purple, dark: brandColors.dark, contrastText: brandColors.white },
+    secondary: { main: brandColors.pink, contrastText: brandColors.ink },
+    background: { default: brandColors.white, paper: brandColors.white },
+    text: { primary: brandColors.ink, secondary: brandColors.muted },
+    divider: brandColors.border,
+    error: { main: brandColors.error },
+  },
   typography: {
     fontFamily: '"DM Sans Variable", sans-serif',
     button: { textTransform: 'none' as const, fontWeight: 600 },
   },
   shape: { borderRadius: 4 },
+  components: {
+    MuiOutlinedInput: {
+      styleOverrides: { notchedOutline: { borderColor: brandColors.outline } },
+    },
+  },
 };
 const themes = { es: createTheme(options, esES), en: createTheme(options, enUS) };
 export function StoreTheme({ children }: Readonly<{ children: React.ReactNode }>) {
