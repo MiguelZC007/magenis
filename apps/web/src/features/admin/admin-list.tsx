@@ -12,8 +12,15 @@ import { authenticated } from '@/lib/api/session';
 
 const sizes = [10, 25, 50];
 
-export function useAdminPage<T>(endpoint: Endpoint, period?: string, updatedAt?: string) {
-  const [filters, setFilters] = useState<Record<string, string>>({});
+export function useAdminPage<T>(
+  endpoint: Endpoint,
+  { period, updatedAt, initialFilters = {} }: Readonly<{
+    period?: string;
+    updatedAt?: string;
+    initialFilters?: Record<string, string>;
+  }> = {},
+) {
+  const [filters, setFilters] = useState(initialFilters);
   const [position, setPosition] = useState({ page: 1, period });
   const [pageSize, setPageSize] = useState(sizes[0]!);
   const [revision, setRevision] = useState(0);

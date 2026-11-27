@@ -1,6 +1,7 @@
 import type { adminSections } from './sections';
 
 const paths = {
+  checkout: 'M3 11h18v9H3z M6 11l2-7h8l2 7 M3 15h18 M10 17.5h4 M10 8h4',
   categories: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   subcategories: 'M3 3h6v6H3z M14 11h7v4h-7z M14 18h7v4h-7z M6 9v11h8 M6 13h8',
   products: 'm12 2 9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',

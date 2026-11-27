@@ -1,4 +1,6 @@
+import type { ManualSaleDetails } from './sales.js';
 export * from './endpoints.js';
+export * from './sales.js';
 export type CatalogSort = 'name' | 'price-asc' | 'price-desc';
 export function parseCatalogSort(value: unknown): CatalogSort {
   return value === 'price-asc' || value === 'price-desc' ? value : 'name';
@@ -60,6 +62,7 @@ export interface QuoteView {
   createdAt?: string;
   total: number;
   lines: { name: string; quantity: number; price: number }[];
+  manualSale?: ManualSaleDetails;
 }
 export interface Principal {
   id: string;
@@ -86,6 +89,7 @@ export interface AdminRow {
   additionalImages?: string[];
   description?: string;
   inQuotation?: boolean;
+  manualSale?: ManualSaleDetails;
 }
 export * from './analytics.js';
 

@@ -1,6 +1,6 @@
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import type { Principal } from '@magenis/api-contract';
 import { BusinessError } from '../../shared/business-error.js';
+import { normalizePhone } from '../../customers/domain/phone.js';
 
 export interface Identity extends Principal {
   passwordHash: string;
@@ -13,11 +13,6 @@ export interface IdentityStore {
 export interface Passwords {
   hash(password: string): Promise<string>;
   verify(hash: string, password: string): Promise<boolean>;
-}
-function normalizePhone(input: string) {
-  const phone = parsePhoneNumberFromString(input, 'BO');
-  if (!phone?.isValid()) throw new BusinessError('INVALID_PHONE', 400);
-  return phone.number;
 }
 export class AuthService {
   constructor(

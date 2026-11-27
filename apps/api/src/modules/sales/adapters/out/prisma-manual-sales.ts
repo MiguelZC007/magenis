@@ -1,0 +1,113 @@
+import { priceSale, type ManualSaleRequest, type SaleDiscount } from '@magenis/api-contract';
+import { Prisma } from '../../../../generated/prisma/client.js';
+import type { Database } from '../../../../infrastructure/database/client.js';
+import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
+import { BusinessError } from '../../../shared/business-error.js';
+import { inSequence } from '../../../shared/in-sequence.js';
+import type { ManualSales } from '../../application/ports/manual-sales.js';
+import { manualSaleDetails } from './manual-sale-details.js';
+
+const include = { quotation: { include: { lines: { orderBy: { productId: 'asc' } } } } } as const;
+type RecordedSale = Prisma.SaleGetPayload<{ include: typeof include }>;
+type StoredDiscount = Pick<RecordedSale, 'discountKind' | 'discountValue'>;
+
+function discountFields(discount: SaleDiscount | undefined, amount: number) {
+  return { discountKind: discount?.kind, discountValue: discount?.value, discountAmount: amount };
+}
+
+function sameDiscount(stored: StoredDiscount, discount?: SaleDiscount) {
+  return (
+    stored.discountKind === (discount?.kind ?? null) &&
+    stored.discountValue === (discount?.value ?? null)
+  );
+}
+
+function replay(sale: RecordedSale, request: ManualSaleRequest) {
+  const { customerId, lines } = sale.quotation;
+  const items = new Map(request.items.map((line) => [line.productId, line]));
+  const matches =
+    customerId === request.customerId &&
+    lines.length === items.size &&
+    sameDiscount(sale, request.discount) &&
+    lines.every((line) => {
+      const item = items.get(line.productId);
+      return (
+        item &&
+        item.quantity === line.quantity &&
+        item.unitPrice === line.price &&
+        sameDiscount(line, item.discount)
+      );
+    });
+  if (!matches) throw new BusinessError('SALE_REQUEST_CONFLICT');
+  const { subtotal, discountAmount, total } = manualSaleDetails(lines, sale.discountAmount);
+  return { id: sale.id, subtotal, discountAmount, total };
+}
+
+export class PrismaManualSales implements ManualSales {
+  constructor(private readonly db: Database) {}
+
+  async create(request: ManualSaleRequest) {
+    const { customerId, requestId, items, discount } = request;
+    const pricing = priceSale(request);
+    if (!pricing || new Set(items.map((item) => item.productId)).size !== items.length)
+      throw new BusinessError('INVALID_SALE', 400);
+    const where = { manualRequestId: requestId };
+    try {
+      return await serialTransaction(this.db, async (tx) => {
+        const existing = await tx.sale.findUnique({ where, include });
+        if (existing) return replay(existing, request);
+
+        const customer = await tx.account.findUnique({
+          where: { id: customerId, role: 'CUSTOMER' },
+          select: { id: true },
+        });
+        if (!customer) throw new BusinessError('NOT_FOUND', 404);
+        const products = await tx.product.findMany({
+          where: { id: { in: items.map((line) => line.productId) }, active: true },
+          select: { id: true, name: true },
+        });
+        if (products.length !== items.length) throw new BusinessError('UNAVAILABLE');
+        const names = new Map(products.map(({ id, name }) => [id, name]));
+        const lines = pricing.lines.toSorted((a, b) => a.productId.localeCompare(b.productId));
+        await inSequence(lines, async ({ productId, quantity }) => {
+          const result = await tx.product.updateMany({
+            where: { id: productId, active: true, stock: { gte: quantity } },
+            data: { stock: { decrement: quantity } },
+          });
+          if (!result.count) throw new BusinessError('INSUFFICIENT_STOCK');
+        });
+        const sale = await tx.sale.create({
+          data: {
+            manualRequestId: requestId,
+            ...discountFields(discount, pricing.saleDiscount),
+            quotation: {
+              create: {
+                customerId,
+                requestId: 'manual:' + requestId,
+                source: 'MANUAL_SALE',
+                status: 'APPROVED',
+                lines: {
+                  create: lines.map((line) => ({
+                    productId: line.productId,
+                    name: names.get(line.productId)!,
+                    quantity: line.quantity,
+                    price: line.unitPrice,
+                    ...discountFields(line.discount, line.discountAmount),
+                  })),
+                },
+              },
+            },
+          },
+          select: { id: true },
+        });
+        return { id: sale.id, ...pricing.amounts };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const existing = await this.db.sale.findUnique({ where, include });
+        if (existing) return replay(existing, request);
+      }
+      throw error;
+    }
+  }
+}

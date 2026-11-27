@@ -3,6 +3,7 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { BusinessError } from '../../../shared/business-error.js';
 import { reviewCart } from '../../../cart/domain/review-cart.js';
+import { manualSaleDetails } from '../../../sales/adapters/out/manual-sale-details.js';
 import {
   adminPage,
   commerceDates,
@@ -14,18 +15,23 @@ import type { QuotationStore } from '../../application/quotation-service.js';
 
 const include = {
   lines: true,
-  sale: { select: { cancelled: true } },
+  sale: { select: { cancelled: true, discountAmount: true } },
   customer: { select: { name: true } },
 } as const;
 type Record = Prisma.QuotationGetPayload<{ include: typeof include }>;
 function view(row: Record): QuoteView {
   const lines = row.lines.map(({ name, price, quantity }) => ({ name, price, quantity }));
+  const manualSale =
+    row.source === 'MANUAL_SALE' && row.sale
+      ? manualSaleDetails(row.lines, row.sale.discountAmount)
+      : undefined;
   return {
     id: row.id,
     status: row.sale?.cancelled ? 'CANCELLED' : row.status,
     customerName: row.customer.name,
     lines,
-    total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+    total: manualSale?.total ?? lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
+    ...(manualSale && { manualSale }),
   };
 }
 async function price(tx: Prisma.TransactionClient, items: Selection[]) {
@@ -42,7 +48,7 @@ export class PrismaQuotations implements QuotationStore {
   }
   async list(customerId?: string) {
     const rows = await this.db.quotation.findMany({
-      where: { customerId },
+      where: customerId === undefined ? { source: 'STOREFRONT' } : { customerId },
       include,
       orderBy: { createdAt: 'desc' },
     });
@@ -51,6 +57,7 @@ export class PrismaQuotations implements QuotationStore {
   async adminPage(query: CommerceListQuery) {
     const name = nameSearch(query.q);
     const where: Prisma.QuotationWhereInput = {
+      source: 'STOREFRONT',
       createdAt: commerceDates(query),
       customer: name ? { name } : undefined,
       status: query.status === 'CANCELLED' ? undefined : query.status,
@@ -100,7 +107,7 @@ export class PrismaQuotations implements QuotationStore {
   }
   async reject(id: string) {
     const changed = await this.db.quotation.updateMany({
-      where: { id, status: 'PENDING' },
+      where: { id, status: 'PENDING', source: 'STOREFRONT' },
       data: { status: 'REJECTED' },
     });
     if (!changed.count) throw new BusinessError('QUOTATION_CLOSED');

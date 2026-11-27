@@ -156,6 +156,7 @@
     "actions": "Actions"
   },
   "panel": {
+    "checkout": "Checkout",
     "statistics": "Statistics",
     "categories": "Categories",
     "subcategories": "Subcategories",
@@ -177,7 +178,44 @@
   "orders": {
     "title": "My orders",
     "empty": "You have no orders yet.",
-    "quote": "Quotation"
+    "quote": "Quotation",
+    "sale": "Sale"
+  },
+  "checkout": {
+    "findCustomer": "Find customer",
+    "changeCustomer": "Change customer",
+    "customerMissing": "We couldn't find an account with that number. You can create one here.",
+    "createCustomer": "Create customer",
+    "items": "Sale items",
+    "empty": "Find and add a product to get started.",
+    "add": "Add",
+    "addProduct": "Add {name}",
+    "removeProduct": "Remove {name}",
+    "quantityFor": "Quantity for {name}",
+    "invalidQuantity": "Enter a quantity from 1 to {stock}.",
+    "unitPrice": "Unit price (Bs)",
+    "unitPriceFor": "Unit price for {name} (Bs)",
+    "lineTotal": "Line total",
+    "lineDiscount": "Discount for {name}",
+    "saleDiscount": "Discount on the sale",
+    "discountUnit": "Unit for {label}",
+    "discountMode": "Apply discount",
+    "noDiscount": "No discount",
+    "perProduct": "Per product",
+    "wholeSale": "On the sale total",
+    "clearDiscounts": "Remove discounts",
+    "summary": "Sale summary",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "total": "Total",
+    "confirm": "Confirm sale",
+    "confirming": "Recording sale…",
+    "retryConfirm": "Retry confirmation",
+    "recorded": "Sale recorded",
+    "completed": "Completed",
+    "newSale": "New sale",
+    "viewSales": "View sales",
+    "viewBreakdown": "View amounts"
   },
   "common": {
     "loading": "Loading…",
@@ -186,6 +224,8 @@
     "notFound": "Page not found"
   },
   "errors": {
+    "INVALID_SALE": "Check that prices are valid and that each discount is within the amount it applies to.",
+    "SALE_REQUEST_CONFLICT": "This confirmation was used for another sale. Check the sales history before continuing.",
     "INVALID_INPUT": "Check the information you entered.",
     "INVALID_PHONE": "Enter a valid phone number.",
     "UNAUTHORIZED": "Sign in with valid credentials.",

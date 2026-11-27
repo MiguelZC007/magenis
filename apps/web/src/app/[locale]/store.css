@@ -402,6 +402,13 @@ select {
   width: 100%;
   border-collapse: collapse;
 }
+
+.sale-breakdown { margin-top: 6px; }
+.sale-breakdown summary { color: var(--brand-purple); cursor: pointer; }
+.sale-breakdown ul { padding-inline-start: 20px; }
+.sale-breakdown dl { margin: 8px 0; font-variant-numeric: tabular-nums; }
+.sale-breakdown dl > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sale-breakdown dd { margin: 0; font-weight: 600; }
 .panel th,
 .panel td {
   text-align: start;

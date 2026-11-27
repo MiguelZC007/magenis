@@ -8,13 +8,13 @@ export class PrismaApproval implements ApprovalStore {
         claimPending: async (id) =>
           (
             await tx.quotation.updateMany({
-              where: { id, status: 'PENDING' },
+              where: { id, status: 'PENDING', source: 'STOREFRONT' },
               data: { status: 'APPROVED' },
             })
           ).count === 1,
         previouslyApproved: async (id) =>
           !!(await tx.quotation.findFirst({
-            where: { id, status: 'APPROVED' },
+            where: { id, status: 'APPROVED', source: 'STOREFRONT' },
             select: { id: true },
           })),
         lines: (id) =>

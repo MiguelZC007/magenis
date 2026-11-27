@@ -6,6 +6,7 @@ import { authenticated } from '@/lib/api/session';
 import { ApiError } from '@/lib/api/request';
 import { money } from '@/lib/money';
 import { Feedback } from '@/components/feedback';
+import { SaleBreakdown } from '@/components/sale-breakdown';
 import { Link } from '@/i18n/navigation';
 export function QuotationList() {
   const t = useTranslations(),
@@ -30,11 +31,13 @@ export function QuotationList() {
       {quotes?.map((q) => (
         <article className="row" key={q.id}>
           <div>
-            <strong>{t('orders.quote') + ' · ' + q.id.slice(0, 8)}</strong>
+            <strong>{t(q.manualSale ? 'orders.sale' : 'orders.quote') + ' · ' + q.id.slice(0, 8)}</strong>
             <p>{q.lines.map((l) => l.quantity + ' × ' + l.name).join(', ')}</p>
             <span>
-              {money(q.total, locale)} · {t('states.' + q.status)}
+              {money(q.total, locale)} ·{' '}
+              {t(q.manualSale && q.status === 'APPROVED' ? 'checkout.completed' : 'states.' + q.status)}
             </span>
+            {q.manualSale && <SaleBreakdown sale={q.manualSale} />}
           </div>
         </article>
       ))}

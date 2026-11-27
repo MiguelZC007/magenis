@@ -116,7 +116,7 @@ function Journeys({
 }
 
 function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; updatedAt: string }>) {
-  const list = useAdminPage<RankedProduct>(API_ENDPOINTS.analytics.ranking, period, updatedAt);
+  const list = useAdminPage<RankedProduct>(API_ENDPOINTS.analytics.ranking, { period, updatedAt });
   const catalog = useCatalogOptions(true);
   const t = useTranslations('statistics');
   const count = new Intl.NumberFormat(useLocale());

@@ -40,6 +40,8 @@ export const API_ENDPOINTS = {
   customers: {
     list: route('GET', '/admin/customers'),
     page: route('GET', '/admin/customers/page'),
+    lookup: route('GET', '/admin/customers/lookup'),
+    create: route('POST', '/admin/customers'),
     rename: route('POST', '/admin/customers/:customerId/name'),
   },
   administrators: {
@@ -70,6 +72,7 @@ export const API_ENDPOINTS = {
   sales: {
     list: route('GET', '/admin/sales'),
     page: route('GET', '/admin/sales/page'),
+    create: route('POST', '/admin/sales'),
     cancel: route('POST', '/admin/sales/:saleId/cancel'),
   },
 } as const;

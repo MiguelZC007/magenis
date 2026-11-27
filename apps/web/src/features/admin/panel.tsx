@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { API_ENDPOINTS, type AdminRow, type QuoteView } from '@magenis/api-contract';
 import { authenticated } from '@/lib/api/session';
 import { Feedback } from '@/components/feedback';
+import { SaleBreakdown } from '@/components/sale-breakdown';
+import { Link } from '@/i18n/navigation';
 import { money } from '@/lib/money';
 import { Editor, editorAction } from './editor';
 import {
@@ -226,6 +228,11 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
             {t('editor.create')}
           </Button>
         )}
+        {section === 'sales' && (
+          <Button component={Link} href="/admin/checkout" variant="contained">
+            {t('checkout.newSale')}
+          </Button>
+        )}
       </div>
       {!!catalog.error && <Feedback error={catalog.error} />}
       <AdminListStatus {...list} />
@@ -248,11 +255,17 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
                   <td>
                     {row.detail} {row.amount !== undefined && money(row.amount, locale)}{' '}
                     {row.stock !== undefined && t('cart.stock', { count: row.stock })}
+                    {row.manualSale && <SaleBreakdown sale={row.manualSale} />}
                   </td>
                   {section === 'sales' && (
                     <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>
                   )}
-                  <td>{row.state && t('states.' + row.state)}</td>
+                  <td>
+                    {row.state &&
+                      t(row.manualSale && row.state === 'APPROVED'
+                        ? 'checkout.completed'
+                        : 'states.' + row.state)}
+                  </td>
                   <td>
                     {row.state !== 'CANCELLED' && (
                       <Button onClick={() => setEditor({ row })}>{t(editorAction(section))}</Button>

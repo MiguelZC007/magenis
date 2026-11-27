@@ -4,6 +4,7 @@ import type { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { publicProduct } from '../../../catalog/domain/product.js';
 import { categoryFields } from '../../../catalog/adapters/out/prisma-catalog.js';
+import { manualSaleDetails } from '../../../sales/adapters/out/manual-sale-details.js';
 
 import {
   adminPage,
@@ -79,14 +80,20 @@ function saleRow({
   quotation,
   cancelled,
   createdAt,
+  discountAmount,
 }: Prisma.SaleGetPayload<{ include: typeof saleInclude }>): AdminRow {
+  const manualSale =
+    quotation.source === 'MANUAL_SALE'
+      ? manualSaleDetails(quotation.lines, discountAmount)
+      : undefined;
   return {
     id,
     createdAt: createdAt.toISOString(),
     state: cancelled ? 'CANCELLED' : 'APPROVED',
     name: quotation.customer.name,
     detail: quotation.lines.map((line) => line.quantity + ' × ' + line.name).join(', '),
-    amount: quotation.lines.reduce((sum, line) => sum + line.quantity * line.price, 0),
+    amount: manualSale?.total ?? quotation.lines.reduce((sum, line) => sum + line.quantity * line.price, 0),
+    ...(manualSale && { manualSale }),
   };
 }
 

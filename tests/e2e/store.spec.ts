@@ -47,8 +47,9 @@ test('administration requires admin login and preserves the language', async ({
   const sections = sidebar.getByRole('navigation');
   await sidebar.getByRole('button', { name: 'Close menu' }).click();
   await expect(sidebar.getByRole('button', { name: 'Open menu' })).toBeVisible();
-  await expect(sections.getByRole('link')).toHaveCount(9);
-  await expect(sections.locator('svg')).toHaveCount(9);
+  await expect(sections.getByRole('link')).toHaveCount(10);
+  await expect(sections.locator('svg')).toHaveCount(10);
+  await expect(sections.getByRole('link', { name: 'Checkout', exact: true })).toBeVisible();
   const categories = sections.getByRole('link', { name: 'Categories', exact: true });
   await expect(categories).toHaveText('');
   await categories.click();

@@ -156,6 +156,7 @@
     "actions": "Acciones"
   },
   "panel": {
+    "checkout": "Caja",
     "statistics": "Estadísticas",
     "categories": "Categorías",
     "subcategories": "Subcategorías",
@@ -177,7 +178,44 @@
   "orders": {
     "title": "Mis pedidos",
     "empty": "Todavía no tienes pedidos.",
-    "quote": "Cotización"
+    "quote": "Cotización",
+    "sale": "Venta"
+  },
+  "checkout": {
+    "findCustomer": "Buscar cliente",
+    "changeCustomer": "Cambiar cliente",
+    "customerMissing": "No encontramos una cuenta con ese celular. Puedes crearla aquí.",
+    "createCustomer": "Crear cliente",
+    "items": "Productos de la venta",
+    "empty": "Busca y agrega un producto para empezar.",
+    "add": "Agregar",
+    "addProduct": "Agregar {name}",
+    "removeProduct": "Quitar {name}",
+    "quantityFor": "Cantidad de {name}",
+    "invalidQuantity": "Ingresa una cantidad de 1 a {stock}.",
+    "unitPrice": "Precio unitario (Bs)",
+    "unitPriceFor": "Precio unitario de {name} (Bs)",
+    "lineTotal": "Total de línea",
+    "lineDiscount": "Descuento de {name}",
+    "saleDiscount": "Descuento sobre el total",
+    "discountUnit": "Unidad para {label}",
+    "discountMode": "Aplicar descuento",
+    "noDiscount": "Sin descuento",
+    "perProduct": "Por producto",
+    "wholeSale": "Sobre el total",
+    "clearDiscounts": "Quitar descuentos",
+    "summary": "Resumen de venta",
+    "subtotal": "Subtotal",
+    "discount": "Descuento",
+    "total": "Total",
+    "confirm": "Confirmar venta",
+    "confirming": "Registrando venta…",
+    "retryConfirm": "Reintentar confirmación",
+    "recorded": "Venta registrada",
+    "completed": "Completada",
+    "newSale": "Nueva venta",
+    "viewSales": "Ver ventas",
+    "viewBreakdown": "Ver importes"
   },
   "common": {
     "loading": "Cargando…",
@@ -186,6 +224,8 @@
     "notFound": "Página no encontrada"
   },
   "errors": {
+    "INVALID_SALE": "Revisa que los precios sean válidos y que los descuentos no superen el importe al que se aplican.",
+    "SALE_REQUEST_CONFLICT": "Esta confirmación ya se usó para otra venta. Revisa el historial antes de continuar.",
     "INVALID_INPUT": "Revisa los datos ingresados.",
     "INVALID_PHONE": "Ingresa un celular válido.",
     "UNAUTHORIZED": "Inicia sesión con credenciales válidas.",

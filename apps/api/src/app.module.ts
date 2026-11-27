@@ -3,6 +3,7 @@ import { AnalyticsRetention } from './modules/analytics/adapters/in/analytics-re
 import { PrismaAnalytics } from './modules/analytics/adapters/out/prisma-analytics.js';
 import { AnalyticsService } from './modules/analytics/application/analytics-service.js';
 import { SaleCancellations } from './modules/sales/application/ports/sale-cancellations.js';
+import { ManualSales } from './modules/sales/application/ports/manual-sales.js';
 import { CustomerAccounts } from './modules/customers/application/ports/customer-accounts.js';
 import { StockAdjustments } from './modules/inventory/application/ports/stock-adjustments.js';
 import { AdminAccounts } from './modules/administrators/application/ports/admin-accounts.js';
@@ -14,7 +15,10 @@ import { PrismaCatalogEditor } from './modules/catalog/adapters/out/prisma-catal
 import { MinioImages } from './modules/catalog/adapters/out/minio-images.js';
 import { PrismaStock } from './modules/inventory/adapters/out/prisma-stock.js';
 import { PrismaSales } from './modules/sales/adapters/out/prisma-sales.js';
+import { PrismaManualSales } from './modules/sales/adapters/out/prisma-manual-sales.js';
+import { ManualSalesController } from './modules/sales/adapters/in/http/manual-sales.controller.js';
 import { PrismaCustomers } from './modules/customers/adapters/out/prisma-customers.js';
+import { CustomerAccountsController } from './modules/customers/adapters/in/http/customer-accounts.controller.js';
 import { PrismaAdministrators } from './modules/administrators/adapters/out/prisma-administrators.js';
 import { CatalogEditorController } from './modules/catalog/adapters/in/http/catalog-editor.controller.js';
 import { MediaController } from './modules/catalog/adapters/in/http/media.controller.js';
@@ -48,6 +52,8 @@ export const DATABASE = Symbol('database');
     PanelEditorController,
     AuthController,
     CatalogController,
+    CustomerAccountsController,
+    ManualSalesController,
     PanelController,
     QuotationsController,
   ],
@@ -99,6 +105,11 @@ export const DATABASE = Symbol('database');
       provide: SaleCancellations,
       inject: [DATABASE],
       useFactory: (db: Database) => new PrismaSales(db),
+    },
+    {
+      provide: ManualSales,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaManualSales(db),
     },
     {
       provide: CustomerAccounts,
