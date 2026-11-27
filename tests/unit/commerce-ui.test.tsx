@@ -9,6 +9,7 @@ import { API_ENDPOINTS } from '../../packages/api-contract/src';
 import { AddProduct } from '../../apps/web/src/features/cart/add-product';
 import { CartPage } from '../../apps/web/src/features/cart/cart-page';
 import { saveCart, loadCart } from '../../apps/web/src/features/cart/selection';
+import { AdminQuotations } from '../../apps/web/src/features/admin/panel';
 import { QuotationList } from '../../apps/web/src/features/orders/quotation-list';
 import { AuthForm } from '../../apps/web/src/features/auth/auth-form';
 import { Editor } from '../../apps/web/src/features/admin/editor';
@@ -167,27 +168,28 @@ describe('orders', () => {
     expect((await screen.findByRole('link')).getAttribute('href')).toBe('/sign-in');
   });
   it('approves, rejects and reloads pending admin quotations', async () => {
-    network.authenticated.mockResolvedValue([quote]);
-    render(<QuotationList admin />);
+    network.authenticated.mockResolvedValue(testPage([quote]));
+    render(<AdminQuotations />);
     fireEvent.click(await screen.findByRole('button', { name: 'Aprobar cotización' }));
     await waitFor(() =>
       expect(network.authenticated).toHaveBeenCalledWith(API_ENDPOINTS.quotations.approve, {
         params: { quotationId: 'q' },
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Rechazar cotización' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rechazar cotización' }));
     await waitFor(() =>
       expect(network.authenticated).toHaveBeenCalledWith(API_ENDPOINTS.quotations.reject, {
         params: { quotationId: 'q' },
       }),
     );
+    const reject = await screen.findByRole('button', { name: 'Rechazar cotización' });
     network.authenticated.mockRejectedValue(new Error('offline'));
-    fireEvent.click(screen.getByRole('button', { name: 'Rechazar cotización' }));
+    fireEvent.click(reject);
     await screen.findByRole('alert');
   });
   it('handles empty histories and load failures', async () => {
-    network.authenticated.mockResolvedValue([]);
-    const { unmount } = render(<QuotationList admin />);
+    network.authenticated.mockResolvedValue(testPage([]));
+    const { unmount } = render(<AdminQuotations />);
     await screen.findByText('Sin registros.');
     unmount();
     network.authenticated.mockRejectedValue(new Error('offline'));
@@ -294,11 +296,14 @@ describe('administrative editor and panels', () => {
     'sales',
   ] as const)('saves %s and closes after success', async (section) => {
     network.authenticated.mockImplementation(async (endpoint) =>
-      endpoint.method === 'GET'
-        ? [
-            { id: 'c', name: 'C', active: true },
-            { id: 's', name: 'S', active: true },
-          ]
+      endpoint === API_ENDPOINTS.catalog.options
+        ? {
+            categories: [
+              { id: 'c', name: 'C', active: true },
+              { id: 'second', name: 'Second', active: true },
+            ],
+            subcategories: [{ id: 's', name: 'S', active: true }],
+          }
         : {},
     );
     const saved = vi.fn(),
@@ -333,7 +338,10 @@ describe('administrative editor and panels', () => {
     await screen.findByRole('alert');
   });
   it('rejects a product without a cover', async () => {
-    network.authenticated.mockResolvedValue([{ id: 'c', name: 'C', active: true }]);
+    network.authenticated.mockResolvedValue({
+      categories: [{ id: 'c', name: 'C', active: true }],
+      subcategories: [],
+    });
     const saved = vi.fn();
     render(<Editor section="products" row={null} saved={saved} close={vi.fn()} />);
     fill('name', 'Product');
@@ -344,15 +352,23 @@ describe('administrative editor and panels', () => {
     expect(saved).not.toHaveBeenCalled();
   });
   it('filters rows, opens editors and reloads after saving', async () => {
-    network.authenticated.mockResolvedValue([
-      { ...row, state: 'ACTIVE' },
-      { ...row, id: 'other', name: 'Other', state: 'INACTIVE' },
-    ]);
+    network.authenticated.mockImplementation(async (endpoint, options) => {
+      if (endpoint === API_ENDPOINTS.catalog.categories.page) {
+        const items = [
+          { ...row, state: 'ACTIVE' },
+          { ...row, id: 'other', name: 'Other', state: 'INACTIVE' },
+        ].filter((item) =>
+          item.name.toLowerCase().includes((options?.query?.q ?? '').toLowerCase()),
+        );
+        return { items, total: items.length, page: 1, pageSize: 10, hasMore: false };
+      }
+      return {};
+    });
     render(<Panel section="categories" />);
     await screen.findByText('Other');
     fireEvent.change(screen.getByLabelText(/Filtrar por nombre/), { target: { value: 'Product' } });
-    expect(screen.queryByText('Other')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    await waitFor(() => expect(screen.queryByText('Other')).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
@@ -368,10 +384,15 @@ describe('administrative editor and panels', () => {
     'inventory',
     'sales',
   ] as const)('renders %s administrative lists', async (section) => {
-    network.authenticated.mockResolvedValue([
-      { ...row, state: 'ACTIVE' },
-      { ...row, id: 'cancelled', name: 'Cancelled', state: 'CANCELLED' },
-    ]);
+    network.authenticated.mockImplementation(async (endpoint) =>
+      endpoint === API_ENDPOINTS.catalog.options
+        ? { categories: [], subcategories: [] }
+        : testPage([
+            { ...row, state: 'ACTIVE' },
+            { ...row, id: 'cancelled', name: 'Cancelled', state: 'CANCELLED' },
+          ]),
+    );
+
     render(<Panel section={section} />);
     await screen.findByText('Cancelled');
     expect(screen.getAllByRole('row')).toHaveLength(3);
@@ -384,8 +405,46 @@ describe('administrative editor and panels', () => {
     fireEvent.click(screen.getByRole('button', { name: action }));
     await screen.findByRole('dialog');
   });
+  it('returns to the last available page after a filtered record is disabled', async () => {
+    const item = { ...row, name: 'First category', state: 'ACTIVE' };
+    const last = { ...row, id: 'last', name: 'Last category', state: 'ACTIVE' };
+    let disabled = false;
+    network.authenticated.mockImplementation(async (endpoint, options) => {
+      if (endpoint === API_ENDPOINTS.catalog.categories.save) {
+        disabled = true;
+        return {};
+      }
+      const page = Number(options.query.page);
+      const pageSize = Number(options.query.pageSize);
+      const total = disabled ? 10 : 11;
+      const items = page === 1 ? [item] : disabled ? [] : [last];
+      return { items, total, page, pageSize, hasMore: page * pageSize < total };
+    });
+    render(<Panel section="categories" />);
+    await screen.findByText('First category');
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'active' } });
+    await screen.findByText('First category');
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByText('Last category');
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    fireEvent.submit(document.querySelector('form')!);
+    await screen.findByText('First category');
+    expect(screen.queryByText('Last category')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Anterior' }).hasAttribute('disabled')).toBe(true);
+    expect(network.authenticated).toHaveBeenLastCalledWith(
+      API_ENDPOINTS.catalog.categories.page,
+      expect.objectContaining({ query: { state: 'active', page: '1', pageSize: '10' } }),
+    );
+    fireEvent.change(screen.getByLabelText('Filas por página'), { target: { value: '25' } });
+    await screen.findByText('First category');
+    expect(network.authenticated).toHaveBeenLastCalledWith(
+      API_ENDPOINTS.catalog.categories.page,
+      expect.objectContaining({ query: { state: 'active', page: '1', pageSize: '25' } }),
+    );
+  });
+
   it('shows quotations, empty lists and login or connection errors', async () => {
-    network.authenticated.mockResolvedValue([]);
+    network.authenticated.mockResolvedValue(testPage([]));
     const { unmount } = render(<Panel section="quotations" />);
     await screen.findByText('Sin registros.');
     unmount();
@@ -398,3 +457,7 @@ describe('administrative editor and panels', () => {
     expect(await screen.findByRole('alert')).not.toBeNull();
   });
 });
+
+function testPage<T>(items: T[]) {
+  return { items, total: items.length, page: 1, pageSize: 10, hasMore: false };
+}

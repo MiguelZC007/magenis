@@ -1,0 +1,78 @@
+import { randomUUID } from 'node:crypto';
+import { Body, Controller, Header, HttpCode, Inject, Query, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { API_ENDPOINTS, API_PREFIX } from '@magenis/api-contract';
+import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
+import { AnalyticsService } from '../../../application/analytics-service.js';
+import type { PageView } from '../../../application/ports/analytics-store.js';
+import {
+  ActivityBody,
+  AnalyticsQuery,
+  AnalyticsRankingQuery,
+  PageViewBody,
+} from './analytics.dto.js';
+
+const routes = API_ENDPOINTS.analytics;
+const cookieName = 'magenis_visitor';
+const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+@Controller()
+export class AnalyticsController {
+  constructor(@Inject(AnalyticsService) private readonly analytics: AnalyticsService) {}
+
+  private async record(req: FastifyRequest, reply: FastifyReply, tabId: string, view?: PageView) {
+    const cookie = req.cookies[cookieName];
+    const existingVisitor = cookie && uuidV4.test(cookie) ? cookie : undefined;
+    // Presence updates belong to a browser that has already recorded a page view.
+    if (!existingVisitor && !view) return { ok: true };
+    const visitorId = existingVisitor ?? randomUUID();
+    await this.analytics.record(visitorId, tabId, req.headers['user-agent'] ?? '', view);
+    reply.setCookie(cookieName, visitorId, {
+      path: API_PREFIX + '/analytics',
+      maxAge: 30 * 86400,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+    return { ok: true };
+  }
+
+  @HttpEndpoint(routes.activity, 'PUBLIC')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  activity(
+    @Body() body: ActivityBody,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.record(req, reply, body.tabId);
+  }
+
+  @HttpEndpoint(routes.view, 'PUBLIC')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  view(
+    @Body() body: PageViewBody,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.record(req, reply, body.tabId, {
+      id: body.id,
+      page: body.page,
+      productId: body.page === 'product' ? body.productId : undefined,
+      reload: body.reload,
+    });
+  }
+
+  @HttpEndpoint(routes.summary, 'ADMIN')
+  @Header('Cache-Control', 'private, no-store')
+  summary(@Query() query: AnalyticsQuery) {
+    return this.analytics.summary(query.period, query.includeProducts !== 'no');
+  }
+
+  @HttpEndpoint(routes.ranking, 'ADMIN')
+  @Header('Cache-Control', 'private, no-store')
+  ranking(@Query() query: AnalyticsRankingQuery) {
+    return this.analytics.ranking(query.period, query);
+  }
+}

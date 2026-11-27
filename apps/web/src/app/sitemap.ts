@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = process.env.SITE_ORIGIN ?? 'http://localhost:3000';
   const [products, categories] = await Promise.all([
-    request<Product[]>(API_ENDPOINTS.catalog.products.list),
+    request<Pick<Product, 'slug'>[]>(API_ENDPOINTS.catalog.products.index),
     request<Category[]>(API_ENDPOINTS.catalog.categories.list),
   ]);
   return [

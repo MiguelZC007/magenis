@@ -1,9 +1,10 @@
-import { Controller, Inject, Body, Param } from '@nestjs/common';
+import { Controller, Inject, Body, Param, Query } from '@nestjs/common';
 import { API_ENDPOINTS, type Principal } from '@magenis/api-contract';
 import { HttpEndpoint, CurrentUser } from '../../../../../infrastructure/http/endpoint.js';
 import { QuotationService } from '../../../application/quotation-service.js';
 import { CartDto, SubmitQuotation } from '../../../../cart/adapters/in/http/cart.dto.js';
 import { ApproveQuotation } from '../../../application/use-cases/approve-quotation.js';
+import { QuotationsAdminListQuery } from '../../../../administrators/adapters/in/http/admin-list-query.dto.js';
 const routes = API_ENDPOINTS.quotations;
 @Controller()
 export class QuotationsController {
@@ -22,6 +23,10 @@ export class QuotationsController {
   @HttpEndpoint(routes.mine, 'CUSTOMER')
   mine(@CurrentUser() user: Principal) {
     return this.service.history(user.id);
+  }
+  @HttpEndpoint(routes.page, 'ADMIN')
+  page(@Query() query: QuotationsAdminListQuery) {
+    return this.service.adminPage(query);
   }
   @HttpEndpoint(routes.list, 'ADMIN')
   list() {

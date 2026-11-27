@@ -1,4 +1,4 @@
-import {API_PREFIX} from '@magenis/api-contract';
+import {API_ENDPOINTS,API_PREFIX,endpointPath} from '@magenis/api-contract';
 
 // Keep the browser on the storefront origin and resolve the backend at runtime.
 async function forward(request: Request) {
@@ -12,6 +12,11 @@ async function forward(request: Request) {
   for(const key of ['authorization','cookie','content-type','accept']){
     const value=request.headers.get(key);
     if(value)headers.set(key,value);
+  }
+  if (upstream.pathname === endpointPath(API_ENDPOINTS.analytics.activity)
+    || upstream.pathname === endpointPath(API_ENDPOINTS.analytics.view)) {
+    const agent = request.headers.get('user-agent');
+    if (agent) headers.set('user-agent', agent);
   }
   try{
     const init:RequestInit & {duplex?:'half'}={method:request.method,headers,cache:'no-store',redirect:'manual',signal:request.signal};

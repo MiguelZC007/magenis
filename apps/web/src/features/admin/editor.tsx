@@ -6,7 +6,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import Button from '@mui/material/Button';
 import { z } from 'zod';
-import { API_ENDPOINTS as api, type AdminRow } from '@magenis/api-contract';
+import { API_ENDPOINTS as api, type AdminRow, type CatalogOptions } from '@magenis/api-contract';
 import { authenticated } from '@/lib/api/session';
 import { ApiError } from '@/lib/api/request';
 import { Feedback } from '@/components/feedback';
@@ -58,26 +58,19 @@ export function Editor({
 }>) {
   const t = useTranslations(),
     locale = useLocale();
-  const [categories, setCategories] = useState<AdminRow[]>([]),
-    [subs, setSubs] = useState<AdminRow[]>([]),
+  const [options, setOptions] = useState<CatalogOptions | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(null);
   const [requestId] = useState(() => crypto.randomUUID());
+  const needsOptions = section === 'products' || section === 'subcategories';
+  const optionsPending = needsOptions && options === null;
   useEffect(() => {
-    if (section === 'products' || section === 'subcategories') {
-      Promise.all([
-        authenticated<AdminRow[]>(api.catalog.categories.manage),
-        authenticated<AdminRow[]>(api.catalog.subcategories.manage),
-      ])
-        .then(([c, s]) => {
-          setCategories(c);
-          setSubs(s);
-        })
-        .catch(setError);
-    }
-  }, [section]);
+    if (needsOptions)
+      authenticated<CatalogOptions>(api.catalog.options).then(setOptions).catch(setError);
+  }, [needsOptions]);
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (optionsPending) return;
     const data = new FormData(event.currentTarget);
     setError(null);
     setBusy(true);
@@ -185,13 +178,13 @@ export function Editor({
       <DialogContent>
         <form className="editor" onSubmit={save}>
           {!['sales', 'inventory'].includes(section) && field('name', 'auth.name', row?.name)}
-          {section === 'products' && (
+          {section === 'products' && options && (
             <>
               <label>
                 {t('panel.categories')}
                 <select name="category" required defaultValue={row?.categoryId ?? ''}>
                   <option value="">{t('editor.choose')}</option>
-                  {categories
+                  {options.categories
                     .filter((c) => c.active || c.id === row?.categoryId)
                     .map((c) => (
                       <option key={c.id} value={c.id}>
@@ -202,13 +195,8 @@ export function Editor({
               </label>
               <label>
                 {t('panel.subcategories')}
-                <select
-                  name="subcategories"
-                  multiple
-                  key={subs.length}
-                  defaultValue={row?.linkedIds ?? []}
-                >
-                  {subs
+                <select name="subcategories" multiple defaultValue={row?.linkedIds ?? []}>
+                  {options.subcategories
                     .filter((s) => s.active || row?.linkedIds?.includes(s.id))
                     .map((s) => (
                       <option key={s.id} value={s.id}>
@@ -253,16 +241,11 @@ export function Editor({
               </label>
             </>
           )}
-          {section === 'subcategories' && (
+          {section === 'subcategories' && options && (
             <label>
               {t('editor.associated')}
-              <select
-                name="categories"
-                multiple
-                key={categories.length}
-                defaultValue={row?.linkedIds ?? []}
-              >
-                {categories
+              <select name="categories" multiple defaultValue={row?.linkedIds ?? []}>
+                {options.categories
                   .filter((c) => c.active || row?.linkedIds?.includes(c.id))
                   .map((c) => (
                     <option key={c.id} value={c.id}>
@@ -292,12 +275,13 @@ export function Editor({
             </>
           )}
           {section === 'sales' && <p>{t('editor.returnStock')}</p>}
+          {optionsPending && !error && <output>{t('common.loading')}</output>}
           {!!error && <Feedback error={error} />}
           <div className="actions">
             <Button onClick={close} disabled={busy}>
               {t('editor.close')}
             </Button>
-            <Button variant="contained" type="submit" disabled={busy}>
+            <Button variant="contained" type="submit" disabled={busy || optionsPending}>
               {t(section === 'sales' ? 'editor.cancelSale' : 'editor.save')}
             </Button>
           </div>

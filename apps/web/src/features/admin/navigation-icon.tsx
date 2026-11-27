@@ -1,4 +1,4 @@
-import type { Section } from './sections';
+import type { adminSections } from './sections';
 
 const paths = {
   categories: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -11,10 +11,11 @@ const paths = {
   quotations: 'M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h8 M8 18h4',
   sales:
     'M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21z m3 9 3 3 5-6',
+  statistics: 'M3 3v18h18 M7 16v-4 M12 16V8 M17 16V5',
   collapse: 'M3 4h18v16H3z M9 4v16 m7-12-4 4 4 4',
   expand: 'M3 4h18v16H3z M9 4v16 m4-12 4 4-4 4',
   signOut: 'M10 4H4v16h6 M9 12h12 m-5-5 5 5-5 5',
-} satisfies Record<Section | 'collapse' | 'expand' | 'signOut', string>;
+} satisfies Record<(typeof adminSections)[number] | 'collapse' | 'expand' | 'signOut', string>;
 
 export function NavigationIcon({ name }: Readonly<{ name: keyof typeof paths }>) {
   return (

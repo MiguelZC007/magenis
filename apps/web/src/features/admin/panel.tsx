@@ -1,129 +1,282 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
-import { API_ENDPOINTS, type AdminRow } from '@magenis/api-contract';
+import { API_ENDPOINTS, type AdminRow, type QuoteView } from '@magenis/api-contract';
 import { authenticated } from '@/lib/api/session';
-import { ApiError } from '@/lib/api/request';
 import { Feedback } from '@/components/feedback';
 import { money } from '@/lib/money';
-import { Link } from '@/i18n/navigation';
-import { QuotationList } from '../orders/quotation-list';
-
-import { type Section } from './sections';
 import { Editor, editorAction } from './editor';
+import {
+  AdminFilters,
+  AdminListStatus,
+  AdminPageControls,
+  useAdminPage,
+  useCatalogOptions,
+} from './admin-list';
+import type { Section } from './sections';
+
 const lists = {
-  categories: API_ENDPOINTS.catalog.categories.manage,
-  subcategories: API_ENDPOINTS.catalog.subcategories.manage,
-  products: API_ENDPOINTS.catalog.products.manage,
-  customers: API_ENDPOINTS.customers.list,
-  administrators: API_ENDPOINTS.administrators.list,
-  inventory: API_ENDPOINTS.inventory.list,
-  sales: API_ENDPOINTS.sales.list,
-} as const;
-export function Panel({ section }: Readonly<{ section: Section }>) {
-  const t = useTranslations(),
-    locale = useLocale();
-  const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null),
-    [revision, setRevision] = useState(0),
-    [filter, setFilter] = useState('');
-  const [rows, setRows] = useState<AdminRow[] | null>(null),
-    [error, setError] = useState<unknown>(null);
-  useEffect(() => {
-    let active = true;
-    setRows(null);
-    setError(null);
-    if (section !== 'quotations')
-      authenticated<AdminRow[]>(lists[section])
-        .then((list) => {
-          if (active) setRows(list);
-        })
-        .catch((e) => {
-          if (active) setError(e);
-        });
-    return () => {
-      active = false;
-    };
-  }, [section, revision]);
+  categories: API_ENDPOINTS.catalog.categories.page,
+  subcategories: API_ENDPOINTS.catalog.subcategories.page,
+  products: API_ENDPOINTS.catalog.products.page,
+  customers: API_ENDPOINTS.customers.page,
+  administrators: API_ENDPOINTS.administrators.page,
+  inventory: API_ENDPOINTS.inventory.page,
+  sales: API_ENDPOINTS.sales.page,
+};
+
+function dateFormatter(locale: string) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'America/La_Paz' });
+}
+
+export function AdminQuotations() {
+  const t = useTranslations();
+  const locale = useLocale();
+  const date = dateFormatter(locale);
+  const list = useAdminPage<QuoteView>(API_ENDPOINTS.quotations.page);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
+  async function decide(quotationId: string, action: 'approve' | 'reject') {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await authenticated(API_ENDPOINTS.quotations[action], { params: { quotationId } });
+      list.refresh();
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <div className="panel">
-      {section === 'quotations' ? (
-        <QuotationList admin />
-      ) : (
-        <section>
-          <h1>{t('panel.' + section)}</h1>
-          {error instanceof ApiError && error.status === 401 ? (
-            <Link href="/admin/sign-in" className="chip">
-              {t('auth.adminSignIn')}
-            </Link>
-          ) : (
-            !!error && <Feedback error={error} />
-          )}
-          {!rows && !error && <p>{t('common.loading')}</p>}
-          {rows?.length === 0 && <p>{t('panel.empty')}</p>}
-          {rows && (
-            <div className="toolbar">
-              <label>
-                {t('editor.filter')}{' '}
-                <input value={filter} onChange={(e) => setFilter(e.target.value)} />
-              </label>
-              {['products', 'categories', 'subcategories', 'administrators'].includes(section) && (
-                <Button variant="contained" onClick={() => setEditor({ row: null })}>
-                  {t('editor.create')}
-                </Button>
-              )}
-            </div>
-          )}
-          {editor && (
-            <Editor
-              section={section}
-              row={editor.row}
-              close={() => setEditor(null)}
-              saved={() => {
-                setEditor(null);
-                setRevision((v) => v + 1);
-              }}
-            />
-          )}
-          {!!rows?.length && (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t('panel.record')}</th>
-                    <th>{t('panel.details')}</th>
-                    <th>{t('panel.status')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows
-                    .filter((row) =>
-                      row.name.toLocaleLowerCase().includes(filter.toLocaleLowerCase()),
-                    )
-                    .map((row) => (
-                      <tr key={row.id}>
-                        <td>{row.name}</td>
-                        <td>
-                          {row.detail} {row.amount !== undefined && money(row.amount, locale)}{' '}
-                          {row.stock !== undefined && t('cart.stock', { count: row.stock })}
-                        </td>
-                        <td>{row.state && t('states.' + row.state)}</td>
-                        <td>
-                          {row.state !== 'CANCELLED' && (
-                            <Button onClick={() => setEditor({ row })}>
-                              {t(editorAction(section))}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+    <section className="panel">
+      <h1>{t('panel.quotations')}</h1>
+      <AdminFilters
+        {...list}
+        fields={[
+          { name: 'q', label: t('adminTable.customer'), type: 'search' },
+          {
+            name: 'status',
+            label: t('panel.status'),
+            options: statuses.map((value) => ({ value, label: t('states.' + value) })),
+          },
+          { name: 'from', label: t('adminTable.from'), type: 'date' },
+          { name: 'to', label: t('adminTable.to'), type: 'date' },
+        ]}
+      />
+      {!!error && <Feedback error={error} />}
+      <AdminListStatus {...list} />
+      {!!list.data?.items.length && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('adminTable.customer')}</th>
+                <th scope="col">{t('panel.details')}</th>
+                <th scope="col">{t('adminTable.date')}</th>
+                <th scope="col">{t('panel.status')}</th>
+                <th scope="col">{t('adminTable.actions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.items.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.customerName}</td>
+                  <td>
+                    {row.lines.map((line) => line.quantity + ' × ' + line.name).join(', ')} ·{' '}
+                    {money(row.total, locale)}
+                  </td>
+                  <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>
+                  <td>{t('states.' + row.status)}</td>
+                  <td>
+                    {row.status === 'PENDING' && (
+                      <div className="actions">
+                        <Button
+                          variant="contained"
+                          disabled={busy}
+                          onClick={() => decide(row.id, 'approve')}
+                        >
+                          {t('panel.approve')}
+                        </Button>
+                        <Button disabled={busy} onClick={() => decide(row.id, 'reject')}>
+                          {t('panel.reject')}
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+      <AdminPageControls {...list} />
+    </section>
+  );
+}
+
+export function Panel({ section }: Readonly<{ section: Section }>) {
+  return section === 'quotations' ? (
+    <AdminQuotations />
+  ) : (
+    <Records key={section} section={section} />
+  );
+}
+
+function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'> }>) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const date = dateFormatter(locale);
+  const list = useAdminPage<AdminRow>(lists[section]);
+  const catalog = useCatalogOptions(['products', 'inventory', 'subcategories'].includes(section));
+  const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null);
+  const states = [
+    { value: 'active', label: t('states.ACTIVE') },
+    { value: 'inactive', label: t('states.INACTIVE') },
+  ];
+  const category = {
+    name: 'category',
+    label: t('adminTable.category'),
+    options: catalog.data.categories.map(({ id, name }) => ({ value: id, label: name })),
+  };
+  const state = { name: 'state', label: t('panel.status'), options: states };
+  const fields = {
+    categories: [
+      state,
+      {
+        name: 'hasSubcategories',
+        label: t('adminTable.associations'),
+        options: [
+          { value: 'yes', label: t('adminTable.withSubcategories') },
+          { value: 'no', label: t('adminTable.withoutSubcategories') },
+        ],
+      },
+    ],
+    subcategories: [
+      state,
+      category,
+      {
+        name: 'general',
+        label: t('adminTable.scope'),
+        options: [
+          { value: 'yes', label: t('adminTable.general') },
+          { value: 'no', label: t('adminTable.linked') },
+        ],
+      },
+    ],
+    products: [
+      { ...state, label: t('adminTable.publication') },
+      category,
+      {
+        name: 'subcategory',
+        label: t('adminTable.subcategory'),
+        options: catalog.data.subcategories.map(({ id, name }) => ({ value: id, label: name })),
+      },
+      {
+        name: 'availability',
+        label: t('adminTable.availability'),
+        options: [
+          { value: 'available', label: t('states.AVAILABLE') },
+          { value: 'quotation', label: t('states.IN_QUOTATION') },
+          { value: 'sold', label: t('states.SOLD') },
+        ],
+      },
+    ],
+    inventory: [
+      category,
+      {
+        name: 'stock',
+        label: t('adminTable.stock'),
+        options: [
+          { value: 'yes', label: t('adminTable.inStock') },
+          { value: 'no', label: t('adminTable.outOfStock') },
+        ],
+      },
+    ],
+    administrators: [state],
+    customers: [state],
+    sales: [
+      {
+        name: 'status',
+        label: t('panel.status'),
+        options: ['APPROVED', 'CANCELLED'].map((value) => ({ value, label: t('states.' + value) })),
+      },
+      { name: 'from', label: t('adminTable.from'), type: 'date' as const },
+      { name: 'to', label: t('adminTable.to'), type: 'date' as const },
+    ],
+  };
+  const searchLabels = {
+    sales: t('adminTable.customer'),
+    customers: t('adminTable.customerSearch'),
+    administrators: t('adminTable.administratorSearch'),
+  };
+  const label = searchLabels[section as keyof typeof searchLabels] ?? t('editor.filter');
+  return (
+    <section className="panel">
+      <h1>{t('panel.' + section)}</h1>
+      <div className="admin-list-toolbar">
+        <AdminFilters
+          {...list}
+          fields={[{ name: 'q', label, type: 'search' }, ...fields[section]]}
+        />
+        {['products', 'categories', 'subcategories', 'administrators'].includes(section) && (
+          <Button variant="contained" onClick={() => setEditor({ row: null })}>
+            {t('editor.create')}
+          </Button>
+        )}
+      </div>
+      {!!catalog.error && <Feedback error={catalog.error} />}
+      <AdminListStatus {...list} />
+      {!!list.data?.items.length && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('panel.record')}</th>
+                <th scope="col">{t('panel.details')}</th>
+                {section === 'sales' && <th scope="col">{t('adminTable.date')}</th>}
+                <th scope="col">{t('panel.status')}</th>
+                <th scope="col">{t('adminTable.actions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.items.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.name}</td>
+                  <td>
+                    {row.detail} {row.amount !== undefined && money(row.amount, locale)}{' '}
+                    {row.stock !== undefined && t('cart.stock', { count: row.stock })}
+                  </td>
+                  {section === 'sales' && (
+                    <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>
+                  )}
+                  <td>{row.state && t('states.' + row.state)}</td>
+                  <td>
+                    {row.state !== 'CANCELLED' && (
+                      <Button onClick={() => setEditor({ row })}>{t(editorAction(section))}</Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <AdminPageControls {...list} />
+      {editor && (
+        <Editor
+          section={section}
+          row={editor.row}
+          close={() => setEditor(null)}
+          saved={() => {
+            setEditor(null);
+            list.refresh();
+            catalog.refresh();
+          }}
+        />
+      )}
+    </section>
   );
 }

@@ -1,3 +1,7 @@
+import { AnalyticsController } from './modules/analytics/adapters/in/http/analytics.controller.js';
+import { AnalyticsRetention } from './modules/analytics/adapters/in/analytics-retention.js';
+import { PrismaAnalytics } from './modules/analytics/adapters/out/prisma-analytics.js';
+import { AnalyticsService } from './modules/analytics/application/analytics-service.js';
 import { SaleCancellations } from './modules/sales/application/ports/sale-cancellations.js';
 import { CustomerAccounts } from './modules/customers/application/ports/customer-accounts.js';
 import { StockAdjustments } from './modules/inventory/application/ports/stock-adjustments.js';
@@ -38,6 +42,7 @@ import { PrismaApproval } from './modules/quotations/adapters/out/prisma-approva
 export const DATABASE = Symbol('database');
 @Module({
   controllers: [
+    AnalyticsController,
     CatalogEditorController,
     MediaController,
     PanelEditorController,
@@ -47,6 +52,12 @@ export const DATABASE = Symbol('database');
     QuotationsController,
   ],
   providers: [
+    AnalyticsRetention,
+    {
+      provide: AnalyticsService,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new AnalyticsService(new PrismaAnalytics(db)),
+    },
     { provide: DATABASE, useFactory: connectDatabase },
     {
       provide: AuthService,

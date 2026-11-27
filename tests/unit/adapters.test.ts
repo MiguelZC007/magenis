@@ -69,7 +69,7 @@ describe('catalog reads', () => {
     const catalog = new PrismaCatalog(db as never);
     for (const sort of ['name', 'price-asc', 'price-desc'] as const) {
       const result = await catalog.list('p', 'c', sort);
-      expect(result[0]).not.toHaveProperty('cost');
+      expect(result.items[0]).not.toHaveProperty('cost');
       expect(db.product.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
           where: {
@@ -377,9 +377,10 @@ describe('commercial history and panels', () => {
       { enabled: false },
     ]);
     expect((await panel.accounts('ADMIN')).map((r) => r.detail)).toEqual(['phone', 'email', '']);
+    const createdAt = new Date('2026-11-27T10:00:00Z');
     db.sale.findMany.mockResolvedValue([
-      { id: 's', quotation: quote, cancelled: true },
-      { id: 's2', quotation: quote, cancelled: false },
+      { id: 's', createdAt, quotation: quote, cancelled: true },
+      { id: 's2', createdAt, quotation: quote, cancelled: false },
     ]);
     expect((await panel.sales()).map((r) => [r.state, r.amount])).toEqual([
       ['CANCELLED', 100],

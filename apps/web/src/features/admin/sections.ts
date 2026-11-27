@@ -9,3 +9,4 @@ export const panelSections = [
   'sales',
 ] as const;
 export type Section = (typeof panelSections)[number];
+export const adminSections = [...panelSections, 'statistics'] as const;

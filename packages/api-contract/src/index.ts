@@ -28,6 +28,13 @@ export interface Product {
 export interface ProductDetail extends Product {
   related: Product[];
 }
+export interface ProductPage {
+  items: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
 export interface Selection {
   productId: string;
   quantity: number;
@@ -50,6 +57,7 @@ export interface QuoteView {
   id: string;
   status: QuoteState;
   customerName: string;
+  createdAt?: string;
   total: number;
   lines: { name: string; quantity: number; price: number }[];
 }
@@ -63,6 +71,7 @@ export interface SignInResult {
   user: Principal;
 }
 export interface AdminRow {
+  createdAt?: string;
   id: string;
   name: string;
   detail?: string;
@@ -77,4 +86,24 @@ export interface AdminRow {
   additionalImages?: string[];
   description?: string;
   inQuotation?: boolean;
+}
+export * from './analytics.js';
+
+export interface AdminPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
+
+export interface CatalogOptions {
+  categories: CatalogOption[];
+  subcategories: CatalogOption[];
+}
+
+export interface CatalogOption {
+  id: string;
+  name: string;
+  active: boolean;
 }

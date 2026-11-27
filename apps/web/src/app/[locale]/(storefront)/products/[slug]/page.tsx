@@ -1,3 +1,4 @@
+import { TrackStorePage } from '@/features/analytics/track-store-page';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -58,6 +59,7 @@ export default async function ProductPage({ params }: Props) {
           __html: JSON.stringify(schema).replaceAll('<', String.raw`\u003c`),
         }}
       />
+      <TrackStorePage page="product" productId={p.id} />
       <p>
         <Link href="/products">← {t('back')}</Link>
       </p>

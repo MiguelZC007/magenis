@@ -46,6 +46,7 @@ vi.mock('@/i18n/navigation', () => ({
   redirect: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
+  usePathname: () => routing.pathname,
   useSearchParams: () => routing.params,
   notFound: () => {
     throw new Error('NOT_FOUND');

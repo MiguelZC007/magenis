@@ -12,6 +12,7 @@ export interface RequestOptions {
   query?: Record<string, string>;
   body?: unknown;
   token?: string;
+  signal?: AbortSignal;
 }
 export async function request<T>(endpoint: Endpoint, options: RequestOptions = {}): Promise<T> {
   const base =
@@ -27,6 +28,7 @@ export async function request<T>(endpoint: Endpoint, options: RequestOptions = {
     headers,
     body: options.body instanceof FormData ? options.body : JSON.stringify(options.body),
     cache: 'no-store',
+    signal: options.signal,
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));

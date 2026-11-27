@@ -9,7 +9,7 @@ import { Feedback } from '@/components/feedback';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { signOut } from '@/lib/api/session';
 import { NavigationIcon } from './navigation-icon';
-import { panelSections } from './sections';
+import { adminSections } from './sections';
 
 export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNode }>) {
   const t = useTranslations();
@@ -61,7 +61,7 @@ export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNod
           </button>
         </div>
         <nav id="admin-sections" aria-label={t('nav.admin')}>
-          {panelSections.map((section) => {
+          {adminSections.map((section) => {
             const label = t('panel.' + section);
             const href = '/admin/' + section;
             const current = pathname === href || (pathname === '/admin' && section === 'products');

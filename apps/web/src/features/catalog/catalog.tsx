@@ -2,12 +2,12 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import {
   API_ENDPOINTS,
   parseCatalogSort,
-  type Product,
+  type ProductPage,
   type CategoryPreview,
 } from '@magenis/api-contract';
 import { catalogHref } from './catalog-href';
 import { CategoryFilters } from './category-filters';
-import { ProductGrid } from './product-grid';
+import { InfiniteProducts } from './infinite-products';
 import { CategoryHero } from './category-hero';
 import { request } from '@/lib/api/request';
 import { localizedPath } from '@/i18n/routing';
@@ -17,18 +17,20 @@ export async function Catalog({
   category,
   title,
   sort: requestedSort,
+  page = '1',
 }: Readonly<{
   search: string;
   category: string;
   title?: string;
   sort?: string;
+  page?: string;
 }>) {
   const locale = await getLocale(),
     t = await getTranslations('catalog');
   const sort = parseCatalogSort(requestedSort);
   const [products, categories] = await Promise.all([
-    request<Product[]>(API_ENDPOINTS.catalog.products.list, {
-      query: { q: search, category, sort },
+    request<ProductPage>(API_ENDPOINTS.catalog.products.list, {
+      query: { q: search, category, sort, page, pageSize: '20' },
     }),
     request<CategoryPreview[]>(API_ENDPOINTS.catalog.categories.previews),
   ]);
@@ -85,8 +87,13 @@ export async function Catalog({
           />
         </aside>
         <div className="catalog-list">
-          <p className="muted">{t('count', { count: products.length })}</p>
-          {products.length === 0 ? <p>{t('empty')}</p> : <ProductGrid products={products} />}
+          <InfiniteProducts
+            key={JSON.stringify([search, category, sort, page])}
+            initial={products}
+            search={search}
+            category={category}
+            sort={sort}
+          />
         </div>
       </div>
     </>

@@ -40,6 +40,14 @@ El procedimiento de producción con Docker, Traefik y los servicios del servidor
 
 La API expresa los importes en centavos de boliviano. Los precios, totales, estados y permisos los determina el backend. El acceso privado usa JWT Bearer de 15 minutos y una credencial de renovación rotativa con expiración de 14 días. Las cookies de producción requieren HTTPS.
 
+## Catálogo paginado
+
+El catálogo y las categorías muestran 20 productos al inicio y solicitan el siguiente bloque al acercarse al final. Conservan búsqueda y ordenamiento; cambiar filtros reinicia la lista. Si falla una carga, se conservan las tarjetas existentes y se ofrece reintentar. Las fichas relacionadas mantienen su límite de cuatro productos.
+
+`GET /api/products` acepta `q`, `category`, `sort`, `page` (desde 1) y `pageSize` (20 por defecto; máximo 100). Devuelve `{ items, total, page, pageSize, hasMore }`; Prisma aplica los filtros, el orden y la paginación en PostgreSQL. El costo de compra sigue excluido de los datos públicos. `GET /api/catalog/product-index` devuelve únicamente los slugs activos que necesita el sitemap.
+
+Cada bloque tiene una URL `?page=n`, su canónica y enlaces rastreables para continuar sin depender de JavaScript. El sitemap conserva todas las fichas en español e inglés.
+
 ## Pruebas
 
 `DATABASE_URL` identifica la base de uso normal. `TEST_DATABASE_URL` identifica otra base del mismo servidor para las pruebas que crean clientes, alteran el stock o registran ventas. En el entorno local se usan `magenis` y `magenis_test`. Las pruebas del contrato y de mensajes pueden ejecutarse sin datos.
@@ -58,7 +66,7 @@ Playwright migra y prepara la base de pruebas y arranca sus propias aplicaciones
 
 Los comandos de pruebas guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
 
-`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 95,1 % y duplicación máxima de 0,9 %. `pnpm quality` compila, verifica tipos, ejecuta las suites con caché y publica el análisis.
+`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. `pnpm quality` compila, verifica tipos, ejecuta las suites con caché y publica el análisis.
 
 ## Medios de muestra
 

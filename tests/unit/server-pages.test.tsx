@@ -63,7 +63,9 @@ const product = {
 beforeEach(() => {
   network.request.mockReset().mockImplementation(async (endpoint) => {
     if (endpoint === API_ENDPOINTS.catalog.products.bySlug) return product;
-    if (endpoint === API_ENDPOINTS.catalog.products.list) return [product];
+    if (endpoint === API_ENDPOINTS.catalog.products.list)
+      return { items: [product], total: 1, page: 1, pageSize: 20, hasMore: false };
+    if (endpoint === API_ENDPOINTS.catalog.products.index) return [{ slug: product.slug }];
     return [category];
   });
 });
@@ -76,12 +78,20 @@ describe('server catalog and metadata', () => {
       expect(React.isValidElement(await Catalog(input))).toBe(true);
     }
     network.request
-      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20, hasMore: false })
       .mockResolvedValueOnce([{ ...category, products: [] }]);
     expect(React.isValidElement(await Catalog({ search: '', category: '' }))).toBe(true);
     expect((await catalogMetadata({ params: Promise.resolve({ locale: 'es' }) })).title).toContain(
       'Catálogo',
     );
+    expect(
+      (
+        await catalogMetadata({
+          params: Promise.resolve({ locale: 'es' }),
+          searchParams: Promise.resolve({ page: '2' }),
+        })
+      ).alternates.canonical,
+    ).toBe('/products?page=2');
     expect(React.isValidElement(await Products({ searchParams: Promise.resolve({}) }))).toBe(true);
     expect(
       React.isValidElement(

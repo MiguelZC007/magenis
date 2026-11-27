@@ -16,44 +16,60 @@ export const API_ENDPOINTS = {
   catalog: {
     products: {
       list: route('GET', '/products'),
+      index: route('GET', '/catalog/product-index'),
       bySlug: route('GET', '/products/:slug'),
       manage: route('GET', '/admin/products'),
+      page: route('GET', '/admin/products/page'),
       save: route('POST', '/admin/products'),
     },
     categories: {
       list: route('GET', '/categories'),
       previews: route('GET', '/categories/previews'),
       manage: route('GET', '/admin/categories'),
+      page: route('GET', '/admin/categories/page'),
       save: route('POST', '/admin/categories'),
     },
+    options: route('GET', '/admin/catalog/options'),
     media: { upload: route('POST', '/admin/media'), image: route('GET', '/media/:key') },
     subcategories: {
       manage: route('GET', '/admin/subcategories'),
+      page: route('GET', '/admin/subcategories/page'),
       save: route('POST', '/admin/subcategories'),
     },
   },
   customers: {
     list: route('GET', '/admin/customers'),
+    page: route('GET', '/admin/customers/page'),
     rename: route('POST', '/admin/customers/:customerId/name'),
   },
   administrators: {
     list: route('GET', '/admin/administrators'),
+    page: route('GET', '/admin/administrators/page'),
     save: route('POST', '/admin/administrators'),
   },
   inventory: {
     list: route('GET', '/admin/inventory'),
+    page: route('GET', '/admin/inventory/page'),
     adjust: route('POST', '/admin/inventory/:productId/adjust'),
+  },
+  analytics: {
+    activity: route('POST', '/analytics/activity'),
+    view: route('POST', '/analytics/views'),
+    summary: route('GET', '/admin/analytics/summary'),
+    ranking: route('GET', '/admin/analytics/products'),
   },
   cart: { review: route('POST', '/cart/review') },
   quotations: {
     submit: route('POST', '/quotations'),
     mine: route('GET', '/quotations/mine'),
     list: route('GET', '/admin/quotations'),
+    page: route('GET', '/admin/quotations/page'),
     approve: route('POST', '/quotations/:quotationId/approve'),
     reject: route('POST', '/quotations/:quotationId/reject'),
   },
   sales: {
     list: route('GET', '/admin/sales'),
+    page: route('GET', '/admin/sales/page'),
     cancel: route('POST', '/admin/sales/:saleId/cancel'),
   },
 } as const;

@@ -3,6 +3,13 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { BusinessError } from '../../../shared/business-error.js';
 import { reviewCart } from '../../../cart/domain/review-cart.js';
+import {
+  adminPage,
+  commerceDates,
+  nameSearch,
+  pageOffset,
+  type CommerceListQuery,
+} from '../../../shared/admin-pagination.js';
 import type { QuotationStore } from '../../application/quotation-service.js';
 
 const include = {
@@ -41,6 +48,35 @@ export class PrismaQuotations implements QuotationStore {
     });
     return rows.map(view);
   }
+  async adminPage(query: CommerceListQuery) {
+    const name = nameSearch(query.q);
+    const where: Prisma.QuotationWhereInput = {
+      createdAt: commerceDates(query),
+      customer: name ? { name } : undefined,
+      status: query.status === 'CANCELLED' ? undefined : query.status,
+      sale: query.status === 'APPROVED' ? { isNot: { cancelled: true } } : undefined,
+      ...(query.status === 'CANCELLED' && { sale: { is: { cancelled: true } } }),
+    };
+    const [total, rows] = await this.db.$transaction(
+      [
+        this.db.quotation.count({ where }),
+        this.db.quotation.findMany({
+          where,
+          include,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: pageOffset(query),
+          take: query.pageSize,
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return adminPage(
+      query,
+      total,
+      rows.map((row) => ({ ...view(row), createdAt: row.createdAt.toISOString() })),
+    );
+  }
+
   async submit(customerId: string, items: Selection[], requestId: string) {
     return this.db.$transaction(async (tx) => {
       const where = { customerId_requestId: { customerId, requestId } };

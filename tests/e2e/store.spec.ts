@@ -47,8 +47,8 @@ test('administration requires admin login and preserves the language', async ({
   const sections = sidebar.getByRole('navigation');
   await sidebar.getByRole('button', { name: 'Close menu' }).click();
   await expect(sidebar.getByRole('button', { name: 'Open menu' })).toBeVisible();
-  await expect(sections.getByRole('link')).toHaveCount(8);
-  await expect(sections.locator('svg')).toHaveCount(8);
+  await expect(sections.getByRole('link')).toHaveCount(9);
+  await expect(sections.locator('svg')).toHaveCount(9);
   const categories = sections.getByRole('link', { name: 'Categories', exact: true });
   await expect(categories).toHaveText('');
   await categories.click();
@@ -109,9 +109,20 @@ test('a customer submits a quotation and the seller approves from the English pa
       await panel.getByRole('button', { name: 'Administrator sign-in' }).click();
       await expect(panel).toHaveURL(/\/en\/admin$/);
       await panel.getByRole('link', { name: 'Quotations', exact: true }).click();
-      const quote = panel.locator('article').filter({ hasText: 'Test ' + phone });
+      const quote = panel.getByRole('row').filter({ hasText: 'Test ' + phone });
       await quote.getByRole('button', { name: 'Approve quotation' }).click();
       await expect(quote).toContainText('Approved');
+      const customer = await db.account.findUniqueOrThrow({ where: { phone: '+591' + phone } });
+      await db.quotation.create({ data: {
+        customerId: customer.id, requestId: randomUUID(),
+        lines: { create: { productId: product.id, name: 'Rejection fixture', price: product.price, quantity: 1 } },
+      } });
+      await panel.getByRole('combobox', { name: /^Status/ }).selectOption('PENDING');
+      const pending = panel.getByRole('row').filter({ hasText: 'Rejection fixture' });
+      await pending.getByRole('button', { name: 'Reject quotation' }).click();
+      await expect(pending).toHaveCount(0);
+      await panel.getByRole('combobox', { name: /^Status/ }).selectOption('REJECTED');
+      await expect(pending).toContainText('Rejected');
       await page.reload();
       await expect(page.getByText(/Aprobada/)).toBeVisible();
       await page.getByRole('contentinfo').getByRole('link', { name: 'Administración' }).click();
@@ -165,6 +176,122 @@ test('only multi-photo cards rotate on hover and allow manual navigation with re
     await expect(photo).toHaveAttribute('src', /coat/);
   } finally {
     await db.product.deleteMany({ where: { slug } });
+    await db.$disconnect();
+  }
+});
+
+test('infinite catalog loads 20 at a time, retries failures and resets after filtering', async ({
+  page,
+}) => {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  const db = connectDatabase();
+  const key = 'pagination-' + randomUUID();
+  let failLastPage = true;
+  try {
+    const category = await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } });
+    await db.product.createMany({
+      data: Array.from({ length: 45 }, (_, i) => ({
+        slug: key + '-' + i,
+        name: key + '-' + String(i).padStart(2, '0'),
+        categoryId: category.id,
+        price: (i + 1) * 100,
+        cost: 10,
+        image: '/samples/coat.jpg',
+      })),
+    });
+    await page.route('**/api/products?*', async (route) => {
+      const url = new URL(route.request().url());
+      if (failLastPage && url.searchParams.get('page') === '3') {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'INTERNAL_ERROR' }),
+        });
+      } else await route.continue();
+    });
+    const secondPage = await page.request.get('/products?q=' + key + '&page=2');
+    const html = await secondPage.text();
+    expect(secondPage.status()).toBe(200);
+    expect(html.match(/class="product"/g)).toHaveLength(20);
+    expect(html).toContain('rel="canonical" href="http://localhost:3411/products?page=2"');
+    await page.goto('/products?q=' + key + '#catalog-results');
+    const cards = page.locator('.catalog-list .product');
+    await expect(cards).toHaveCount(20);
+    await expect(page.getByRole('link', { name: 'Cargar más productos' })).toHaveAttribute(
+      'href',
+      /page=2/,
+    );
+    await page.locator('.catalog-pagination').scrollIntoViewIfNeeded();
+    await expect(cards).toHaveCount(40);
+    await page.locator('.catalog-pagination').scrollIntoViewIfNeeded();
+    await expect(page.locator('.catalog-pagination').getByRole('alert')).toContainText('No se pudieron cargar');
+    await expect(cards).toHaveCount(40);
+    failLastPage = false;
+    await page.getByRole('link', { name: 'Volver a intentar' }).click();
+    await expect(cards).toHaveCount(45);
+    await expect(page.getByRole('link', { name: 'Cargar más productos' })).toHaveCount(0);
+    await expect(page.getByRole('status')).toContainText('45 de 45');
+    await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('maquillaje');
+    await expect(cards).toHaveCount(0);
+    await expect(page.getByText('No se encontraron productos.', { exact: true })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('ropa');
+    await expect(cards).toHaveCount(20);
+    await expect(page).not.toHaveURL(/[?&]page=/);
+  } finally {
+    await db.product.deleteMany({ where: { slug: { startsWith: key } } });
+    await db.$disconnect();
+  }
+});
+
+test('administrator category filters search the whole catalog with selectable page sizes', async ({ page }) => {
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  const db = connectDatabase();
+  const prefix = 'admin-page-' + randomUUID();
+  try {
+    await db.category.createMany({ data: Array.from({ length: 23 }, (_, index) => ({
+      name: prefix + '-' + String(index).padStart(2, '0'),
+      slug: prefix + '-' + index,
+    })) });
+    const category = await db.category.findUniqueOrThrow({ where: { slug: prefix + '-22' } });
+    const subcategory = await db.subcategory.create({
+      data: { name: prefix, categories: { connect: { id: category.id } } },
+    });
+    const product = await db.product.create({ data: {
+      name: prefix, slug: prefix, image: '/samples/coat.jpg', price: 100, cost: 20,
+      categoryId: category.id, subcategories: { connect: { id: subcategory.id } },
+    } });
+    await page.goto('/en/admin/sign-in');
+    await page.getByLabel('Email address').fill(process.env.TEST_ADMIN_EMAIL!);
+    await page.getByLabel('Password').fill(process.env.TEST_ADMIN_PASSWORD!);
+    await page.getByRole('button', { name: 'Administrator sign-in' }).click();
+    await page.getByRole('link', { name: 'Categories', exact: true }).click();
+    const table = page.getByRole('table');
+    await expect(table).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Filter by name' }).fill(prefix);
+    await expect(table.getByRole('row').filter({ hasText: prefix })).toHaveCount(10);
+    await expect(page.getByText('1–10 of 23')).toBeVisible();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByText('11–20 of 23')).toBeVisible();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByText('21–23 of 23')).toBeVisible();
+    await expect(table.getByRole('row').filter({ hasText: prefix })).toHaveCount(3);
+    await page.getByLabel('Rows per page').selectOption('25');
+    await expect(page.getByText('1–23 of 23')).toBeVisible();
+    await page.getByLabel('Filter by name').fill(prefix + '-22');
+    await expect(page.getByText('1–1 of 1')).toBeVisible();
+    await expect(table.getByRole('row').filter({ hasText: prefix })).toHaveCount(1);
+
+    await page.getByRole('link', { name: 'Products', exact: true }).click();
+    await expect(table).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Filter by name' }).fill(product.name);
+    await page.getByRole('row').filter({ hasText: product.name }).getByRole('button', { name: 'Edit' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('select[name="category"]')).toHaveValue(category.id);
+    await expect(dialog.locator('select[name="subcategories"]')).toHaveValues([subcategory.id]);
+  } finally {
+    await db.product.deleteMany({ where: { slug: prefix } });
+    await db.subcategory.deleteMany({ where: { name: prefix } });
+    await db.category.deleteMany({ where: { slug: { startsWith: prefix } } });
     await db.$disconnect();
   }
 });

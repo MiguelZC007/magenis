@@ -121,3 +121,40 @@ model UploadedImage {
   contentType String
   createdAt   DateTime @default(now())
 }
+
+model AnalyticsSettings {
+  id           Int      @id
+  startedAt    DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model AnalyticsVisitorDay {
+  day       DateTime @db.Date
+  visitorId String   @db.Uuid
+  device    String
+  lastSeen  DateTime @db.Timestamptz(3)
+
+  @@id([day, visitorId])
+  @@index([lastSeen])
+}
+
+model AnalyticsTab {
+  visitorId String   @db.Uuid
+  tabId     String   @db.Uuid
+  journeyId String   @db.Uuid
+  lastSeen  DateTime @db.Timestamptz(3)
+
+  @@id([visitorId, tabId])
+  @@index([lastSeen])
+}
+
+model AnalyticsView {
+  id         String   @id @db.Uuid
+  visitorId  String   @db.Uuid
+  journeyId  String   @db.Uuid
+  page       String
+  productId  String?
+  reload     Boolean
+  viewedAt   DateTime @db.Timestamptz(3)
+
+  @@index([viewedAt])
+}
