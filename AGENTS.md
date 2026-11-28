@@ -33,6 +33,8 @@ Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English 
 
 Start from updated `develop` (`git pull --ff-only`). Commit on a task branch and open a PR to `develop`. Open PRs to `main` only from `develop`. `MiguelZC007` gives final approval and merges PRs into either branch. Preserve both branches and use fast-forward pushes.
 
+After a task PR merges, remove the task branch from GitHub. Update local `develop`, then delete the local branch with `git branch -d <task-branch>`.
+
 Use `gh-personal` for `MiguelZC007/magenis`. From a non-interactive shell, run commands like `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'`.
 
 Use imperative Spanish commit subjects (`feat:`, `fix:`, `docs:`). PRs should summarize changes, report verification, link issues, and include screenshots for visible UI changes. Store credentials in ignored `.env` files and follow `SECURITY.md` for vulnerability reports.
