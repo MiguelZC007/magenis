@@ -1,3 +1,5 @@
+import type { StockOrigin } from './purchases.js';
+
 export const MAX_SALE_AMOUNT = 2_147_483_647;
 
 export interface SaleCustomer {
@@ -24,6 +26,7 @@ export interface SaleLineInput {
   productId: string;
   quantity: number;
   unitPrice: number;
+  origins?: StockOrigin[];
   discount?: SaleDiscount;
 }
 

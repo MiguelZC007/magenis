@@ -41,6 +41,8 @@ beforeEach(() => {
     .mockImplementation(async (route: Endpoint, options: RequestOptions) => {
       if (route === API_ENDPOINTS.customers.lookup) return network.lookup(options.query);
       if (route === API_ENDPOINTS.customers.create) return network.customer(options.body);
+      if (route === API_ENDPOINTS.inventory.sources)
+        return [{ lotId: null, lotNumber: null, quantity: product.stock }];
       if (route === API_ENDPOINTS.sales.create) return network.sale(options.body);
       return page([product, other]);
     });
@@ -85,7 +87,9 @@ it('preserves the pending request across an uncertain result and releases it aft
   expect((await screen.findByRole('alert')).textContent).toBe('No hay suficientes unidades.');
   expect(quantity.value).toBe('2');
   fireEvent.click(button('Confirmar venta'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar confirmación' }));
+  const retry = await screen.findByRole('button', { name: 'Reintentar confirmación' });
+  await waitFor(() => expect(retry.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(retry);
   await screen.findByRole('heading', { name: 'Venta registrada' });
   expect(network.sale.mock.calls[0]?.[0].requestId).not.toBe(
     network.sale.mock.calls[1]?.[0].requestId,

@@ -11,6 +11,7 @@ import {
   type ManualSaleResult,
   type SaleCustomer,
   type SaleDiscount,
+  type ProductOrigins,
 } from '@magenis/api-contract';
 import { Feedback } from '@/components/feedback';
 import { SaleTotals } from '@/components/sale-breakdown';
@@ -20,6 +21,7 @@ import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
 import { CashierCatalog, type CashierProduct } from './cashier-catalog';
 import { CashierCustomer } from './cashier-customer';
+import { StockAllocationDialog, loadOriginChoices, type OriginChoice } from './stock-selection';
 
 type DiscountMode = 'NONE' | 'PRODUCT' | 'SALE';
 type DiscountDraft = { kind: SaleDiscount['kind']; amount: string };
@@ -93,6 +95,7 @@ export function Cashier() {
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [mode, setMode] = useState<DiscountMode>('NONE');
   const [saleDiscount, setSaleDiscount] = useState(emptyDiscount);
+  const [choices, setChoices] = useState<OriginChoice[] | null>(null);
   const [attempt, setAttempt] = useState<ManualSaleRequest | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ManualSaleResult | null>(null);
@@ -147,13 +150,44 @@ export function Cashier() {
     setMode('NONE');
   }
 
-  async function confirm() {
+  async function prepare() {
+    if (attempt) {
+      await confirm();
+      return;
+    }
+    setSubmitting(true);
+    setError(undefined);
+    try {
+      const choices = await loadOriginChoices(
+        lines.map(({ product, quantity }) => ({
+          productId: product.id,
+          name: product.name,
+          quantity: Number(quantity),
+        })),
+      );
+      if (choices.length) setChoices(choices);
+      else await confirm();
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function confirm(selection: ProductOrigins[] = []) {
+    const byProduct = new Map(selection.map(({ productId, origins }) => [productId, origins]));
     const body =
       attempt ??
       (canSubmit
-        ? { requestId: crypto.randomUUID(), customerId: customer.id, items, discount }
+        ? {
+            requestId: crypto.randomUUID(),
+            customerId: customer.id,
+            items: items.map((item) => ({ ...item, origins: byProduct.get(item.productId) })),
+            discount,
+          }
         : null);
     if (!body) return;
+    setChoices(null);
     setAttempt(body);
     setSubmitting(true);
     setError(undefined);
@@ -179,6 +213,14 @@ export function Cashier() {
   return (
     <section className="cashier" aria-labelledby="cashier-title">
       <h1 id="cashier-title">{t('panel.checkout')}</h1>
+      {choices && (
+        <StockAllocationDialog
+          choices={choices}
+          busy={submitting}
+          cancel={() => setChoices(null)}
+          submit={confirm}
+        />
+      )}
       {result ? (
         <section className="cashier-summary cashier-receipt" aria-labelledby="cashier-result">
           <h2 id="cashier-result">{t('checkout.recorded')}</h2>
@@ -195,7 +237,7 @@ export function Cashier() {
         </section>
       ) : (
         <div className="cashier-grid">
-          <fieldset className="cashier-fields" disabled={!!attempt}>
+          <fieldset className="cashier-fields" disabled={!!attempt || submitting}>
             <CashierCustomer customer={customer} onSelect={setCustomer} />
             <section className="cashier-items" aria-labelledby="cashier-items-title">
               <h2 id="cashier-items-title">{t('checkout.items')}</h2>
@@ -272,7 +314,10 @@ export function Cashier() {
 
           <aside className="cashier-summary" aria-labelledby="cashier-summary-title">
             <h2 id="cashier-summary-title">{t('checkout.summary')}</h2>
-            <fieldset className="cashier-fields cashier-discount-mode" disabled={!!attempt}>
+            <fieldset
+              className="cashier-fields cashier-discount-mode"
+              disabled={!!attempt || submitting}
+            >
               <label>
                 {t('checkout.discountMode')}
                 <select
@@ -308,7 +353,7 @@ export function Cashier() {
               variant="contained"
               fullWidth
               disabled={submitting || (!attempt && !canSubmit)}
-              onClick={confirm}
+              onClick={prepare}
             >
               {t(submitting ? 'checkout.confirming' : confirmLabel)}
             </Button>

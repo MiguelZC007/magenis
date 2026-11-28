@@ -12,6 +12,8 @@ const paths = {
   quotations: 'M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h8 M8 18h4',
   sales:
     'M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21z m3 9 3 3 5-6',
+  lots: 'M3 7h18v14H3z M2 3h20v4H2z M9 11h6',
+  reports: 'M4 3h16v18H4z M8 16v-3 M12 16V8 M16 16v-5',
   statistics: 'M3 3v18h18 M7 16v-4 M12 16V8 M17 16V5',
   collapse: 'M3 4h18v16H3z M9 4v16 m7-12-4 4 4 4',
   expand: 'M3 4h18v16H3z M9 4v16 m4-12 4 4-4 4',

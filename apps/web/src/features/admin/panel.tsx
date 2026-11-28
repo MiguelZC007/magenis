@@ -2,7 +2,12 @@
 import { useState } from 'react';
 import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
-import { API_ENDPOINTS, type AdminRow, type QuoteView } from '@magenis/api-contract';
+import {
+  API_ENDPOINTS,
+  type AdminRow,
+  type ProductOrigins,
+  type QuoteView,
+} from '@magenis/api-contract';
 import { authenticated } from '@/lib/api/session';
 import { Feedback } from '@/components/feedback';
 import { SaleBreakdown } from '@/components/sale-breakdown';
@@ -17,6 +22,7 @@ import {
   useCatalogOptions,
 } from './admin-list';
 import type { Section } from './sections';
+import { StockAllocationDialog, loadOriginChoices, type OriginChoice } from './stock-selection';
 
 const lists = {
   categories: API_ENDPOINTS.catalog.categories.page,
@@ -40,12 +46,38 @@ export function AdminQuotations() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
-  async function decide(quotationId: string, action: 'approve' | 'reject') {
+  const [selection, setSelection] = useState<{ id: string; choices: OriginChoice[] }>();
+  async function decide(
+    quotationId: string,
+    action: 'approve' | 'reject',
+    lines?: ProductOrigins[],
+  ) {
+    setSelection(undefined);
     setBusy(true);
     setError(undefined);
     try {
-      await authenticated(API_ENDPOINTS.quotations[action], { params: { quotationId } });
+      await authenticated(API_ENDPOINTS.quotations[action], {
+        params: { quotationId },
+        body: lines ? { lines } : undefined,
+      });
       list.refresh();
+    } catch (cause) {
+      setError(cause);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function prepare(row: QuoteView) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const choices = await loadOriginChoices(
+        row.lines.flatMap(({ productId, name, quantity }) =>
+          productId ? [{ productId, name, quantity }] : [],
+        ),
+      );
+      if (choices.length) setSelection({ id: row.id, choices });
+      else await decide(row.id, 'approve');
     } catch (cause) {
       setError(cause);
     } finally {
@@ -55,6 +87,14 @@ export function AdminQuotations() {
   return (
     <section className="panel">
       <h1>{t('panel.quotations')}</h1>
+      {selection && (
+        <StockAllocationDialog
+          choices={selection.choices}
+          busy={busy}
+          cancel={() => setSelection(undefined)}
+          submit={(lines) => decide(selection.id, 'approve', lines)}
+        />
+      )}
       <AdminFilters
         {...list}
         fields={[
@@ -95,11 +135,7 @@ export function AdminQuotations() {
                   <td>
                     {row.status === 'PENDING' && (
                       <div className="actions">
-                        <Button
-                          variant="contained"
-                          disabled={busy}
-                          onClick={() => decide(row.id, 'approve')}
-                        >
+                        <Button variant="contained" disabled={busy} onClick={() => prepare(row)}>
                           {t('panel.approve')}
                         </Button>
                         <Button disabled={busy} onClick={() => decide(row.id, 'reject')}>
@@ -277,7 +313,9 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
                     </td>
                     <td>
                       {row.state !== 'CANCELLED' && (
-                        <Button onClick={() => setEditor({ row })}>{t(editorAction(section))}</Button>
+                        <Button onClick={() => setEditor({ row })}>
+                          {t(editorAction(section))}
+                        </Button>
                       )}
                     </td>
                   </tr>

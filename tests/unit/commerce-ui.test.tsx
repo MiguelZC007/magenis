@@ -304,7 +304,9 @@ describe('administrative editor and panels', () => {
             ],
             subcategories: [{ id: 's', name: 'S', active: true }],
           }
-        : {},
+        : endpoint === API_ENDPOINTS.inventory.sources
+          ? [{ lotId: null, lotNumber: null, quantity: 1 }]
+          : {},
     );
     const saved = vi.fn(),
       close = vi.fn();
@@ -314,6 +316,11 @@ describe('administrative editor and panels', () => {
     if (section === 'inventory') {
       fill('quantity', '-1');
       fill('reason', 'Adjustment');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Guardar' }).hasAttribute('disabled')).toBe(
+          false,
+        ),
+      );
     }
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));

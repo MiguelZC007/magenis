@@ -1,3 +1,4 @@
+import { ApprovalOriginsDto } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
 import { Controller, Inject, Body, Param, Query } from '@nestjs/common';
 import { API_ENDPOINTS, type Principal } from '@magenis/api-contract';
 import { HttpEndpoint, CurrentUser } from '../../../../../infrastructure/http/endpoint.js';
@@ -33,8 +34,8 @@ export class QuotationsController {
     return this.service.pendingAndHistory();
   }
   @HttpEndpoint(routes.approve, 'ADMIN')
-  async approve(@Param('quotationId') id: string) {
-    await this.approveQuotation.execute(id);
+  async approve(@Param('quotationId') id: string, @Body() body?: ApprovalOriginsDto) {
+    await this.approveQuotation.execute(id, body?.lines);
     return { ok: true };
   }
   @HttpEndpoint(routes.reject, 'ADMIN')
