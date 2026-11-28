@@ -127,6 +127,7 @@
 }
 
 .admin-main .panel thead { background: var(--brand-surface); color: var(--brand-purple); }
+.admin-main .panel .sales-total { text-align: end; }
 
 .cashier { max-width: 1240px; margin-inline: auto; }
 .cashier h1 { margin: 0 0 24px; }

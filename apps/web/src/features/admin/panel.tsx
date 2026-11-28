@@ -131,6 +131,7 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
   const t = useTranslations();
   const locale = useLocale();
   const date = dateFormatter(locale);
+  const isSales = section === 'sales';
   const list = useAdminPage<AdminRow>(lists[section]);
   const catalog = useCatalogOptions(['products', 'inventory', 'subcategories'].includes(section));
   const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null);
@@ -228,7 +229,7 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
             {t('editor.create')}
           </Button>
         )}
-        {section === 'sales' && (
+        {isSales && (
           <Button component={Link} href="/admin/checkout" variant="contained">
             {t('checkout.newSale')}
           </Button>
@@ -241,38 +242,47 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
           <table>
             <thead>
               <tr>
-                <th scope="col">{t('panel.record')}</th>
+                <th scope="col">{t(isSales ? 'adminTable.customer' : 'panel.record')}</th>
+                {isSales && (
+                  <th scope="col" className="sales-total">
+                    {t('checkout.total')}
+                  </th>
+                )}
                 <th scope="col">{t('panel.details')}</th>
-                {section === 'sales' && <th scope="col">{t('adminTable.date')}</th>}
+                {isSales && <th scope="col">{t('adminTable.date')}</th>}
                 <th scope="col">{t('panel.status')}</th>
                 <th scope="col">{t('adminTable.actions')}</th>
               </tr>
             </thead>
             <tbody>
-              {list.data.items.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.name}</td>
-                  <td>
-                    {row.detail} {row.amount !== undefined && money(row.amount, locale)}{' '}
-                    {row.stock !== undefined && t('cart.stock', { count: row.stock })}
-                    {row.manualSale && <SaleBreakdown sale={row.manualSale} />}
-                  </td>
-                  {section === 'sales' && (
-                    <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>
-                  )}
-                  <td>
-                    {row.state &&
-                      t(row.manualSale && row.state === 'APPROVED'
-                        ? 'checkout.completed'
-                        : 'states.' + row.state)}
-                  </td>
-                  <td>
-                    {row.state !== 'CANCELLED' && (
-                      <Button onClick={() => setEditor({ row })}>{t(editorAction(section))}</Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {list.data.items.map((row) => {
+                const amount = row.amount === undefined ? undefined : money(row.amount, locale);
+                return (
+                  <tr key={row.id}>
+                    <td>{row.name}</td>
+                    {isSales && <td className="money sales-total">{amount}</td>}
+                    <td>
+                      {row.detail} {!isSales && amount}{' '}
+                      {row.stock !== undefined && t('cart.stock', { count: row.stock })}
+                      {row.manualSale && <SaleBreakdown sale={row.manualSale} />}
+                    </td>
+                    {isSales && <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>}
+                    <td>
+                      {row.state &&
+                        t(
+                          row.manualSale && row.state === 'APPROVED'
+                            ? 'checkout.completed'
+                            : 'states.' + row.state,
+                        )}
+                    </td>
+                    <td>
+                      {row.state !== 'CANCELLED' && (
+                        <Button onClick={() => setEditor({ row })}>{t(editorAction(section))}</Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

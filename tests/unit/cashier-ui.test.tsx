@@ -191,6 +191,10 @@ it('renders the stored sale amounts in the admin and the customer order history'
   );
   const { unmount } = render(<Panel section="sales" />);
   const adminRecord = await screen.findByRole('row', { name: /Ana/ });
+  expect(screen.getByRole('columnheader', { name: 'Cliente' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Total' })).toBeTruthy();
+  expect(within(adminRecord).getByRole('cell', { name: 'Ana' })).toBeTruthy();
+  expect(within(adminRecord).getByRole('cell', { name: 'Bs 29,00' })).toBeTruthy();
   expect(within(adminRecord).getByText('Completada')).toBeTruthy();
   expect(within(adminRecord).getByText(/Abrigo · 1 × Bs 20,00 − Bs 1,00/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Nueva venta' }).getAttribute('href')).toBe(
