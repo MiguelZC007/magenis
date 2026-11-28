@@ -31,7 +31,7 @@ Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English 
 
 ## Commit & Pull Request Guidelines
 
-Start each task from updated `develop` (`git pull --ff-only`). Commit on a task branch and merge via PR into `develop`. Open PRs to `main` only from `develop`. Keep both branches permanent and use fast-forward pushes.
+Start from updated `develop` (`git pull --ff-only`). Commit on a task branch and open a PR to `develop`. Open PRs to `main` only from `develop`. `MiguelZC007` gives final approval and merges PRs into either branch. Preserve both branches and use fast-forward pushes.
 
 Use `gh-personal` for `MiguelZC007/magenis`. From a non-interactive shell, run commands like `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'`.
 
