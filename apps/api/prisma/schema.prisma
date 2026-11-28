@@ -79,6 +79,8 @@ model Product {
   cost          Int
   stock         Int               @default(1)
   adjustments   StockAdjustment[]
+  lotLines      StockLotLine[]
+  saleSources   SaleStockAllocation[]
   active        Boolean           @default(true)
   inQuotation   Boolean           @default(false)
   lines         QuoteLine[]
@@ -123,6 +125,9 @@ model Sale {
   discountKind    SaleDiscountKind?
   discountValue   Int?
   discountAmount  Int               @default(0)
+  stockSources    SaleStockAllocation[]
+
+  @@index([cancelled, createdAt])
 }
 
 model StockAdjustment {
@@ -132,6 +137,71 @@ model StockAdjustment {
   quantity  Int
   reason    String
   createdAt DateTime @default(now())
+  origins   Json?
+}
+
+model StockLot {
+  id           String           @id @default(uuid())
+  number       Int              @unique @default(autoincrement())
+  purchaseDate DateTime         @db.Date
+  cost         Int
+  lines        StockLotLine[]
+  expenses     OperatingExpense[]
+
+  @@index([purchaseDate, number])
+}
+
+model StockLotLine {
+  id          String                  @id @default(uuid())
+  lotId       String
+  lot         StockLot                @relation(fields: [lotId], references: [id])
+  productId   String
+  product     Product                 @relation(fields: [productId], references: [id])
+  received    Int
+  remaining   Int
+  linked      Boolean                 @default(true)
+  receipts    StockReceiptChange[]
+  saleSources SaleStockAllocation[]
+
+  @@unique([lotId, productId])
+  @@index([productId, remaining])
+}
+
+model StockReceiptChange {
+  id        String       @id
+  lineId    String
+  line      StockLotLine @relation(fields: [lineId], references: [id])
+  quantity  Int
+  operation String
+  createdAt DateTime     @default(now())
+}
+
+model SaleStockAllocation {
+  id        String        @id @default(uuid())
+  saleId    String
+  sale      Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product       @relation(fields: [productId], references: [id])
+  lotLineId String?
+  lotLine   StockLotLine? @relation(fields: [lotLineId], references: [id])
+  quantity  Int
+  unitCost  Int?
+
+  @@index([saleId, productId])
+  @@index([lotLineId])
+}
+
+model OperatingExpense {
+  id      String    @id
+  date    DateTime  @db.Date
+  concept String
+  amount  Int
+  lotId   String?
+  lot     StockLot? @relation(fields: [lotId], references: [id])
+  voided  Boolean   @default(false)
+
+  @@index([voided, date])
+  @@index([lotId])
 }
 
 model UploadedImage {

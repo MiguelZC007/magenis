@@ -1,3 +1,4 @@
+import { OptionalStockOrigins } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
 import {
   ArrayUnique,
   IsArray,
@@ -45,7 +46,7 @@ export class AdminEdit extends NameEdit {
   @IsBoolean() enabled!: boolean;
   @IsOptional() @IsString() @MinLength(8) password?: string;
 }
-export class Adjustment {
+export class Adjustment extends OptionalStockOrigins {
   @IsUUID() requestId!: string;
   @IsInt() @Min(-2147483647) @Max(2147483647) quantity!: number;
   @IsString() @Length(1, 500) reason!: string;

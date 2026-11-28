@@ -25,6 +25,9 @@ export class PanelEditorController {
     await this.customers.rename(id, data.name);
     return { ok: true };
   }
+  @HttpEndpoint(routes.inventory.sources, 'ADMIN') sources(@Param('productId') id: string) {
+    return this.stock.sources(id);
+  }
   @HttpEndpoint(routes.inventory.adjust, 'ADMIN') async adjust(
     @Param('productId') id: string,
     @Body() data: Adjustment,

@@ -5,9 +5,13 @@ import { serialTransaction } from '../../../../infrastructure/database/transacti
 import { BusinessError } from '../../../shared/business-error.js';
 import { inSequence } from '../../../shared/in-sequence.js';
 import type { ManualSales } from '../../application/ports/manual-sales.js';
+import { sameOrigins, takeStock } from '../../../inventory/adapters/out/stock-origins.js';
 import { manualSaleDetails } from './manual-sale-details.js';
 
-const include = { quotation: { include: { lines: { orderBy: { productId: 'asc' } } } } } as const;
+const include = {
+  quotation: { include: { lines: { orderBy: { productId: 'asc' } } } },
+  stockSources: { include: { lotLine: { select: { lotId: true } } } },
+} as const;
 type RecordedSale = Prisma.SaleGetPayload<{ include: typeof include }>;
 type StoredDiscount = Pick<RecordedSale, 'discountKind' | 'discountValue'>;
 
@@ -35,7 +39,13 @@ function replay(sale: RecordedSale, request: ManualSaleRequest) {
         item &&
         item.quantity === line.quantity &&
         item.unitPrice === line.price &&
-        sameDiscount(line, item.discount)
+        sameDiscount(line, item.discount) &&
+        sameOrigins(
+          sale.stockSources
+            .filter((source) => source.productId === line.productId)
+            .map((source) => ({ lotId: source.lotLine?.lotId ?? null, quantity: source.quantity })),
+          item.origins,
+        )
       );
     });
   if (!matches) throw new BusinessError('SALE_REQUEST_CONFLICT');
@@ -69,16 +79,16 @@ export class PrismaManualSales implements ManualSales {
         if (products.length !== items.length) throw new BusinessError('UNAVAILABLE');
         const names = new Map(products.map(({ id, name }) => [id, name]));
         const lines = pricing.lines.toSorted((a, b) => a.productId.localeCompare(b.productId));
-        await inSequence(lines, async ({ productId, quantity }) => {
-          const result = await tx.product.updateMany({
-            where: { id: productId, active: true, stock: { gte: quantity } },
-            data: { stock: { decrement: quantity } },
-          });
-          if (!result.count) throw new BusinessError('INSUFFICIENT_STOCK');
+        const sources: Prisma.SaleStockAllocationCreateManySaleInput[] = [];
+        await inSequence(lines, async ({ productId, quantity, origins }) => {
+          const taken = await takeStock(tx, productId, quantity, origins, true);
+          if (!taken) throw new BusinessError('INSUFFICIENT_STOCK');
+          sources.push(...taken.allocations);
         });
         const sale = await tx.sale.create({
           data: {
             manualRequestId: requestId,
+            stockSources: { createMany: { data: sources } },
             ...discountFields(discount, pricing.saleDiscount),
             quotation: {
               create: {

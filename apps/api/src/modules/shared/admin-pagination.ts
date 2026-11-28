@@ -32,7 +32,7 @@ export function nameSearch(search?: string) {
   return term ? { contains: term, mode: 'insensitive' as const } : undefined;
 }
 
-export function commerceDates({ from, to }: CommerceListQuery) {
+export function commerceDates({ from, to }: Pick<CommerceListQuery, 'from' | 'to'>) {
   if (from && to && from > to) throw new BusinessError('INVALID_INPUT', 400);
   return {
     gte: from ? new Date(from + 'T00:00:00-04:00') : undefined,

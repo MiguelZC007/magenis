@@ -9,6 +9,13 @@ import { z } from 'zod';
 import { API_ENDPOINTS as api, type AdminRow, type CatalogOptions } from '@magenis/api-contract';
 import { authenticated } from '@/lib/api/session';
 import { ApiError } from '@/lib/api/request';
+import {
+  OriginQuantities,
+  chosenOrigins,
+  requiresOrigin,
+  useProductOrigins,
+  type OriginCounts,
+} from './stock-selection';
 import { Feedback } from '@/components/feedback';
 import type { Section } from './sections';
 
@@ -62,6 +69,18 @@ export function Editor({
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(null);
   const [requestId] = useState(() => crypto.randomUUID());
+  const [adjustment, setAdjustment] = useState('');
+  const [originCounts, setOriginCounts] = useState<OriginCounts>({});
+  const [destination, setDestination] = useState('');
+  const availability = useProductOrigins(section === 'inventory' ? row?.id : undefined);
+  const quantity = Number(adjustment);
+  const split =
+    quantity < 0 && availability.sources && requiresOrigin(availability.sources, -quantity);
+  const withdrawn = split
+    ? chosenOrigins(availability.sources!, originCounts, -quantity)
+    : undefined;
+  const inventoryPending =
+    section === 'inventory' && (!availability.sources || (split && !withdrawn));
   const needsOptions = section === 'products' || section === 'subcategories';
   const optionsPending = needsOptions && options === null;
   useEffect(() => {
@@ -70,7 +89,7 @@ export function Editor({
   }, [needsOptions]);
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (optionsPending) return;
+    if (optionsPending || inventoryPending) return;
     const data = new FormData(event.currentTarget);
     setError(null);
     setBusy(true);
@@ -131,7 +150,12 @@ export function Editor({
         case 'inventory':
           await authenticated(api.inventory.adjust, {
             params: { productId: row!.id },
-            body: { requestId, reason: text('reason'), quantity: num('quantity') },
+            body: {
+              requestId,
+              reason: text('reason'),
+              quantity,
+              origins: quantity > 0 && destination ? [{ lotId: destination, quantity }] : withdrawn,
+            },
           });
           break;
         case 'sales':
@@ -141,6 +165,8 @@ export function Editor({
       saved();
     } catch (e) {
       setError(e instanceof z.ZodError ? new ApiError('INVALID_INPUT', 400) : e);
+      if (section === 'inventory' && e instanceof ApiError && e.code === 'STOCK_ORIGINS_CHANGED')
+        availability.reload();
     } finally {
       setBusy(false);
     }
@@ -270,7 +296,49 @@ export function Editor({
           {section === 'inventory' && (
             <>
               <strong>{row?.name}</strong>
-              {field('quantity', 'editor.adjustment', undefined, 'number')}
+              <label>
+                {t('editor.adjustment')}
+                <input
+                  type="number"
+                  name="quantity"
+                  required
+                  value={adjustment}
+                  onChange={(event) => {
+                    setAdjustment(event.target.value);
+                    setOriginCounts({});
+                  }}
+                />
+              </label>
+              {quantity > 0 && availability.sources?.some(({ lotId }) => lotId !== null) && (
+                <label>
+                  {t('lots.destination')}
+                  <select
+                    value={destination}
+                    onChange={(event) => setDestination(event.target.value)}
+                  >
+                    <option value="">{t('lots.unassigned')}</option>
+                    {availability.sources.flatMap(({ lotId, lotNumber }) =>
+                      lotId === null ? (
+                        []
+                      ) : (
+                        <option value={lotId} key={lotId}>
+                          {t('lots.number', { number: lotNumber! })}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              )}
+              {split && (
+                <OriginQuantities
+                  name={row!.name}
+                  quantity={-quantity}
+                  sources={availability.sources!}
+                  counts={originCounts}
+                  onChange={setOriginCounts}
+                />
+              )}
+              {!!availability.error && <Feedback error={availability.error} />}
               {field('reason', 'editor.reason')}
             </>
           )}
@@ -281,7 +349,11 @@ export function Editor({
             <Button onClick={close} disabled={busy}>
               {t('editor.close')}
             </Button>
-            <Button variant="contained" type="submit" disabled={busy || optionsPending}>
+            <Button
+              variant="contained"
+              type="submit"
+              disabled={busy || optionsPending || inventoryPending}
+            >
               {t(section === 'sales' ? 'editor.cancelSale' : 'editor.save')}
             </Button>
           </div>

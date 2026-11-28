@@ -40,6 +40,8 @@ export const suites = {
       'tests/http.integration.mjs',
       'tests/media.integration.mjs',
       'tests/stock.integration.mjs',
+      'tests/manual-sales.integration.mjs',
+      'tests/purchases.integration.mjs',
       'tests/related-products.integration.mjs',
       'tests/catalog-pagination.integration.mjs',
       'tests/analytics.integration.mjs',
