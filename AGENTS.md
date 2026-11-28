@@ -1,0 +1,38 @@
+# Repository Guidelines
+
+## Project Structure & Module Organization
+
+- `apps/web/src/app/[locale]` contains the Next.js storefront and admin routes. UI features live in `apps/web/src/features`, translations in `apps/web/messages`, and static assets in `apps/web/public`.
+- `apps/api/src/modules` contains NestJS business modules, application ports, and Prisma and S3 adapters. The database schema and migrations live in `apps/api/prisma`.
+- `packages/api-contract` defines shared endpoints and transport types. `packages/tsconfig` holds shared compiler settings. See `docs/SRS.md` for product rules and `docs/DEPLOYMENT.md` for production setup.
+
+## Build, Test, and Development Commands
+
+Use Node.js 26.13.1 and pnpm 12.23.0. Copy the root and web `.env.example` files to their corresponding `.env` files and configure local PostgreSQL and MinIO.
+
+- `pnpm install --frozen-lockfile` installs the pinned dependencies.
+- `pnpm --filter @magenis/api db:deploy` applies migrations to the configured database.
+- `pnpm dev` prepares the workspace and starts both applications.
+- `pnpm build` builds the contract, API, and web app. `pnpm typecheck` checks the workspace and tests.
+- `pnpm test` checks the shared routes, translation keys, and test cache.
+
+## Coding Style & Naming Conventions
+
+Use strict TypeScript, two-space indentation, kebab-case filenames, and PascalCase for components and classes. Prettier uses single quotes, trailing commas, and a 100-column print width. Run `pnpm exec prettier --check <paths>` on touched files.
+
+Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English message keys aligned. Register new routes in `API_ENDPOINTS` and use centavos for API money values.
+
+## Testing Guidelines
+
+- `pnpm test:unit` runs Vitest files named `*.test.ts` or `*.test.tsx` under `tests/unit`.
+- `pnpm test:integration` runs Node tests named `*.integration.mjs` under `tests`. Apply migrations to the separate `TEST_DATABASE_URL` database first.
+- `pnpm test:e2e` runs Playwright `*.spec.ts` files under `tests/e2e`. Build first and install Chromium with `pnpm exec playwright install chromium`.
+- `pnpm quality` runs all checks and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
+
+## Commit & Pull Request Guidelines
+
+Always commit changes on a dedicated branch and open a pull request targeting `main`. Merge changes into `main` through that pull request.
+
+Use `gh-personal` for GitHub operations on `MiguelZC007/magenis`. In a non-interactive shell, use `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'` as a template.
+
+Use short, imperative Spanish commit subjects with prefixes such as `feat:`, `fix:`, or `docs:`. In PRs, summarize the change, list verification results, link relevant issues, and include screenshots for visible UI changes. Keep credentials in ignored local environment files and follow `SECURITY.md` for vulnerability reports.
