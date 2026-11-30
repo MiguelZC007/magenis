@@ -7,6 +7,6 @@
     "emitDecoratorMetadata": true,
     "incremental": false
   },
-  "include": ["unit/**/*.ts", "unit/**/*.tsx", "../apps/web/.next/types/**/*.ts"],
+  "include": ["unit/**/*.ts", "unit/**/*.tsx", "e2e/**/*.ts", "../apps/web/.next/types/**/*.ts"],
   "exclude": ["../node_modules"]
 }

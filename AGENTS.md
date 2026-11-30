@@ -26,8 +26,8 @@ Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English 
 
 - `pnpm test:unit` runs Vitest files named `*.test.ts` or `*.test.tsx` under `tests/unit`.
 - `pnpm test:integration` runs Node tests named `*.integration.mjs` under `tests`. Apply migrations to the separate `TEST_DATABASE_URL` database first.
-- `pnpm test:e2e` runs Playwright `*.spec.ts` files under `tests/e2e`. Build first and install Chromium with `pnpm exec playwright install chromium`.
-- `pnpm quality` runs all checks and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
+- Run Playwright manually with `pnpm test:e2e` or `pnpm test:e2e:ui`. Build first and install Chromium with `pnpm exec playwright install chromium`. Browser specs live under `tests/e2e`.
+- `pnpm quality` runs the build, type checking, contract, unit and integration checks, and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
 
 ## Commit & Pull Request Guidelines
 
