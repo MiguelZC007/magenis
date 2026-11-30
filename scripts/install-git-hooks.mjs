@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 function install() {
   const config = spawnSync('git', ['config', '--get', 'core.hooksPath'], { stdio: 'ignore' });
@@ -9,20 +9,25 @@ function install() {
   if (config.status !== 1)
     throw config.error ?? new Error('Could not check Git hook configuration.');
 
-  const hook = execFileSync(
-    'git',
-    ['rev-parse', '--path-format=absolute', '--git-path', 'hooks/pre-commit'],
-    {
+  // Preserve symlinks in Git's path so the directory check below can reject them.
+  const hook = resolve(
+    execFileSync('git', ['rev-parse', '--git-path', 'hooks/pre-commit'], {
       encoding: 'utf8',
-    },
-  ).trimEnd();
+    }).trimEnd(),
+  );
+  const directory = dirname(hook);
+  const hooksDirectory = lstatSync(directory, { throwIfNoEntry: false });
+  if (hooksDirectory && !hooksDirectory.isDirectory()) {
+    throw new Error('Refusing to install outside the local Git hooks directory.');
+  }
+
   const source = readFileSync(new URL('../.githooks/pre-commit', import.meta.url));
   const existing = lstatSync(hook, { throwIfNoEntry: false });
   if (existing && (!existing.isFile() || !readFileSync(hook).equals(source))) {
     throw new Error('Refusing to replace the existing pre-commit hook.');
   }
   if (!existing) {
-    mkdirSync(dirname(hook), { recursive: true });
+    mkdirSync(directory, { recursive: true });
     writeFileSync(hook, source, { flag: 'wx', mode: 0o755 });
   }
   chmodSync(hook, 0o755);

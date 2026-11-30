@@ -57,7 +57,7 @@ Cada bloque tiene una URL `?page=n`, su canónica y enlaces rastreables para con
 | `pnpm quality:sonar` | Lo anterior, más las pruebas de contrato, unitarias y de integración, y el análisis de cobertura con SonarQube.               |
 | `pnpm quality:full`  | Lo anterior, más las pruebas E2E de Playwright.                                                                               |
 
-`pnpm hooks:install` instala el pre-commit una vez por clon. Al hacer un commit, Git ejecuta `pnpm quality` con el árbol de trabajo completo, no solo con los archivos preparados, y cancela el commit si falla un chequeo. Git necesita encontrar `pnpm` en su `PATH`. El instalador no reemplaza un pre-commit distinto ni modifica un `core.hooksPath` configurado; si gestionas tus propios hooks, incorpora `pnpm quality` en el tuyo.
+`pnpm hooks:install` instala el pre-commit una vez por clon. Al hacer un commit, Git ejecuta `pnpm quality` con el árbol de trabajo completo, no solo con los archivos preparados, y cancela el commit si falla un chequeo. Git necesita encontrar `pnpm` en su `PATH`. El instalador no reemplaza un pre-commit distinto, no sigue enlaces a directorios de hooks compartidos y no modifica un `core.hooksPath` configurado. Si gestionas tus propios hooks, incorpora `pnpm quality` en el tuyo.
 
 Estos tres comandos no se agregan a GitHub Actions. Para verificar los scripts y la instalación del hook en repositorios de prueba, ejecuta `node --test tests/local-quality.test.mjs`.
 

@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readFileSync,
   readlinkSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -208,6 +209,24 @@ test('S2: installer refuses a different hook or symlink without changing either'
   refused();
   assert.equal(readlinkSync(hook), sibling);
   assert.equal(readFileSync(sibling, 'utf8'), 'existing pre-push\n');
+});
+
+test('S2: installer does not follow a symlink to a shared hooks directory', (t) => {
+  const { run, hook } = gitFixture(t);
+  const shared = mkdtempSync(join(tmpdir(), 'magenis-shared-hooks-'));
+  t.after(() => rmSync(shared, { recursive: true, force: true }));
+  const directory = dirname(hook);
+  const sharedHooks = join(shared, 'hooks');
+  renameSync(directory, sharedHooks);
+  symlinkSync(sharedHooks, directory);
+  assert.deepEqual(run('pnpm', ['hooks:install']), {
+    code: 1,
+    stdout: '',
+    stderr: 'Refusing to install outside the local Git hooks directory.\n',
+  });
+  assert.equal(readlinkSync(directory), sharedHooks);
+  assert.equal(existsSync(join(sharedHooks, 'pre-commit')), false);
+  assert.equal(readFileSync(join(sharedHooks, 'pre-push'), 'utf8'), 'existing pre-push\n');
 });
 
 test('S2: installer refuses effective core.hooksPath without changing Git config or hooks', (t) => {
