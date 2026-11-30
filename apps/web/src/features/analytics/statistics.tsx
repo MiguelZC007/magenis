@@ -138,6 +138,7 @@ function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; upd
       <AdminListStatus {...list} empty={t('noProducts')} />
       {!!list.data?.items.length && (
         <div className="statistics-table-wrap">
+          {/* biome-ignore lint/a11y/noRedundantRoles: Keep the table role when the mobile layout changes its display. */}
           <table className="statistics-table" role="table" aria-labelledby="statistics-products">
             <thead>
               <tr>

@@ -41,6 +41,7 @@ export async function StoreFooter() {
           Magenis Store
         </Link>
         <nav className="social-links" aria-label={t('socialMedia')}>
+          {/* biome-ignore-start lint/a11y/useAnchorContent: The aria-label names the icon-only links. */}
           {links.map(({ name, href, icon }) => (
             <a key={name} href={href} aria-label={name} title={name}>
               <svg
@@ -55,6 +56,7 @@ export async function StoreFooter() {
               </svg>
             </a>
           ))}
+          {/* biome-ignore-end lint/a11y/useAnchorContent: End of the labelled social links. */}
         </nav>
         <Link className="footer-admin" href="/admin">
           {t('admin')}

@@ -55,7 +55,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/root-params', () => ({ locale: async () => serverLocale.value }));
 vi.mock('next/image', () => ({
-  default: ({ priority, preload, ...props }: Record<string, unknown>) => <img {...props} />,
+  default: ({ priority, preload, ...props }: Record<string, unknown>) => <img alt="" {...props} />,
 }));
 vi.mock('@mui/material-nextjs/v16-appRouter', () => ({
   AppRouterCacheProvider: ({ children }: { children: React.ReactNode }) => children,

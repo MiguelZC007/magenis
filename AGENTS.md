@@ -18,7 +18,7 @@ Use Node.js 26.13.1 and pnpm 12.23.0. Copy the root and web `.env.example` files
 
 ## Coding Style & Naming Conventions
 
-Use strict TypeScript, two-space indentation, kebab-case filenames, and PascalCase for components and classes. Prettier uses single quotes, trailing commas, and a 100-column print width. Run `pnpm exec prettier --check <paths>` on touched files.
+Use strict TypeScript, two-space indentation, kebab-case filenames, and PascalCase for components and classes. Biome checks JavaScript, TypeScript, and JSON with single quotes in code, trailing commas where allowed, and a 100-column print width. Run `pnpm check` and apply safe fixes and import sorting with `pnpm exec biome check --write <paths>`. Use Prettier for Markdown, YAML, and CSS.
 
 Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English message keys aligned. Register new routes in `API_ENDPOINTS` and use centavos for API money values.
 
@@ -27,7 +27,7 @@ Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English 
 - `pnpm test:unit` runs Vitest files named `*.test.ts` or `*.test.tsx` under `tests/unit`.
 - `pnpm test:integration` runs Node tests named `*.integration.mjs` under `tests`. Apply migrations to the separate `TEST_DATABASE_URL` database first.
 - Run Playwright manually with `pnpm test:e2e` or `pnpm test:e2e:ui`. Build first and install Chromium with `pnpm exec playwright install chromium`. Browser specs live under `tests/e2e`.
-- `pnpm quality` runs the build, type checking, contract, unit and integration checks, and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
+- `pnpm quality` runs Biome, the build, type checking, contract, unit and integration checks, and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
 
 ## Commit & Pull Request Guidelines
 

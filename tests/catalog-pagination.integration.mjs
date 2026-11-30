@@ -83,7 +83,9 @@ test('catalog returns real pages, preserves filters and ordering, validates limi
         query,
       );
     }
-    const index = (await server.inject({ method: 'GET', url: '/api/catalog/product-index' })).json();
+    const index = (
+      await server.inject({ method: 'GET', url: '/api/catalog/product-index' })
+    ).json();
     const own = index.filter((p) => p.slug.startsWith(key));
     assert.equal(own.length, 45);
     assert.ok(own.every((p) => Object.keys(p).length === 1 && 'slug' in p));

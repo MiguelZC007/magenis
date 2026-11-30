@@ -92,7 +92,9 @@ function saleRow({
     state: cancelled ? 'CANCELLED' : 'APPROVED',
     name: quotation.customer.name,
     detail: quotation.lines.map((line) => line.quantity + ' × ' + line.name).join(', '),
-    amount: manualSale?.total ?? quotation.lines.reduce((sum, line) => sum + line.quantity * line.price, 0),
+    amount:
+      manualSale?.total ??
+      quotation.lines.reduce((sum, line) => sum + line.quantity * line.price, 0),
     ...(manualSale && { manualSale }),
   };
 }

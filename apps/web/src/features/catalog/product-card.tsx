@@ -52,6 +52,7 @@ export function ProductCard({ name, href, images, sizes, eager, children }: Prop
     setNext(null);
     setLoaded(false);
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: finish only calls stable state setters.
   useEffect(() => {
     if (loaded && !canAnimate && next !== null) finish(next);
   }, [loaded, canAnimate, next]);

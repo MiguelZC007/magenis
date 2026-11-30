@@ -73,7 +73,9 @@ function proportional(total: number, weights: number[]) {
   shares
     .toSorted((a, b) => Number(b.remainder - a.remainder) || a.index - b.index)
     .slice(0, leftover)
-    .forEach((share) => share.value++);
+    .forEach((share) => {
+      share.value++;
+    });
 
   return shares.map(({ value }) => value);
 }
