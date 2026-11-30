@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Pruebas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+        env:
+          POSTGRES_USER: magenis
+          POSTGRES_PASSWORD: magenis-ci-postgres
+          POSTGRES_DB: magenis_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U magenis -d magenis_ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://magenis:magenis-ci-postgres@127.0.0.1:5432/unused
+      TEST_DATABASE_URL: postgresql://magenis:magenis-ci-postgres@127.0.0.1:5432/magenis_ci_test
+      JWT_SECRET: magenis-ci-test-key-for-signed-tokens
+      TEST_ADMIN_PASSWORD: magenis-ci-test-admin-password
+      MINIO_ENDPOINT: http://127.0.0.1:9002
+      MINIO_BUCKET: magenis-ci-test
+      MINIO_REGION: us-east-1
+      MINIO_ACCESS_KEY: magenis-ci
+      MINIO_SECRET_KEY: magenis-ci-minio-password
+      NEXT_TELEMETRY_DISABLED: '1'
+      SITE_ORIGIN: http://localhost:3411
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Instalar dependencias
+        run: |
+          npm install --global pnpm@12.23.0
+          pnpm install --frozen-lockfile
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Preparar MinIO y PostgreSQL de pruebas
+        run: |
+          go install github.com/minio/minio@9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a
+          MINIO_ROOT_USER="$MINIO_ACCESS_KEY" MINIO_ROOT_PASSWORD="$MINIO_SECRET_KEY" \
+            "$(go env GOPATH)/bin/minio" server --address 127.0.0.1:9002 "$RUNNER_TEMP/magenis-minio" \
+            > "$RUNNER_TEMP/magenis-minio.log" 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 \
+            "$MINIO_ENDPOINT/minio/health/ready"
+          node --input-type=module <<'JS'
+          import { createRequire } from 'node:module';
+          const require = createRequire(process.cwd() + '/apps/api/package.json');
+          const { S3Client, CreateBucketCommand } = require('@aws-sdk/client-s3');
+          const client = new S3Client({
+            endpoint: process.env.MINIO_ENDPOINT,
+            region: process.env.MINIO_REGION,
+            forcePathStyle: true,
+            credentials: {
+              accessKeyId: process.env.MINIO_ACCESS_KEY,
+              secretAccessKey: process.env.MINIO_SECRET_KEY,
+            },
+          });
+          await client.send(new CreateBucketCommand({ Bucket: process.env.MINIO_BUCKET }));
+          JS
+          DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @magenis/api db:deploy
+      - name: Compilar y verificar
+        run: |
+          pnpm build
+          pnpm typecheck
+          python3 -B tests/deployment.test.py
+          pnpm test
+          pnpm test:coverage
+      - name: Ejecutar Playwright
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: playwright-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  production:
+    name: Desplegar producción
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://magenis.store
+    concurrency:
+      group: magenis-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Construir las imágenes del commit
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+        run: |
+          test "$SITE_ORIGIN" = https://magenis.store
+          for target in api web; do
+            docker build --target "$target" --build-arg "SITE_ORIGIN=$SITE_ORIGIN" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "magenis-$target:$GITHUB_SHA" .
+          done
+      - name: Publicar en Personalserver
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+          API_ORIGIN: ${{ vars.API_ORIGIN }}
+          FACEBOOK_URL: ${{ vars.FACEBOOK_URL }}
+          WHATSAPP_URL: ${{ vars.WHATSAPP_URL }}
+          TIKTOK_URL: ${{ vars.TIKTOK_URL }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          PROD_API_ENV: ${{ secrets.PROD_API_ENV }}
+        run: bash deploy/scripts/send-release.sh

@@ -81,9 +81,9 @@ test('a storefront journey appears in the administrator statistics', async ({
     expect(await visitorId(admin)).toBeUndefined();
     await seller.setViewportSize({ width: 390, height: 844 });
     await expect(seller.getByRole('heading', { name: 'Productos más visitados' })).toBeVisible();
-    expect(await seller.locator('html').evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(
-      390,
-    );
+    await expect
+      .poll(() => seller.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(390);
     await seller.getByRole('link', { name: 'English' }).click();
     await expect(seller.getByRole('heading', { name: 'Statistics', exact: true })).toBeVisible();
     await expect(seller.getByRole('heading', { name: 'Most viewed products' })).toBeVisible();

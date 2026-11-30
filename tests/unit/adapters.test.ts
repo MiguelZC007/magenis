@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { Prisma } from '../../apps/api/src/generated/prisma/client';
+import { serialTransaction } from '../../apps/api/src/infrastructure/database/transaction';
 import { PrismaCatalog } from '../../apps/api/src/modules/catalog/adapters/out/prisma-catalog';
 import { PrismaCatalogEditor } from '../../apps/api/src/modules/catalog/adapters/out/prisma-catalog-editor';
 import { PrismaIdentityStore } from '../../apps/api/src/modules/auth/adapters/out/prisma-identity-store';
@@ -253,6 +255,43 @@ describe('accounts and tokens', () => {
     db.refreshSession.findUnique.mockResolvedValue(previous);
     db.refreshSession.deleteMany.mockResolvedValue({ count: 0 });
     await expect(service.rotate('used')).rejects.toThrow('UNAUTHORIZED');
+  });
+});
+describe('serializable transactions', () => {
+  const writeConflict = new Error('TransactionWriteConflict', {
+    cause: { kind: 'TransactionWriteConflict' },
+  });
+  writeConflict.name = 'DriverAdapterError';
+
+  it.each([
+    writeConflict,
+    new Prisma.PrismaClientKnownRequestError('Conflict', { code: 'P2034', clientVersion: 'test' }),
+  ])('retries transaction conflicts reported by Prisma or its driver', async (error) => {
+    const transaction = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce('result');
+    await expect(serialTransaction({ $transaction: transaction } as never, vi.fn())).resolves.toBe(
+      'result',
+    );
+    expect(transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [writeConflict, 4],
+    [new Error('Network error'), 1],
+    [Object.assign(new Error('Other driver error'), { name: 'DriverAdapterError' }), 1],
+    [
+      new Prisma.PrismaClientKnownRequestError('Duplicate', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+      1,
+    ],
+    [null, 1],
+  ])('preserves unrelated failures and bounds retry attempts', async (error, attempts) => {
+    const transaction = vi.fn().mockRejectedValue(error);
+    await expect(serialTransaction({ $transaction: transaction } as never, vi.fn())).rejects.toBe(
+      error,
+    );
+    expect(transaction).toHaveBeenCalledTimes(attempts);
   });
 });
 describe('inventory', () => {
