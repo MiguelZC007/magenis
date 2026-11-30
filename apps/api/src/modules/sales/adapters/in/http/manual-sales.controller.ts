@@ -1,3 +1,4 @@
+import { OptionalStockOrigins } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
 import { Body, Controller, Inject } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
@@ -29,7 +30,7 @@ class DiscountDto implements SaleDiscount {
   @IsInt() @Min(0) @Max(MAX_SALE_AMOUNT) value!: number;
 }
 
-class Discountable {
+class Discountable extends OptionalStockOrigins {
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsObject()
   @ValidateNested()

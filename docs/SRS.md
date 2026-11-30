@@ -111,7 +111,7 @@ Los identificadores son estables. En la versión 0.15 se retiran RF-24, RF-25 y 
 | RN-01 | Confirmado | El costo de compra unitario y el precio público de venta son valores independientes. El sistema no los derivará uno del otro. |
 | RN-02 | Confirmado | Los administradores pueden consultar el costo. El catálogo y el carrito solo usarán el precio público de venta. |
 | RN-03 | Confirmado | Ejemplo ilustrativo: costo Bs 50 y precio público Bs 100. La diferencia de Bs 50 representa el margen bruto unitario solo si el artículo se vende a ese precio. No equivale a utilidad neta. |
-| RN-04 | Confirmado | El panel conserva registros internos de cotizaciones y ventas. La primera versión excluye contabilidad, gestión de lotes de compra, gastos y reportes de utilidad. |
+| RN-04 | Confirmado | El panel conserva los registros internos de cotizaciones, ventas, lotes de compra y gastos. Los reportes internos usan los importes registrados en el sistema. |
 | RN-05 | Confirmado | El subtotal de cada producto es su precio público en Bs multiplicado por la cantidad seleccionada. El total del carrito suma esos subtotales. |
 | RN-06 | Confirmado | Un cambio de precio rige para las nuevas operaciones. Las ventas o cotizaciones anteriores conservan el precio acordado. Si se guardaron a Bs 20 y el precio vigente cambia a Bs 25, esos registros quedan a Bs 20 y una nueva venta al precio vigente toma Bs 25. La venta por conversión conserva el precio cotizado, incluido el aceptado por el cliente al finalizar el carrito. |
 | RN-07 | Confirmado | El stock es una cantidad entera no negativa. Vender una unidad de una publicación con stock mayor a 1 reduce la cantidad sin marcarla Vendido. El estado pasa a Vendido al llegar a cero por venta o ajuste. Al reponer unidades desde cero pasa a Disponible. |
@@ -196,11 +196,16 @@ Los criterios describen resultados observables. Las decisiones pendientes relaci
 | CA-34 | Confirmado | Un navegador con dos pestañas suma un visitante. Las señales de presencia mantienen su actividad mientras alguna pestaña de la tienda esté visible y sale de Activos al pasar cinco minutos sin señal. El panel y su API requieren permisos de administrador. |
 | CA-35 | Confirmado | Abrir catálogo, una ficha y carrito en una pestaña registra ese recorrido. Recargar la ficha añade una apertura y conserva el visitante único. El scroll, las galerías y la actividad periódica conservan los conteos de aperturas. Una pestaña distinta o una pausa de 30 minutos inicia otro recorrido. |
 
+### Lotes, gastos y reportes internos
+
+- Un lote se registra con fecha de compra y precio total en Bs. Vincular productos suma las unidades recibidas al inventario. Desvincular revierte la entrada de las unidades restantes y conserva los movimientos anteriores. Los cambios de contenido recalculan el costo promedio del lote y su margen histórico.
+- Caja y las cotizaciones aprobadas registran de qué lotes o existencias Sin lote salen las unidades. El administrador elige la distribución cuando hay más de una posible. Una anulación repone unidades en sus orígenes. El inventario anterior conserva su cantidad como Sin lote.
+- Los gastos registran fecha, concepto e importe. Pueden ser generales o estar asociados a un lote. El reporte por fechas de Bolivia muestra ventas netas, inversión por fecha de compra, costo de lo vendido, gastos, saldo y ganancia tras gastos. Señala los ingresos cuyo costo se desconoce.
+- En cada lote, la recuperación acumulada usa las ventas netas atribuidas a sus unidades y se compara con el precio total más los gastos asociados. Los costos y reportes son privados del panel de administración.
+
 ## 9. Exclusiones y fase futura
 
-Fuera de la versión 1: procesamiento de pagos en línea, reservas, coordinación automática de entregas, gestión de compras por lote, contabilidad, gastos, reportes de utilidad y recuperación de contraseña automatizada.
-
-La primera versión conserva precios históricos de cotizaciones y ventas y controla existencias. Los reportes de ganancia bruta o neta se evaluarán en una fase posterior.
+Fuera de la versión 1: procesamiento de pagos en línea, reservas, coordinación automática de entregas, contabilidad fiscal y recuperación de contraseña automatizada.
 
 ## 10. Decisiones pendientes
 

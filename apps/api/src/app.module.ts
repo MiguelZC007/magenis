@@ -1,3 +1,7 @@
+import { PurchasesController } from './modules/purchases/adapters/in/http/purchases.controller.js';
+import { PrismaLots } from './modules/purchases/adapters/out/prisma-lots.js';
+import { PrismaExpenses } from './modules/purchases/adapters/out/prisma-expenses.js';
+import { PrismaProfit } from './modules/purchases/adapters/out/prisma-profit.js';
 import { AnalyticsController } from './modules/analytics/adapters/in/http/analytics.controller.js';
 import { AnalyticsRetention } from './modules/analytics/adapters/in/analytics-retention.js';
 import { PrismaAnalytics } from './modules/analytics/adapters/out/prisma-analytics.js';
@@ -47,6 +51,7 @@ export const DATABASE = Symbol('database');
 @Module({
   controllers: [
     AnalyticsController,
+    PurchasesController,
     CatalogEditorController,
     MediaController,
     PanelEditorController,
@@ -65,6 +70,17 @@ export const DATABASE = Symbol('database');
       useFactory: (db: Database) => new AnalyticsService(new PrismaAnalytics(db)),
     },
     { provide: DATABASE, useFactory: connectDatabase },
+    { provide: PrismaLots, inject: [DATABASE], useFactory: (db: Database) => new PrismaLots(db) },
+    {
+      provide: PrismaExpenses,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaExpenses(db),
+    },
+    {
+      provide: PrismaProfit,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new PrismaProfit(db),
+    },
     {
       provide: AuthService,
       inject: [DATABASE],

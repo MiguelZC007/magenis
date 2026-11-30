@@ -173,7 +173,9 @@
     "reject": "Rechazar cotización",
     "record": "Registro",
     "status": "Estado",
-    "details": "Detalle"
+    "details": "Detalle",
+    "lots": "Lotes",
+    "reports": "Reportes"
   },
   "orders": {
     "title": "Mis pedidos",
@@ -242,7 +244,10 @@
     "INVALID_CLASSIFICATION": "Revisa las categorías y subcategorías seleccionadas.",
     "LAST_ADMIN": "Debe quedar al menos un administrador habilitado.",
     "INVALID_IMAGE": "Selecciona una foto válida en formato JPEG, PNG o WebP.",
-    "STORAGE_UNAVAILABLE": "El almacenamiento de imágenes no está disponible."
+    "STORAGE_UNAVAILABLE": "El almacenamiento de imágenes no está disponible.",
+    "STOCK_ORIGINS_CHANGED": "Verifica las existencias por origen y vuelve a distribuir las unidades.",
+    "LOT_REQUEST_CONFLICT": "Esta operación ya se registró con otros datos.",
+    "LOT_NOT_FOUND": "No encontramos ese número de lote."
   },
   "editor": {
     "edit": "Editar",
@@ -263,5 +268,51 @@
     "cancelSale": "Anular venta",
     "returnStock": "La anulación devolverá todas las unidades al inventario.",
     "filter": "Filtrar por nombre"
+  },
+  "lots": {
+    "create": "Crear lote",
+    "number": "Lote n.º {number}",
+    "search": "Número de lote",
+    "purchaseDate": "Fecha de compra",
+    "purchaseCost": "Precio de compra (Bs)",
+    "received": "Unidades recibidas",
+    "remaining": "Unidades restantes",
+    "average": "Costo promedio por unidad",
+    "link": "Vincular producto",
+    "unlink": "Desvincular producto",
+    "unlinked": "Desvinculado",
+    "findProduct": "Buscar producto por nombre",
+    "selectProduct": "Selecciona un producto",
+    "empty": "Vincula los productos que llegaron con esta compra.",
+    "confirmUnlink": "Se quitarán del inventario {quantity} unidades disponibles de {name}. El historial de movimientos se conservará.",
+    "unassigned": "Sin lote",
+    "destination": "Destino de las unidades",
+    "chooseOrigin": "Elegir origen de las unidades",
+    "confirmOrigin": "Confirmar y descontar",
+    "allocate": "{name} · {quantity} unidades",
+    "originAvailability": "{origin} ({available} disponibles)"
+  },
+  "reports": {
+    "sales": "Ventas netas",
+    "investment": "Inversión en lotes",
+    "expenses": "Gastos",
+    "balance": "Saldo del período",
+    "soldCost": "Costo de lo vendido",
+    "profit": "Ganancia tras gastos",
+    "partialProfit": "Ganancia parcial tras gastos",
+    "unknownCost": "Hay {units} unidades vendidas sin costo registrado ({amount} en ventas). La ganancia parcial usa las ventas con costo conocido y todos los gastos del período.",
+    "byLot": "Resultados por lote",
+    "noLots": "No hay compras, ventas o gastos asociados a lotes en este período.",
+    "recovered": "Recuperado acumulado",
+    "recoveryTarget": "Compra y gastos acumulados",
+    "pending": "Por recuperar",
+    "newExpense": "Registrar gasto",
+    "editExpense": "Editar gasto",
+    "voidExpense": "Anular gasto",
+    "confirmVoid": "El gasto «{concept}» se excluirá de los reportes.",
+    "concept": "Concepto",
+    "amount": "Importe (Bs)",
+    "optionalLot": "Número de lote (opcional)",
+    "general": "General"
   }
 }

@@ -266,6 +266,7 @@ describe('inventory', () => {
       'INVALID_INPUT',
     );
     tx.stockAdjustment.findUnique.mockResolvedValue(null);
+    tx.product.updateMany.mockResolvedValue({ count: 0 });
     await expect(
       stock.adjust('p', { requestId: 'r', quantity: -2, reason: 'sale' }),
     ).rejects.toThrow('INSUFFICIENT_STOCK');
@@ -332,6 +333,7 @@ describe('commercial history and panels', () => {
     db.quotation.updateMany.mockResolvedValue({ count: 0 });
     await expect(store.reject('q')).rejects.toThrow('QUOTATION_CLOSED');
     const approved = new PrismaApproval(db as never);
+    db.product.findUniqueOrThrow.mockResolvedValue({ ...product, stock: 0, lotLines: [] });
     await approved.transaction(async (tx) => {
       expect(await tx.claimPending('q')).toBe(false);
       expect(await tx.previouslyApproved('q')).toBe(true);
@@ -348,6 +350,7 @@ describe('commercial history and panels', () => {
     db.sale.findUniqueOrThrow.mockResolvedValue({
       quotation: { lines: quote.lines },
       cancelled: false,
+      stockSources: [],
     });
     const sales = new PrismaSales(db as never);
     await sales.cancel('sale');

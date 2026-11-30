@@ -111,7 +111,7 @@ describe('quotation approval', () => {
   it('takes exactly the agreed units and creates one sale', async () => {
     const { tx, service } = fixture();
     await service.execute('quote');
-    expect(tx.takeAvailableUnits).toHaveBeenCalledWith('p', 1);
+    expect(tx.takeAvailableUnits).toHaveBeenCalledWith('p', 1, undefined);
     expect(tx.createSale).toHaveBeenCalledWith('quote');
   });
   it('handles repeated approvals without creating another sale', async () => {

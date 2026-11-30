@@ -173,7 +173,9 @@
     "reject": "Reject quotation",
     "record": "Record",
     "status": "Status",
-    "details": "Details"
+    "details": "Details",
+    "lots": "Lots",
+    "reports": "Reports"
   },
   "orders": {
     "title": "My orders",
@@ -242,7 +244,10 @@
     "INVALID_CLASSIFICATION": "Review the selected categories and subcategories.",
     "LAST_ADMIN": "At least one administrator must remain enabled.",
     "INVALID_IMAGE": "Choose a valid JPEG, PNG or WebP image.",
-    "STORAGE_UNAVAILABLE": "Image storage is unavailable."
+    "STORAGE_UNAVAILABLE": "Image storage is unavailable.",
+    "STOCK_ORIGINS_CHANGED": "Check the stock at each origin and allocate the units again.",
+    "LOT_REQUEST_CONFLICT": "This operation was already recorded with different details.",
+    "LOT_NOT_FOUND": "That lot number could not be found."
   },
   "editor": {
     "edit": "Edit",
@@ -263,5 +268,51 @@
     "cancelSale": "Cancel sale",
     "returnStock": "Cancelling this sale will return all units to inventory.",
     "filter": "Filter by name"
+  },
+  "lots": {
+    "create": "Create lot",
+    "number": "Lot no. {number}",
+    "search": "Lot number",
+    "purchaseDate": "Purchase date",
+    "purchaseCost": "Purchase price (Bs)",
+    "received": "Units received",
+    "remaining": "Units remaining",
+    "average": "Average unit cost",
+    "link": "Link product",
+    "unlink": "Unlink product",
+    "unlinked": "Unlinked",
+    "findProduct": "Search product by name",
+    "selectProduct": "Select a product",
+    "empty": "Link the products received in this purchase.",
+    "confirmUnlink": "{quantity} available units of {name} will be removed from inventory. Movement history is preserved.",
+    "unassigned": "No lot",
+    "destination": "Stock destination",
+    "chooseOrigin": "Choose stock origins",
+    "confirmOrigin": "Confirm and deduct stock",
+    "allocate": "{name} · {quantity} units",
+    "originAvailability": "{origin} ({available} available)"
+  },
+  "reports": {
+    "sales": "Net sales",
+    "investment": "Lot investment",
+    "expenses": "Expenses",
+    "balance": "Period balance",
+    "soldCost": "Cost of goods sold",
+    "profit": "Profit after expenses",
+    "partialProfit": "Partial profit after expenses",
+    "unknownCost": "{units} units sold have no recorded cost ({amount} in sales). Partial profit uses sales with a known cost and all expenses in the period.",
+    "byLot": "Results by lot",
+    "noLots": "No lot purchases, sales or expenses fall within this period.",
+    "recovered": "Recovered to date",
+    "recoveryTarget": "Purchase and expenses to date",
+    "pending": "Remaining to recover",
+    "newExpense": "Record expense",
+    "editExpense": "Edit expense",
+    "voidExpense": "Void expense",
+    "confirmVoid": "The expense “{concept}” will be excluded from reports.",
+    "concept": "Description",
+    "amount": "Amount (Bs)",
+    "optionalLot": "Lot number (optional)",
+    "general": "General"
   }
 }

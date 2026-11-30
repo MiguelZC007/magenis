@@ -45,7 +45,7 @@ export class CatalogAdminListQuery extends AdminListQuery {
   hasSubcategories?: 'yes' | 'no';
 }
 
-class CommerceDatesQuery extends AdminListQuery {
+export class CommerceDatesQuery extends AdminListQuery {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsDateString({ strict: true })

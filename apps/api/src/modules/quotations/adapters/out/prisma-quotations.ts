@@ -19,8 +19,13 @@ const include = {
   customer: { select: { name: true } },
 } as const;
 type Record = Prisma.QuotationGetPayload<{ include: typeof include }>;
-function view(row: Record): QuoteView {
-  const lines = row.lines.map(({ name, price, quantity }) => ({ name, price, quantity }));
+function view(row: Record, admin = false): QuoteView {
+  const lines = row.lines.map(({ productId, name, price, quantity }) => ({
+    name,
+    price,
+    quantity,
+    ...(admin && { productId }),
+  }));
   const manualSale =
     row.source === 'MANUAL_SALE' && row.sale
       ? manualSaleDetails(row.lines, row.sale.discountAmount)
@@ -52,7 +57,7 @@ export class PrismaQuotations implements QuotationStore {
       include,
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map(view);
+    return rows.map((row) => view(row, customerId === undefined));
   }
   async adminPage(query: CommerceListQuery) {
     const name = nameSearch(query.q);
@@ -80,7 +85,7 @@ export class PrismaQuotations implements QuotationStore {
     return adminPage(
       query,
       total,
-      rows.map((row) => ({ ...view(row), createdAt: row.createdAt.toISOString() })),
+      rows.map((row) => ({ ...view(row, true), createdAt: row.createdAt.toISOString() })),
     );
   }
 

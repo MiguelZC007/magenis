@@ -31,8 +31,10 @@ Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English 
 
 ## Commit & Pull Request Guidelines
 
-Always commit changes on a dedicated branch and open a pull request targeting `main`. Merge changes into `main` through that pull request.
+Start from updated `develop` (`git pull --ff-only`). Commit on a task branch and open a PR to `develop`. Open PRs to `main` only from `develop`. `MiguelZC007` gives final approval and merges PRs into either branch. Preserve both branches and use fast-forward pushes.
 
-Use `gh-personal` for GitHub operations on `MiguelZC007/magenis`. In a non-interactive shell, use `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'` as a template.
+After a task PR merges, remove the task branch from GitHub. Update local `develop`, then delete the local branch with `git branch -d <task-branch>`.
 
-Use short, imperative Spanish commit subjects with prefixes such as `feat:`, `fix:`, or `docs:`. In PRs, summarize the change, list verification results, link relevant issues, and include screenshots for visible UI changes. Keep credentials in ignored local environment files and follow `SECURITY.md` for vulnerability reports.
+Use `gh-personal` for `MiguelZC007/magenis`. From a non-interactive shell, run commands like `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'`.
+
+Use imperative Spanish commit subjects (`feat:`, `fix:`, `docs:`). PRs should summarize changes, report verification, link issues, and include screenshots for visible UI changes. Store credentials in ignored `.env` files and follow `SECURITY.md` for vulnerability reports.

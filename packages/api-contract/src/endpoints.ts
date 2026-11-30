@@ -52,7 +52,21 @@ export const API_ENDPOINTS = {
   inventory: {
     list: route('GET', '/admin/inventory'),
     page: route('GET', '/admin/inventory/page'),
+    sources: route('GET', '/admin/inventory/:productId/sources'),
     adjust: route('POST', '/admin/inventory/:productId/adjust'),
+  },
+  lots: {
+    page: route('GET', '/admin/lots'),
+    create: route('POST', '/admin/lots'),
+    detail: route('GET', '/admin/lots/:lotId'),
+    link: route('POST', '/admin/lots/:lotId/products'),
+    unlink: route('POST', '/admin/lots/:lotId/products/:productId/unlink'),
+  },
+  reports: {
+    profit: route('GET', '/admin/reports/profit'),
+    expenses: route('GET', '/admin/reports/expenses'),
+    saveExpense: route('POST', '/admin/reports/expenses'),
+    voidExpense: route('POST', '/admin/reports/expenses/:expenseId/void'),
   },
   analytics: {
     activity: route('POST', '/analytics/activity'),

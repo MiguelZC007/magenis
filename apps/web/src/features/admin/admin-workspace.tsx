@@ -64,7 +64,10 @@ export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNod
           {adminSections.map((section) => {
             const label = t('panel.' + section);
             const href = '/admin/' + section;
-            const current = pathname === href || (pathname === '/admin' && section === 'products');
+            const current =
+              pathname === href ||
+              pathname.startsWith(href + '/') ||
+              (pathname === '/admin' && section === 'products');
             return (
               <Tooltip key={section} title={open ? '' : label} placement="right" disableInteractive>
                 <Link

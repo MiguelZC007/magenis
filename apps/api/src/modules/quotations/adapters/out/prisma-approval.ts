@@ -1,10 +1,16 @@
+import type { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
+import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
+import { takeStock } from '../../../inventory/adapters/out/stock-origins.js';
 import type { ApprovalStore, ApprovalTransaction } from '../../application/ports/approval-store.js';
+
 export class PrismaApproval implements ApprovalStore {
   constructor(private readonly db: Database) {}
+
   transaction<T>(work: (transaction: ApprovalTransaction) => Promise<T>) {
-    return this.db.$transaction((tx) =>
-      work({
+    return serialTransaction(this.db, (tx) => {
+      const sources: Prisma.SaleStockAllocationCreateManySaleInput[] = [];
+      return work({
         claimPending: async (id) =>
           (
             await tx.quotation.updateMany({
@@ -23,17 +29,18 @@ export class PrismaApproval implements ApprovalStore {
             select: { productId: true, quantity: true },
             orderBy: { productId: 'asc' },
           }),
-        takeAvailableUnits: async (productId, quantity) =>
-          (
-            await tx.product.updateMany({
-              where: { id: productId, stock: { gte: quantity } },
-              data: { stock: { decrement: quantity } },
-            })
-          ).count === 1,
-        createSale: async (quotationId) => {
-          await tx.sale.create({ data: { quotationId } });
+        takeAvailableUnits: async (productId, quantity, origins) => {
+          const taken = await takeStock(tx, productId, quantity, origins);
+          if (!taken) return false;
+          sources.push(...taken.allocations);
+          return true;
         },
-      }),
-    );
+        createSale: async (quotationId) => {
+          await tx.sale.create({
+            data: { quotationId, stockSources: { createMany: { data: sources } } },
+          });
+        },
+      });
+    });
   }
 }
