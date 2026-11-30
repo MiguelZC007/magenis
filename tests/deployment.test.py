@@ -51,6 +51,24 @@ class ProductionDeploymentTest(unittest.TestCase):
             receive.assert_called_once()
             activate.assert_not_called()
 
+    def test_rerun_of_active_sha_preserves_the_image_tags(self):
+        sha = "a" * 40
+        active = {name: {"image": f"magenis-{name}:{sha}"} for name in deployment.SERVICES}
+        stream = io.BytesIO(b"image payload")
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(deployment, "stage_release", return_value=active),
+            patch.object(deployment, "receive_images") as receive,
+            patch.object(deployment, "backup", return_value=Path("/backups/release")),
+            patch.object(deployment, "compose"),
+            patch.object(deployment, "activate") as activate,
+        ):
+            with patch.object(deployment, "ROOT", Path(directory)):
+                deployment.deploy(stream, {"sha": sha})
+            receive.assert_not_called()
+            activate.assert_called_once()
+            self.assertEqual(stream.read(), b"")
+
     def test_failed_health_check_restores_the_previous_settings_and_images(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

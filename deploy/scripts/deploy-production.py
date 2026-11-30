@@ -217,7 +217,12 @@ def deploy(stream, request):
     with tempfile.TemporaryDirectory(prefix=".deploy-", dir=ROOT) as tmp:
         stage = Path(tmp)
         previous = stage_release(stage, request)
-        receive_images(stream, sha)
+        if all(previous[name]["image"] == f"magenis-{name}:{sha}" for name in SERVICES):
+            # Keep the known-good image IDs when rerunning the active commit.
+            with open(os.devnull, "wb") as sink:
+                shutil.copyfileobj(stream, sink, length=1024 * 1024)
+        else:
+            receive_images(stream, sha)
         snapshot = backup(stage, sha)
         try:
             compose(
