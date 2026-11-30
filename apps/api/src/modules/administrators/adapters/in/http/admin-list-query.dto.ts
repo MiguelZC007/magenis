@@ -36,7 +36,9 @@ export class CatalogAdminListQuery extends AdminListQuery {
   @IsOptional() @IsString() @MaxLength(128) category?: string;
   @IsOptional() @IsString() @MaxLength(128) subcategory?: string;
   @IsOptional() @IsIn(['available', 'quotation', 'sold']) availability?:
-    'available' | 'quotation' | 'sold';
+    | 'available'
+    | 'quotation'
+    | 'sold';
   @IsOptional() @IsIn(['yes', 'no']) stock?: 'yes' | 'no';
   @IsOptional() @IsIn(['yes', 'no']) general?: 'yes' | 'no';
 

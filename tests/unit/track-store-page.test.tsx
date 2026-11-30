@@ -40,8 +40,9 @@ describe('storefront visit tracking', () => {
     vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
       { type: 'reload' } as PerformanceNavigationTiming,
     ]);
-    const { TrackStorePage } =
-      await import('../../apps/web/src/features/analytics/track-store-page');
+    const { TrackStorePage } = await import(
+      '../../apps/web/src/features/analytics/track-store-page'
+    );
     const component = render(<TrackStorePage page="catalog" />);
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(tracker.request).not.toHaveBeenCalled();
@@ -105,8 +106,9 @@ describe('storefront visit tracking', () => {
       },
     );
     useLocks(request);
-    const { TrackStorePage } =
-      await import('../../apps/web/src/features/analytics/track-store-page');
+    const { TrackStorePage } = await import(
+      '../../apps/web/src/features/analytics/track-store-page'
+    );
     const component = render(<TrackStorePage page="catalog" />);
     await waitFor(() => expect(tracker.request).toHaveBeenCalledTimes(1));
     const id = sessionStorage.getItem(tabKey);
@@ -126,8 +128,9 @@ describe('storefront visit tracking', () => {
         return (callbackOrOptions as () => unknown)();
       }),
     );
-    const { TrackStorePage } =
-      await import('../../apps/web/src/features/analytics/track-store-page');
+    const { TrackStorePage } = await import(
+      '../../apps/web/src/features/analytics/track-store-page'
+    );
     render(<TrackStorePage page="catalog" />);
     await waitFor(() => expect(tracker.request).toHaveBeenCalledTimes(1));
     const id = sessionStorage.getItem(tabKey);
@@ -149,8 +152,9 @@ describe('storefront visit tracking', () => {
       }),
     );
     tracker.request.mockRejectedValueOnce(new Error('offline'));
-    const { TrackStorePage } =
-      await import('../../apps/web/src/features/analytics/track-store-page');
+    const { TrackStorePage } = await import(
+      '../../apps/web/src/features/analytics/track-store-page'
+    );
     render(<TrackStorePage page="cart" />);
     await waitFor(() => expect(tracker.request).toHaveBeenCalledTimes(1));
     fireVisibility();
@@ -163,8 +167,9 @@ describe('storefront visit tracking', () => {
   it('skips tracking when the browser cannot generate secure event IDs', async () => {
     vi.stubGlobal('crypto', {});
     try {
-      const { TrackStorePage } =
-        await import('../../apps/web/src/features/analytics/track-store-page');
+      const { TrackStorePage } = await import(
+        '../../apps/web/src/features/analytics/track-store-page'
+      );
       render(<TrackStorePage page="catalog" />);
       fireVisibility();
       expect(tracker.request).not.toHaveBeenCalled();

@@ -51,6 +51,8 @@ jobs:
         run: |
           npm install --global pnpm@12.23.0
           pnpm install --frozen-lockfile
+      - name: Verificar formato y lint con Biome
+        run: pnpm check
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.26.10'

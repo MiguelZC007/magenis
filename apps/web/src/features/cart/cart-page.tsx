@@ -23,6 +23,7 @@ export function CartPage() {
     const { items } = loadCart();
     setReview(await request<CartReview>(API_ENDPOINTS.cart.review, { body: { items } }));
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Load once on mount; refresh only uses the stable state setter.
   useEffect(() => {
     void refresh().catch(setError);
   }, []);

@@ -50,9 +50,12 @@ Cada bloque tiene una URL `?page=n`, su canónica y enlaces rastreables para con
 
 ## Pruebas
 
+Ejecuta `pnpm check` para verificar el formato y las reglas de Biome en JavaScript, TypeScript y JSON. GitHub Actions ejecuta el mismo chequeo. Usa `pnpm exec biome check --write <rutas>` para formatear, ordenar imports y aplicar correcciones seguras en los archivos que estás editando. Prettier se usa para Markdown, YAML y CSS.
+
 `DATABASE_URL` identifica la base de uso normal. `TEST_DATABASE_URL` identifica otra base del mismo servidor para las pruebas que crean clientes, alteran el stock o registran ventas. En el entorno local se usan `magenis` y `magenis_test`. Las pruebas del contrato y de mensajes pueden ejecutarse sin datos.
 
 ```bash
+pnpm check
 pnpm build
 pnpm typecheck
 pnpm test
@@ -64,7 +67,7 @@ Aplica las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL` ante
 
 Las pruebas de contrato, unitarias y de integración guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
 
-`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. `pnpm quality` compila, verifica tipos, ejecuta las pruebas de contrato, unitarias y de integración y publica el análisis.
+`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. `pnpm quality` ejecuta Biome, compila, verifica tipos, ejecuta las pruebas de contrato, unitarias y de integración y publica el análisis.
 
 ### Playwright manual
 

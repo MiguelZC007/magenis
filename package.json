@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm prepare:workspace && pnpm --parallel --filter @magenis/web --filter @magenis/api dev",
     "build": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api build && pnpm --filter @magenis/web build",
+    "check": "biome check --enforce-assist=false --diagnostic-level=warn --error-on-warnings",
     "typecheck": "pnpm -r typecheck && tsc --project tests/tsconfig.json",
     "test": "node scripts/test-cache.mjs contract",
     "test:e2e": "playwright test",
@@ -15,10 +16,11 @@
     "test:integration:uncached": "c8 --reporter=lcov --reporter=json --reports-dir=coverage/integration --include='apps/api/**' --include='packages/api-contract/**' --exclude='**/generated/**' --exclude-after-remap node --env-file-if-exists=.env --test tests/*.integration.mjs",
     "test:coverage": "pnpm test:unit && pnpm test:integration",
     "sonar": "node --env-file-if-exists=.env scripts/sonar-scan.mjs",
-    "quality": "pnpm build && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm sonar"
+    "quality": "pnpm check && pnpm build && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm sonar"
   },
   "dependencies": {},
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.10",

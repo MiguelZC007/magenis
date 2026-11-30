@@ -97,11 +97,13 @@ export function CategoryHero({
                     key={category.id}
                     href={category.href}
                     className="hero-category"
-                    style={{
-                      '--circle-x': x + '%',
-                      '--circle-y': y * 100 + '%',
-                      '--category-order': visible.indexOf(category),
-                    } as CSSProperties}
+                    style={
+                      {
+                        '--circle-x': x + '%',
+                        '--circle-y': y * 100 + '%',
+                        '--category-order': visible.indexOf(category),
+                      } as CSSProperties
+                    }
                     data-preview={category.slug === active.slug}
                     aria-current={category.slug === selected ? 'page' : undefined}
                     onPointerEnter={(event) => {

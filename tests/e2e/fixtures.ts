@@ -76,6 +76,7 @@ async function deleteUploads(db: Database, keys: string[]) {
 }
 
 export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page; data: Scenario }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture parameter.
   db: async ({}, use) => {
     const db = connectDatabase(testDatabaseUrl());
     try {
@@ -127,6 +128,7 @@ export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page;
     const key = 'pw-' + randomUUID().slice(0, 8);
     const lotIds: string[] = [];
     const uploads: Promise<string | Error | undefined>[] = [];
+    let uploadError: Error | undefined;
     const uploadPath = endpointPath(API_ENDPOINTS.catalog.media.upload);
     const imagePath = endpointPath(API_ENDPOINTS.catalog.media.image, { key: 'file' }).slice(0, -4);
 
@@ -208,9 +210,9 @@ export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page;
       } finally {
         await deleteUploads(db, keys);
       }
-      const failed = results.find((result) => result instanceof Error);
-      if (failed) throw failed;
+      uploadError = results.find((result) => result instanceof Error);
     }
+    if (uploadError) throw uploadError;
   },
 });
 
