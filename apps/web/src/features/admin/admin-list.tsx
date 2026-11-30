@@ -14,7 +14,11 @@ const sizes = [10, 25, 50];
 
 export function useAdminPage<T>(
   endpoint: Endpoint,
-  { period, updatedAt, initialFilters = {} }: Readonly<{
+  {
+    period,
+    updatedAt,
+    initialFilters = {},
+  }: Readonly<{
     period?: string;
     updatedAt?: string;
     initialFilters?: Record<string, string>;
@@ -132,6 +136,7 @@ export function AdminFilters({
   return (
     <div className="admin-filters">
       {fields.map(({ name, label, type, options }) => (
+        // biome-ignore lint/a11y/noLabelWithoutControl: Both branches render a native control inside its label.
         <label key={name}>
           {label}
           {options ? (

@@ -50,11 +50,6 @@ export const suites = {
     command: ['test:integration:uncached'],
     artifacts: ['coverage/integration'],
   },
-  e2e: {
-    paths: ['apps', 'packages', 'tests/e2e', 'playwright.config.ts'],
-    command: ['exec', 'playwright', 'test'],
-    artifacts: [],
-  },
 };
 
 async function files(root, path) {

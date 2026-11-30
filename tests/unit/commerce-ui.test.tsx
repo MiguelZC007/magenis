@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import './web-setup';
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { routing } from './web-setup';
 import { ApiError } from '../../apps/web/src/lib/api/request';

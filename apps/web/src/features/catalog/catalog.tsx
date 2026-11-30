@@ -49,6 +49,7 @@ export async function Catalog({
       />
       <div className="catalog-results" id="catalog-results">
         <aside className="catalog-filters">
+          {/* biome-ignore lint/a11y/useSemanticElements: This native form is the search landmark. */}
           <form
             className="catalog-search"
             role="search"

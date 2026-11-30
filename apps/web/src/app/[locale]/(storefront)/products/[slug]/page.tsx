@@ -55,6 +55,7 @@ export default async function ProductPage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: Product JSON-LD escapes every less-than sign.
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(schema).replaceAll('<', String.raw`\u003c`),
         }}

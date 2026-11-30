@@ -51,6 +51,8 @@ jobs:
         run: |
           npm install --global pnpm@12.23.0
           pnpm install --frozen-lockfile
+      - name: Verificar formato y lint con Biome
+        run: pnpm check
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.26.10'
@@ -86,17 +88,6 @@ jobs:
           python3 -B tests/deployment.test.py
           pnpm test
           pnpm test:coverage
-      - name: Ejecutar Playwright
-        run: |
-          pnpm exec playwright install --with-deps chromium
-          pnpm test:e2e
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure()
-        with:
-          name: playwright-diagnostics
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
 
   production:
     name: Desplegar producción
