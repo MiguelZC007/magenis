@@ -1,14 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { randomInt, randomUUID } from 'node:crypto';
-import { connectDatabase } from '../../apps/api/dist/infrastructure/database/client.js';
 
 for (const mobile of [false, true]) {
   test(`an administrator records a manual sale on ${mobile ? 'mobile' : 'desktop'}`, async ({
-    page,
-    browser,
+    db,
+    adminPage: page,
+    actors,
   }) => {
-    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
-    const db = connectDatabase();
     const slug = 'caja-' + randomUUID();
     const name = 'Producto ' + slug;
     const phone = '7' + randomInt(1000000, 9999999);
@@ -29,10 +27,7 @@ for (const mobile of [false, true]) {
 
     try {
       if (mobile) await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto('/admin/sign-in');
-      await page.getByLabel('Correo electrónico').fill(process.env.TEST_ADMIN_EMAIL!);
-      await page.getByLabel('Contraseña').fill(process.env.TEST_ADMIN_PASSWORD!);
-      await page.getByRole('button', { name: 'Acceso administrativo' }).click();
+      await page.goto('/admin');
       await expect(page).toHaveURL(/\/admin$/);
 
       if (mobile) {
@@ -102,9 +97,9 @@ for (const mobile of [false, true]) {
           { times: 1 },
         );
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        page.viewportSize()!.width,
-      );
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(page.viewportSize()!.width);
       if (mobile) {
         await db.product.update({ where: { id: product.id }, data: { stock: 2 } });
         await confirm.click();
@@ -138,21 +133,13 @@ for (const mobile of [false, true]) {
       await expect(record.getByText(/3 × Bs 50,00/)).toBeVisible();
 
       if (!mobile) {
-        const customerContext = await browser.newContext({ baseURL: process.env.TEST_WEB_ORIGIN });
-        try {
-          const orders = await customerContext.newPage();
-          await orders.goto('/sign-in');
-          await orders.getByLabel('Número de celular').fill(phone);
-          await orders.getByLabel('Contraseña').fill(password);
-          await orders.getByRole('button', { name: 'Iniciar sesión' }).click();
-          const order = orders.getByRole('article').filter({ hasText: name });
-          await expect(order.getByText(/^Venta ·/)).toBeVisible();
-          await expect(order).toContainText(amount);
-          await order.getByText('Ver importes', { exact: true }).click();
-          await expect(order.getByText(/3 × Bs 50,00/)).toBeVisible();
-        } finally {
-          await customerContext.close();
-        }
+        const orders = await actors.customer({ phone, password });
+        await orders.goto('/my-orders');
+        const order = orders.getByRole('article').filter({ hasText: name });
+        await expect(order.getByText(/^Venta ·/)).toBeVisible();
+        await expect(order).toContainText(amount);
+        await order.getByText('Ver importes', { exact: true }).click();
+        await expect(order.getByText(/3 × Bs 50,00/)).toBeVisible();
       }
     } finally {
       const account = await db.account.findFirst({
@@ -167,7 +154,6 @@ for (const mobile of [false, true]) {
         await db.account.delete({ where: { id: customerId } });
       }
       await db.product.delete({ where: { id: product.id } });
-      await db.$disconnect();
     }
   });
 }

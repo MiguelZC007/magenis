@@ -1,12 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { randomInt, randomUUID } from 'node:crypto';
-import { connectDatabase } from '../../apps/api/dist/infrastructure/database/client.js';
 
 test('receives a mixed lot, allocates a sale and reports recovery and expenses', async ({
-  page,
+  db,
+  adminPage: page,
 }, info) => {
-  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
-  const db = connectDatabase();
   const ids = [randomUUID(), randomUUID()];
   const names = ['Abrigo de lana', 'Bolso de lona'];
   const customerName = 'Comprador de prueba';
@@ -16,7 +14,7 @@ test('receives a mixed lot, allocates a sale and reports recovery and expenses',
     dateStyle: 'short',
   }).format(new Date());
   const category = await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } });
-  const [coat, purse] = await Promise.all(
+  const products = await Promise.all(
     ids.map((id, index) =>
       db.product.create({
         data: {
@@ -32,15 +30,14 @@ test('receives a mixed lot, allocates a sale and reports recovery and expenses',
       }),
     ),
   );
+  const coat = products[0]!;
+  const purse = products[1]!;
   let lotId: string | undefined;
   let number: number | undefined;
 
   try {
     await page.setViewportSize({ width: 1440, height: 1050 });
-    await page.goto('/admin/sign-in');
-    await page.getByLabel('Correo electrónico').fill(process.env.TEST_ADMIN_EMAIL!);
-    await page.getByLabel('Contraseña').fill(process.env.TEST_ADMIN_PASSWORD!);
-    await page.getByRole('button', { name: 'Acceso administrativo' }).click();
+    await page.goto('/admin');
     await page.getByRole('link', { name: 'Lotes', exact: true }).click();
     await page.getByRole('button', { name: 'Crear lote' }).click();
     const dialog = page.getByRole('dialog');
@@ -146,6 +143,5 @@ test('receives a mixed lot, allocates a sale and reports recovery and expenses',
       await db.stockLot.delete({ where: { id: lotId } });
     }
     await db.product.deleteMany({ where: { id: { in: ids } } });
-    await db.$disconnect();
   }
 });

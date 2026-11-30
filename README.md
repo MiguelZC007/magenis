@@ -56,17 +56,38 @@ Cada bloque tiene una URL `?page=n`, su canónica y enlaces rastreables para con
 pnpm build
 pnpm typecheck
 pnpm test
-pnpm exec playwright install chromium
-pnpm test:e2e
 pnpm test:integration
 pnpm test:coverage
 ```
 
-Playwright migra y prepara la base de pruebas y arranca sus propias aplicaciones en los puertos 3411 y 4311. Para ejecutar únicamente las pruebas de integración, aplica primero las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL`. La prueba de medios usa un objeto temporal en MinIO y lo elimina al terminar.
+Aplica las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL` antes de ejecutar las pruebas de integración. La prueba de medios usa un objeto temporal en MinIO y lo elimina al terminar.
 
-Los comandos de pruebas guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
+Las pruebas de contrato, unitarias y de integración guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
 
-`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. `pnpm quality` compila, verifica tipos, ejecuta las suites con caché y publica el análisis.
+`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. `pnpm quality` compila, verifica tipos, ejecuta las pruebas de contrato, unitarias y de integración y publica el análisis.
+
+### Playwright manual
+
+Con PostgreSQL y MinIO locales activos, configura `TEST_DATABASE_URL` en `.env`. El administrador de pruebas usa `TEST_ADMIN_PASSWORD` o, si falta, `SEED_ADMIN_PASSWORD`. Playwright migra y prepara la base de pruebas y arranca la web en el puerto 3411 y la API en el 4311.
+
+```bash
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm test:e2e:ui
+```
+
+Usa `pnpm test:e2e` para ejecutar toda la suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Ambos comandos se ejecutan manualmente. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Desde la terminal puedes abrir el último informe con `pnpm exec playwright show-report`. Las capturas y trazas de fallos quedan en `test-results/`.
+
+| Área                           | Flujos verificados                                                                                                  | Archivo en `tests/e2e`                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Tienda y catálogo              | Idioma, filtros, carga incremental, galería, categorías y productos relacionados                                    | `store.spec.ts`, `storefront.spec.ts`                        |
+| Carrito y cotizaciones         | Ajustes de precio y disponibilidad, envío, aprobación y rechazo visible al cliente                                  | `store.spec.ts`, `storefront.spec.ts`                        |
+| Cuentas                        | Acceso protegido, alta y baja de acceso administrativo, cierre de sesión e historial privado tras editar un cliente | `store.spec.ts`, `accounts.spec.ts`                          |
+| Catálogo del panel             | Filtros, categorías y subcategorías, publicación y retiro de productos con fotos en MinIO                           | `store.spec.ts`, `catalog-admin.spec.ts`                     |
+| Caja y ventas                  | Registro de ventas con cliente, precio y descuentos, vista móvil, reparto por lote y anulación                      | `cashier.spec.ts`, `inventory.spec.ts`                       |
+| Compras, inventario y reportes | Recepción de lotes, movimientos de stock, recuperación de inversión y gastos filtrados por fecha                    | `purchases.spec.ts`, `inventory.spec.ts`, `expenses.spec.ts` |
+| Estadísticas                   | Recorrido de un visitante visible en el panel                                                                       | `statistics.spec.ts`                                         |
 
 ## Medios de muestra
 

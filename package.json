@@ -7,14 +7,15 @@
     "build": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api build && pnpm --filter @magenis/web build",
     "typecheck": "pnpm -r typecheck && tsc --project tests/tsconfig.json",
     "test": "node scripts/test-cache.mjs contract",
-    "test:e2e": "node scripts/test-cache.mjs e2e",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "prepare:workspace": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api generate",
     "test:integration": "node scripts/test-cache.mjs integration",
     "test:unit": "node scripts/test-cache.mjs unit",
     "test:integration:uncached": "c8 --reporter=lcov --reporter=json --reports-dir=coverage/integration --include='apps/api/**' --include='packages/api-contract/**' --exclude='**/generated/**' --exclude-after-remap node --env-file-if-exists=.env --test tests/*.integration.mjs",
     "test:coverage": "pnpm test:unit && pnpm test:integration",
     "sonar": "node --env-file-if-exists=.env scripts/sonar-scan.mjs",
-    "quality": "pnpm build && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm test:e2e && pnpm sonar"
+    "quality": "pnpm build && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm sonar"
   },
   "dependencies": {},
   "devDependencies": {

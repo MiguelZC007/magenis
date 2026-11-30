@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type BrowserContext } from '@playwright/test';
-import { connectDatabase } from '../../apps/api/dist/infrastructure/database/client.js';
+import type { BrowserContext } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('a storefront journey appears in the administrator statistics', async ({
+  db,
   page,
   context,
-  browser,
+  adminPage: seller,
 }) => {
-  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
-  const db = connectDatabase();
   const slug = 'analytics-' + randomUUID();
   const category = await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } });
   await db.product.create({
@@ -21,7 +20,6 @@ test('a storefront journey appears in the administrator statistics', async ({
       cost: 1000,
     },
   });
-  const admin = await browser.newContext();
   async function visitorId(from: BrowserContext) {
     return (await from.cookies()).find(({ name }) => name === 'magenis_visitor')?.value;
   }
@@ -52,12 +50,7 @@ test('a storefront journey appears in the administrator statistics', async ({
     ]);
     expect(new Set(views.map(({ journeyId }) => journeyId)).size).toBe(1);
 
-    const seller = await admin.newPage();
-    await seller.goto('/admin/sign-in');
-    await seller.getByLabel('Correo electrónico').fill(process.env.TEST_ADMIN_EMAIL!);
-    await seller.getByLabel('Contraseña').fill(process.env.TEST_ADMIN_PASSWORD!);
-    await seller.getByRole('button', { name: 'Acceso administrativo' }).click();
-    await seller.getByRole('link', { name: 'Estadísticas', exact: true }).click();
+    await seller.goto('/admin/statistics');
     await expect(seller.getByRole('heading', { name: 'Estadísticas', exact: true })).toBeVisible();
     const row = seller.getByRole('row').filter({ hasText: slug });
     await expect(row.getByRole('cell')).toHaveText(['1', '2'], { useInnerText: true });
@@ -78,7 +71,7 @@ test('a storefront journey appears in the administrator statistics', async ({
       seller.getByRole('region', { name: 'Mapa de recorridos' }).locator('ol > li'),
     ).toHaveCount(journeys.length);
     await expect(row.getByRole('cell')).toHaveText(['1', '2'], { useInnerText: true });
-    expect(await visitorId(admin)).toBeUndefined();
+    expect(await visitorId(seller.context())).toBeUndefined();
     await seller.setViewportSize({ width: 390, height: 844 });
     await expect(seller.getByRole('heading', { name: 'Productos más visitados' })).toBeVisible();
     await expect
@@ -95,8 +88,6 @@ test('a storefront journey appears in the administrator statistics', async ({
       await db.analyticsVisitorDay.deleteMany({ where: { visitorId: id } });
       await db.analyticsTab.deleteMany({ where: { visitorId: id } });
     }
-    await admin.close();
     await db.product.deleteMany({ where: { slug } });
-    await db.$disconnect();
   }
 });

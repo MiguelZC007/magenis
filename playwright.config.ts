@@ -1,9 +1,9 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
+import { testDatabaseUrl } from './tests/e2e/environment';
 if (existsSync('.env')) process.loadEnvFile('.env');
-const testDatabase = process.env.TEST_DATABASE_URL;
-if (!testDatabase || testDatabase === process.env.DATABASE_URL)
-  throw Error('TEST_DATABASE_URL must identify a separate test database.');
+const testDatabase = testDatabaseUrl();
+const ci = Boolean(process.env.CI);
 const baseURL = 'http://localhost:3411';
 const apiOrigin = 'http://127.0.0.1:4311';
 process.env.TEST_WEB_ORIGIN = baseURL;
@@ -14,8 +14,18 @@ if (!process.env.TEST_ADMIN_PASSWORD)
 export default defineConfig({
   testDir: './tests/e2e',
   workers: 1,
-  timeout: 60000,
-  use: { baseURL, locale: 'en-US', trace: 'retain-on-failure' },
+  timeout: 60_000,
+  globalTimeout: 12 * 60_000,
+  forbidOnly: ci,
+  retries: ci ? 1 : 0,
+  failOnFlakyTests: true,
+  reporter: [[ci ? 'github' : 'list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL,
+    locale: 'en-US',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
   webServer: [
     {
       command:
