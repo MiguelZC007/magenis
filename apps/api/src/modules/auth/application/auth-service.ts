@@ -2,7 +2,7 @@ import type { Principal } from '@magenis/api-contract';
 import { BusinessError } from '../../shared/business-error.js';
 import { normalizePhone } from '../../customers/domain/phone.js';
 
-export interface Identity extends Principal {
+interface Identity extends Principal {
   passwordHash: string;
   enabled: boolean;
 }

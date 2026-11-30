@@ -20,6 +20,7 @@ En otro equipo, crea `.env` a partir de `.env.example` y `apps/web/.env` a parti
 ```bash
 fnm use
 pnpm install --frozen-lockfile
+pnpm hooks:install
 pnpm prepare:workspace
 pnpm --filter @magenis/api db:deploy
 pnpm --filter @magenis/api build
@@ -48,6 +49,18 @@ El catálogo y las categorías muestran 20 productos al inicio y solicitan el si
 
 Cada bloque tiene una URL `?page=n`, su canónica y enlaces rastreables para continuar sin depender de JavaScript. El sitemap conserva todas las fichas en español e inglés.
 
+## Calidad local
+
+| Comando              | Qué ejecuta                                                                                                                   |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm quality`       | Lint con Biome, compilación, verificación de tipos, Knip (código y dependencias sin uso) y comprobación de formato con Biome. |
+| `pnpm quality:sonar` | Lo anterior, más las pruebas de contrato, unitarias y de integración, y el análisis de cobertura con SonarQube.               |
+| `pnpm quality:full`  | Lo anterior, más las pruebas E2E de Playwright.                                                                               |
+
+`pnpm hooks:install` instala el pre-commit una vez por clon. Al hacer un commit, Git ejecuta `pnpm quality` con el árbol de trabajo completo, no solo con los archivos preparados, y cancela el commit si falla un chequeo. Git necesita encontrar `pnpm` en su `PATH`. El instalador no reemplaza un pre-commit distinto ni modifica un `core.hooksPath` configurado; si gestionas tus propios hooks, incorpora `pnpm quality` en el tuyo.
+
+Estos tres comandos no se agregan a GitHub Actions. Para verificar los scripts y la instalación del hook en repositorios de prueba, ejecuta `node --test tests/local-quality.test.mjs`.
+
 ## Pruebas
 
 Ejecuta `pnpm check` para verificar el formato y las reglas de Biome en JavaScript, TypeScript y JSON. GitHub Actions ejecuta el mismo chequeo. Usa `pnpm exec biome check --write <rutas>` para formatear, ordenar imports y aplicar correcciones seguras en los archivos que estás editando. Prettier se usa para Markdown, YAML y CSS.
@@ -67,7 +80,7 @@ Aplica las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL` ante
 
 Las pruebas de contrato, unitarias y de integración guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
 
-`pnpm sonar` envía los informes LCOV a SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. `pnpm quality` ejecuta Biome, compila, verifica tipos, ejecuta las pruebas de contrato, unitarias y de integración y publica el análisis.
+`pnpm quality:sonar` usa Docker, PostgreSQL de pruebas, MinIO y SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. Si ya generaste ambos informes LCOV, `pnpm sonar` ejecuta solo el análisis.
 
 ### Playwright manual
 
@@ -80,7 +93,7 @@ pnpm test:e2e
 pnpm test:e2e:ui
 ```
 
-Usa `pnpm test:e2e` para ejecutar toda la suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Ambos comandos se ejecutan manualmente. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Desde la terminal puedes abrir el último informe con `pnpm exec playwright show-report`. Las capturas y trazas de fallos quedan en `test-results/`.
+Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2E. Usa `pnpm test:e2e` para ejecutar solo esa suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Desde la terminal puedes abrir el último informe con `pnpm exec playwright show-report`. Las capturas y trazas de fallos quedan en `test-results/`.
 
 | Área                           | Flujos verificados                                                                                                  | Archivo en `tests/e2e`                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
