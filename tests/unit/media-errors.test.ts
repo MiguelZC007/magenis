@@ -38,6 +38,7 @@ describe('validated object storage', () => {
       new URL('../../apps/web/public/samples/coat.jpg', import.meta.url),
     );
     const { db, images } = fixture();
+    vi.stubEnv('MINIO_ENDPOINT', undefined);
     await expect(images.upload(bytes)).rejects.toThrow('STORAGE_UNAVAILABLE');
     for (const [key, value] of Object.entries({
       MINIO_ENDPOINT: 'http://localhost:9002',

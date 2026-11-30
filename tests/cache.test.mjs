@@ -51,10 +51,21 @@ test('cache invalidates changed inputs, restores reports and never reuses failur
     assert.equal((await runCached(options)).cached, false);
     await assert.rejects(runCached({ ...options, force: true, run: async () => 1 }), /failed/);
     const previousExecutions = executions;
-    const concurrent = await Promise.all([
-      runCached({ ...options, force: true }),
-      runCached(options),
-    ]);
+    const writing = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const writer = runCached({
+      ...options,
+      force: true,
+      run: async () => {
+        writing.resolve();
+        await finish.promise;
+        return options.run();
+      },
+    });
+    await Promise.race([writing.promise, writer]);
+    const reader = runCached(options);
+    finish.resolve();
+    const concurrent = await Promise.all([writer, reader]);
     assert.equal(executions, previousExecutions + 1);
     assert.deepEqual(
       concurrent.map((result) => result.cached),
