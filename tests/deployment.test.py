@@ -22,8 +22,9 @@ class ProductionDeploymentTest(unittest.TestCase):
         stream = io.BytesIO(json.dumps(request).encode() + b"\n\x1f\x8bexample")
         self.assertEqual(deployment.read_request(stream), request)
         self.assertEqual(stream.read(), b"\x1f\x8bexample")
+        invalid_request = io.BytesIO(b'{"mode":"release","sha":"../backup"}\n')
         with self.assertRaises(deployment.DeploymentError):
-            deployment.read_request(io.BytesIO(b'{"mode":"release","sha":"../backup"}\n'))
+            deployment.read_request(invalid_request)
 
     def test_insufficient_disk_stops_before_loading_images(self):
         with (
@@ -45,8 +46,10 @@ class ProductionDeploymentTest(unittest.TestCase):
             patch.object(deployment, "activate") as activate,
         ):
             with patch.object(deployment, "ROOT", Path(directory)):
+                bundle = io.BytesIO()
+                request = {"sha": "a" * 40}
                 with self.assertRaisesRegex(deployment.DeploymentError, "Falló Prisma"):
-                    deployment.deploy(io.BytesIO(), {"sha": "a" * 40})
+                    deployment.deploy(bundle, request)
             stage.assert_called_once()
             receive.assert_called_once()
             activate.assert_not_called()
