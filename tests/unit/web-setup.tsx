@@ -10,7 +10,7 @@ const routing = vi.hoisted(() => ({
   params: new URLSearchParams(),
 }));
 const serverLocale = vi.hoisted(() => ({ value: 'es' }));
-export const translate = (namespace = '') => {
+const translate = (namespace = '') => {
   const t = (key: string, values: Record<string, unknown> = {}) => {
     const full = [namespace, key].filter(Boolean).join('.');
     let value: unknown = messages;

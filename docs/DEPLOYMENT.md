@@ -36,7 +36,7 @@ El despliegue inicial importa el catálogo local y sus medios, sin cuentas ni se
 
 ## Despliegue desde GitHub Actions
 
-El workflow **CI** valida los PR a `develop` y `main`. El job **Pruebas** es obligatorio para fusionar a `develop`. Cuando se actualiza `develop`, CI vuelve a probar el commit fusionado y publica ese SHA en producción si las pruebas pasan. Playwright se ejecuta manualmente con `pnpm test:e2e` o `pnpm test:e2e:ui`. SonarQube se ejecuta localmente con `pnpm quality`.
+El workflow **CI** valida los PR a `develop` y `main`. El job **Pruebas** es obligatorio para fusionar a `develop`. Cuando se actualiza `develop`, CI vuelve a probar el commit fusionado y publica ese SHA en producción si las pruebas pasan. SonarQube y Playwright quedan fuera de CI: ejecuta `pnpm quality:sonar` para el análisis local o `pnpm quality:full` para agregar Playwright.
 
 El entorno `production` de GitHub admite exclusivamente la rama `develop`. Configura estas variables en el entorno.
 

@@ -244,7 +244,7 @@ it('shows an empty report, handles failures and closes the expense dialog', asyn
   unmount();
   mock.mockRejectedValue(new ApiError('INVALID_INPUT', 400));
   render(<ReportsPage />);
-  await waitFor(() => expect(screen.getAllByRole('alert').length).toBe(2));
+  await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
 });
 
 it('lets the approver split quantities among lots and checks that the allocation balances', async () => {

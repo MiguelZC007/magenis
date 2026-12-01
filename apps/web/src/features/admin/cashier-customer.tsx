@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { API_ENDPOINTS, type CreateSaleCustomer, type SaleCustomer } from '@magenis/api-contract';
 import Button from '@mui/material/Button';
 import { useTranslations } from 'next-intl';
-import { API_ENDPOINTS, type CreateSaleCustomer, type SaleCustomer } from '@magenis/api-contract';
+import { type SubmitEvent, useState } from 'react';
 import { Feedback } from '@/components/feedback';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
@@ -31,7 +31,7 @@ export function CashierCustomer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
 
-  async function find(event: FormEvent<HTMLFormElement>) {
+  async function find(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setMissing(false);
@@ -47,13 +47,15 @@ export function CashierCustomer({
     }
   }
 
-  async function create(event: FormEvent<HTMLFormElement>) {
+  async function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const name = form.get('name');
+    const password = form.get('password');
     const body: CreateSaleCustomer = {
       phone: phone.trim(),
-      name: String(form.get('name') ?? ''),
-      password: String(form.get('password') ?? ''),
+      name: typeof name === 'string' ? name : '',
+      password: typeof password === 'string' ? password : '',
     };
     setBusy(true);
     setError(undefined);
@@ -111,7 +113,9 @@ export function CashierCustomer({
           </form>
           {missing && (
             <>
-              <p role="status">{t('checkout.customerMissing')}</p>
+              <p>
+                <output>{t('checkout.customerMissing')}</output>
+              </p>
               <form className="cashier-inline-form" onSubmit={create}>
                 <label>
                   {t('auth.name')}

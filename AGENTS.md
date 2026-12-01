@@ -27,7 +27,9 @@ Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English 
 - `pnpm test:unit` runs Vitest files named `*.test.ts` or `*.test.tsx` under `tests/unit`.
 - `pnpm test:integration` runs Node tests named `*.integration.mjs` under `tests`. Apply migrations to the separate `TEST_DATABASE_URL` database first.
 - Run Playwright manually with `pnpm test:e2e` or `pnpm test:e2e:ui`. Build first and install Chromium with `pnpm exec playwright install chromium`. Browser specs live under `tests/e2e`.
-- `pnpm quality` runs Biome, the build, type checking, contract, unit and integration checks, and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
+- `pnpm hooks:install` enables the local pre-commit, which runs `pnpm quality` (Biome lint, build, type checking, Knip, and Biome format checking).
+- `pnpm quality:sonar` adds contract, unit and integration checks, plus SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
+- `pnpm quality:full` adds Playwright E2E to `pnpm quality:sonar`. The quality commands are local; CI keeps its existing checks.
 
 ## Commit & Pull Request Guidelines
 

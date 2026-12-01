@@ -19,7 +19,7 @@ type StockLine = { productId: string; name: string; quantity: number };
 export type OriginChoice = StockLine & { sources: AvailableOrigin[] };
 export type OriginCounts = Record<string, string>;
 
-export const originKey = (id: string | null) => id ?? '';
+const originKey = (id: string | null) => id ?? '';
 
 export function requiresOrigin(sources: AvailableOrigin[], count: number) {
   const available = sources.filter((source) => source.quantity > 0);

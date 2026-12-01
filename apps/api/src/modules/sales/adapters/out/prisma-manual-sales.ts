@@ -36,8 +36,7 @@ function replay(sale: RecordedSale, request: ManualSaleRequest) {
     lines.every((line) => {
       const item = items.get(line.productId);
       return (
-        item &&
-        item.quantity === line.quantity &&
+        item?.quantity === line.quantity &&
         item.unitPrice === line.price &&
         sameDiscount(line, item.discount) &&
         sameOrigins(

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, type ReactNode, type SubmitEvent } from 'react';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import { useTranslations } from 'next-intl';
+import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { Feedback } from '@/components/feedback';
 
 export function bolivianToday() {
@@ -16,7 +16,8 @@ export function bolivianToday() {
 }
 
 export function formValue(data: FormData, key: string) {
-  return String(data.get(key) ?? '').trim();
+  const value = data.get(key);
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 export function formMoney(data: FormData) {

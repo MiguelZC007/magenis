@@ -6,6 +6,9 @@
     "dev": "pnpm prepare:workspace && pnpm --parallel --filter @magenis/web --filter @magenis/api dev",
     "build": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api build && pnpm --filter @magenis/web build",
     "check": "biome check --enforce-assist=false --diagnostic-level=warn --error-on-warnings",
+    "lint": "biome lint --diagnostic-level=warn --error-on-warnings",
+    "knip": "knip",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
     "typecheck": "pnpm -r typecheck && tsc --project tests/tsconfig.json",
     "test": "node scripts/test-cache.mjs contract",
     "test:e2e": "playwright test",
@@ -16,7 +19,9 @@
     "test:integration:uncached": "c8 --reporter=lcov --reporter=json --reports-dir=coverage/integration --include='apps/api/**' --include='packages/api-contract/**' --exclude='**/generated/**' --exclude-after-remap node --env-file-if-exists=.env --test tests/*.integration.mjs",
     "test:coverage": "pnpm test:unit && pnpm test:integration",
     "sonar": "node --env-file-if-exists=.env scripts/sonar-scan.mjs",
-    "quality": "pnpm check && pnpm build && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm sonar"
+    "quality": "pnpm lint && pnpm build && pnpm typecheck && pnpm knip && pnpm check --linter-enabled=false",
+    "quality:sonar": "pnpm quality && pnpm test && pnpm test:coverage && pnpm sonar",
+    "quality:full": "pnpm quality:sonar && pnpm test:e2e"
   },
   "dependencies": {},
   "devDependencies": {
@@ -29,6 +34,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "c8": "12.0.0",
     "jsdom": "31.0.1",
+    "knip": "6.49.0",
     "prettier": "3.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

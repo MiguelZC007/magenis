@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "playwright.config.ts",
+        "tests/*.integration.mjs",
+        "tests/e2e/**/*.{spec,test}.{js,jsx,ts,tsx,cjs,mjs,cts,mts}"
+      ],
+      "ignoreDependencies": ["prettier"],
+      "playwright": false
+    },
+    "apps/api": {
+      "entry": ["src/{main,seed}.ts!"],
+      "ignoreDependencies": ["@prisma/client"]
+    },
+    "apps/web": {
+      "ignoreDependencies": ["sharp"],
+      "ignoreUnresolved": ["./i18n/request.ts"]
+    }
+  }
+}
