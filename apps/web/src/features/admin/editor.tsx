@@ -1,28 +1,32 @@
 'use client';
-import { useState, useEffect, type SubmitEvent } from 'react';
-import { useTranslations, useLocale } from 'next-intl';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
+import { type AdminRow, API_ENDPOINTS as api, type CatalogOptions } from '@magenis/api-contract';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import { useLocale, useTranslations } from 'next-intl';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { z } from 'zod';
-import { API_ENDPOINTS as api, type AdminRow, type CatalogOptions } from '@magenis/api-contract';
-import { authenticated } from '@/lib/api/session';
+import { Feedback } from '@/components/feedback';
 import { ApiError } from '@/lib/api/request';
+import { authenticated } from '@/lib/api/session';
+import type { Section } from './sections';
 import {
-  OriginQuantities,
   chosenOrigins,
+  type OriginCounts,
+  OriginQuantities,
   requiresOrigin,
   useProductOrigins,
-  type OriginCounts,
 } from './stock-selection';
-import { Feedback } from '@/components/feedback';
-import type { Section } from './sections';
 
 export function editorAction(section: Section, editing = true) {
   if (section === 'sales') return 'editor.cancelSale';
   if (section === 'inventory') return 'editor.adjust';
   return editing ? 'editor.edit' : 'editor.create';
+}
+
+function validateName(section: Section, name: string) {
+  if (!['sales', 'inventory'].includes(section)) z.string().min(1).parse(name);
 }
 
 function formText(data: FormData, key: string) {
@@ -99,7 +103,7 @@ export function Editor({
       id = row?.id,
       active = data.has('active');
     try {
-      if (!['sales', 'inventory'].includes(section)) z.string().min(1).parse(name);
+      validateName(section, name);
       switch (section) {
         case 'categories':
           await authenticated(api.catalog.categories.save, { body: { id, name, active } });

@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import './web-setup';
-import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import CheckoutPage from '../../apps/web/src/app/[locale]/admin/(protected)/checkout/page';
+import { Panel } from '../../apps/web/src/features/admin/panel';
+import { QuotationList } from '../../apps/web/src/features/orders/quotation-list';
+import { ApiError, type RequestOptions } from '../../apps/web/src/lib/api/request';
 import {
   API_ENDPOINTS,
   type Endpoint,
   type ManualSaleDetails,
 } from '../../packages/api-contract/src';
-import CheckoutPage from '../../apps/web/src/app/[locale]/admin/(protected)/checkout/page';
-import { Panel } from '../../apps/web/src/features/admin/panel';
-import { QuotationList } from '../../apps/web/src/features/orders/quotation-list';
-import { ApiError, type RequestOptions } from '../../apps/web/src/lib/api/request';
 
 const network = vi.hoisted(() => ({
   authenticated: vi.fn(),
@@ -113,19 +113,23 @@ it('selects the existing account when the phone was registered while the form wa
   fill('Número de celular', '1');
   submit('Buscar cliente');
   expect((await screen.findByRole('alert')).textContent).toBe('Ingresa un celular válido.');
-  fill('Número de celular', '71234567');
+  fill('Número de celular', ' 71234567 ');
   submit('Buscar cliente');
-  await screen.findByRole('status');
-  fill('Nombre', 'Nueva cuenta');
-  fill('Contraseña', 'clave-prueba');
+  const status = await screen.findByRole('status');
+  expect(status.textContent).toBe(
+    'No encontramos una cuenta con ese celular. Puedes crearla aquí.',
+  );
+  expect(status.tagName).toBe('OUTPUT');
+  fill('Nombre', ' Nueva cuenta ');
+  fill('Contraseña', ' clave-prueba ');
   submit('Crear cliente');
   await screen.findByRole('alert');
   submit('Crear cliente');
   await screen.findByText('Ana');
   expect(network.customer).toHaveBeenCalledWith({
     phone: '71234567',
-    name: 'Nueva cuenta',
-    password: 'clave-prueba',
+    name: ' Nueva cuenta ',
+    password: ' clave-prueba ',
   });
   fireEvent.click(button('Cambiar cliente'));
   expect(screen.getByLabelText('Número de celular')).toBeTruthy();

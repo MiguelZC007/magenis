@@ -1,22 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Button from '@mui/material/Button';
-import { useLocale, useTranslations } from 'next-intl';
 import {
-  API_ENDPOINTS as api,
   type AdminPage,
+  API_ENDPOINTS as api,
   type Expense,
   type LotSummary,
   type ProfitReport,
 } from '@magenis/api-contract';
+import Button from '@mui/material/Button';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 import { Feedback } from '@/components/feedback';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
 import { AdminFilters, AdminListStatus, AdminPageControls, useAdminPage } from './admin-list';
-import { PurchaseDialog, bolivianToday, formMoney, formValue } from './purchase-dialog';
+import { bolivianToday, formMoney, formValue, PurchaseDialog } from './purchase-dialog';
 
 type ExpenseAction = { kind: 'save'; expense?: Expense } | { kind: 'void'; expense: Expense };
 
@@ -56,8 +56,8 @@ function ExpenseDialog({
   }
 
   const action = selected.kind === 'void' ? t('reports.voidExpense') : t('editor.save');
-  const title =
-    selected.kind === 'void' ? action : t(expense ? 'reports.editExpense' : 'reports.newExpense');
+  const titleKey = expense ? 'reports.editExpense' : 'reports.newExpense';
+  const title = selected.kind === 'void' ? action : t(titleKey);
   return (
     <PurchaseDialog title={title} action={action} submit={save} close={close}>
       {selected.kind === 'void' ? (
