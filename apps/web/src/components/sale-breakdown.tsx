@@ -1,6 +1,6 @@
 'use client';
 
-import type { ManualSaleDetails, SaleAmounts } from '@magenis/api-contract';
+import type { SaleAmounts } from '@magenis/api-contract';
 import { useLocale, useTranslations } from 'next-intl';
 import { money } from '@/lib/money';
 
@@ -27,25 +27,5 @@ export function SaleTotals({
         </div>
       )}
     </dl>
-  );
-}
-
-export function SaleBreakdown({ sale }: Readonly<{ sale: ManualSaleDetails }>) {
-  const t = useTranslations('checkout');
-  const locale = useLocale();
-  return (
-    <details className="sale-breakdown">
-      <summary>{t('viewBreakdown')}</summary>
-      <ul>
-        {sale.lines.map((line) => (
-          <li key={line.productId}>
-            {line.name} · {line.quantity} × {money(line.unitPrice, locale)}
-            {!!line.discountAmount && ` − ${money(line.discountAmount, locale)}`}
-            {' = ' + money(line.total, locale)}
-          </li>
-        ))}
-      </ul>
-      <SaleTotals amounts={sale} />
-    </details>
   );
 }

@@ -59,10 +59,26 @@
     "INACTIVE": "Deshabilitado",
     "CANCELLED": "Anulada"
   },
+  "shopping": {
+    "continue": "Seguir comprando",
+    "explore": "Explorar productos",
+    "signIn": "Ingresa para ver tus pedidos",
+    "signInHint": "Consulta tus cotizaciones y los recibos de tus compras.",
+    "cartHint": "Explora la tienda y agrega los productos que más te gusten.",
+    "ordersHint": "Aquí verás tus compras y el estado de cada cotización.",
+    "units": "{count, plural, one {# artículo} other {# artículos}}"
+  },
   "cart": {
     "title": "Mi carrito",
     "empty": "Tu carrito está vacío.",
     "quantity": "Cantidad",
+    "increase": "Aumentar cantidad de {name}",
+    "decrease": "Reducir cantidad de {name}",
+    "summary": "Tu cotización",
+    "unitPrice": "Precio unitario",
+    "note": "Un vendedor revisará tu cotización. Enviarla no reserva los productos ni genera un cobro.",
+    "issues": "Revisa los artículos señalados antes de enviar.",
+    "excluded": "Fuera del total",
     "remove": "Quitar",
     "clear": "Vaciar carrito",
     "total": "Total",
@@ -179,9 +195,23 @@
   },
   "orders": {
     "title": "Mis pedidos",
+    "adminSession": "Sesión de administrador",
+    "customerHint": "Para consultar tus compras y cotizaciones, inicia sesión con tu cuenta de cliente.",
+    "customerSignIn": "Ingresar como cliente",
+    "backToPanel": "Volver al panel",
     "empty": "Todavía no tienes pedidos.",
     "quote": "Cotización",
-    "sale": "Venta"
+    "sale": "Venta",
+    "details": "Ver detalle",
+    "filter": "Filtrar pedidos por estado",
+    "filters": {
+      "ALL": "Todos",
+      "PENDING": "Pendientes",
+      "APPROVED": "Aprobadas",
+      "COMPLETED": "Completadas",
+      "REJECTED": "Rechazadas",
+      "CANCELLED": "Anuladas"
+    }
   },
   "receipt": {
     "sale": "Recibo de venta",
@@ -225,8 +255,7 @@
     "recorded": "Venta registrada",
     "completed": "Completada",
     "newSale": "Nueva venta",
-    "viewSales": "Ver ventas",
-    "viewBreakdown": "Ver importes"
+    "viewSales": "Ver ventas"
   },
   "common": {
     "loading": "Cargando…",

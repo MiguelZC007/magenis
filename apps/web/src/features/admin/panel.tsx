@@ -9,6 +9,8 @@ import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { Receipt } from '@/components/receipt';
+import { TableAction } from '@/components/record-dialog';
 import { Link } from '@/i18n/navigation';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
@@ -22,10 +24,9 @@ import {
 } from './admin-list';
 import { AdminDialog, AdminHeading, AdminStatus, AdminTable } from './admin-ui';
 import { Editor, editorAction, editorTitle } from './editor';
-import { ProductDetails, Receipt } from './record-details';
+import { ProductDetails } from './record-details';
 import type { Section } from './sections';
 import { loadOriginChoices, type OriginChoice, StockAllocationDialog } from './stock-selection';
-import { TableAction } from './table-actions';
 
 const lists = {
   categories: API_ENDPOINTS.catalog.categories.page,

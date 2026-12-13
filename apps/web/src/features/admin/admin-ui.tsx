@@ -8,7 +8,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, type SubmitEvent, useId } from 'react';
-import { DetailFields, ViewDetails } from './table-actions';
+import { DetailFields, ViewDetails } from '@/components/record-dialog';
 
 export function AdminHeading({
   title,

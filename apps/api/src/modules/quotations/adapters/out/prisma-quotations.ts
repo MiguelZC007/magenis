@@ -1,16 +1,16 @@
 import type { QuoteView, Selection } from '@magenis/api-contract';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
-import { BusinessError } from '../../../shared/business-error.js';
 import { reviewCart } from '../../../cart/domain/review-cart.js';
 import { manualSaleDetails } from '../../../sales/adapters/out/manual-sale-details.js';
 import {
   adminPage,
+  type CommerceListQuery,
   commerceDates,
   nameSearch,
   pageOffset,
-  type CommerceListQuery,
 } from '../../../shared/admin-pagination.js';
+import { BusinessError } from '../../../shared/business-error.js';
 import type { QuotationStore } from '../../application/quotation-service.js';
 
 const include = {
@@ -18,13 +18,18 @@ const include = {
   sale: { select: { cancelled: true, discountAmount: true } },
   customer: { select: { name: true } },
 } as const;
+const preview = { image: true, slug: true, active: true } as const;
 type Record = Prisma.QuotationGetPayload<{ include: typeof include }>;
+type HistoryLine = Record['lines'][number] & {
+  product?: Prisma.ProductGetPayload<{ select: typeof preview }>;
+};
 function view(row: Record, admin = false): QuoteView {
-  const lines = row.lines.map(({ productId, name, price, quantity }) => ({
+  const lines = row.lines.map(({ productId, name, price, quantity, product }: HistoryLine) => ({
     name,
     price,
     quantity,
     ...(admin && { productId }),
+    ...(product?.active && { image: product.image, slug: product.slug }),
   }));
   const manualSale =
     row.source === 'MANUAL_SALE' && row.sale
@@ -32,6 +37,7 @@ function view(row: Record, admin = false): QuoteView {
       : undefined;
   return {
     id: row.id,
+    createdAt: row.createdAt.toISOString(),
     status: row.sale?.cancelled ? 'CANCELLED' : row.status,
     customerName: row.customer.name,
     lines,
@@ -42,7 +48,7 @@ function view(row: Record, admin = false): QuoteView {
 async function price(tx: Prisma.TransactionClient, items: Selection[]) {
   const products = await tx.product.findMany({
     where: { id: { in: items.map((item) => item.productId) } },
-    select: { id: true, name: true, stock: true, price: true, active: true },
+    select: { id: true, name: true, stock: true, price: true, ...preview },
   });
   return reviewCart(items, products);
 }
@@ -54,7 +60,13 @@ export class PrismaQuotations implements QuotationStore {
   async list(customerId?: string) {
     const rows = await this.db.quotation.findMany({
       where: customerId === undefined ? { source: 'STOREFRONT' } : { customerId },
-      include,
+      include:
+        customerId === undefined
+          ? include
+          : {
+              ...include,
+              lines: { include: { product: { select: preview } } },
+            },
       orderBy: { createdAt: 'desc' },
     });
     return rows.map((row) => view(row, customerId === undefined));
@@ -85,7 +97,7 @@ export class PrismaQuotations implements QuotationStore {
     return adminPage(
       query,
       total,
-      rows.map((row) => ({ ...view(row, true), createdAt: row.createdAt.toISOString() })),
+      rows.map((row) => view(row, true)),
     );
   }
 

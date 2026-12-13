@@ -10,6 +10,7 @@ import Button from '@mui/material/Button';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { TableAction } from '@/components/record-dialog';
 import { Link, useRouter } from '@/i18n/navigation';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
@@ -23,7 +24,6 @@ import {
 } from './admin-list';
 import { AdminHeading, AdminTable } from './admin-ui';
 import { bolivianToday, formMoney, formValue, PurchaseDialog } from './purchase-dialog';
-import { TableAction } from './table-actions';
 
 function CreateLot({ close, query }: Readonly<{ close: () => void; query: string }>) {
   const t = useTranslations();

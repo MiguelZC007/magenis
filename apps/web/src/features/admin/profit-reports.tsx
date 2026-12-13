@@ -10,6 +10,7 @@ import {
 import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { DetailFields, TableAction, ViewDetails } from '@/components/record-dialog';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
@@ -23,7 +24,6 @@ import {
 } from './admin-list';
 import { AdminHeading, AdminTable } from './admin-ui';
 import { bolivianToday, formMoney, formValue, PurchaseDialog } from './purchase-dialog';
-import { DetailFields, TableAction, ViewDetails } from './table-actions';
 
 type ExpenseAction = { kind: 'save'; expense?: Expense } | { kind: 'void'; expense: Expense };
 

@@ -410,30 +410,11 @@ select {
   max-width: 830px;
   margin: auto;
 }
-.rows {
-  display: grid;
-  gap: 14px;
-}
-.row {
-  border-top: 1px solid var(--brand-border);
-  padding: 18px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 .panel table {
   width: 100%;
   border-collapse: collapse;
 }
 
-.sale-breakdown { margin-top: 6px; }
-.sale-breakdown summary { color: var(--brand-purple); cursor: pointer; }
-.sale-breakdown ul { padding-inline-start: 20px; }
-.sale-breakdown dl { margin: 8px 0; font-variant-numeric: tabular-nums; }
-.sale-breakdown dl > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.sale-breakdown dd { margin: 0; font-weight: 600; }
 .panel th,
 .panel td {
   text-align: start;
@@ -487,7 +468,10 @@ select {
   .product .caption {
     gap: 2px;
   }
-
+}
+@media (max-width: 350px) {
+  .masthead .wordmark { font-size: 19px; gap: 3px; }
+  .languages { gap: 0; }
 }
 
 .editor {

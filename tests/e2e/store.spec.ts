@@ -186,7 +186,21 @@ test('Cliente comprador: envía una cotización y ve la aprobación del vendedor
 
   await test.step('El cliente actualiza Mis pedidos y ve la primera cotización aprobada', async () => {
     await page.reload();
-    await expect(page.getByText(/Aprobada/)).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Aprobadas' }).click();
+    const order = page.getByRole('article');
+    await expect(order).toHaveCount(1);
+    await expect(order.getByText('Aprobada')).toBeVisible();
+    await expect(order.getByRole('img', { name: product.name })).toBeVisible();
+  });
+
+  await test.step('El cliente abre el recibo de la cotización aprobada y puede imprimirlo', async () => {
+    await page.getByRole('button', { name: 'Ver detalle' }).click();
+    const receipt = page.getByRole('dialog');
+    await expect(receipt).toContainText(product.name);
+    await expect(receipt).toContainText('¡Tu cotización fue aprobada!');
+    await expect(receipt.getByRole('button', { name: 'Imprimir' })).toBeVisible();
+    await receipt.getByRole('button', { name: 'Cerrar' }).click();
   });
 
   await test.step('El cliente intenta abrir el panel y se le solicita acceso administrativo', async () => {

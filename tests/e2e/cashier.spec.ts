@@ -185,10 +185,15 @@ for (const mobile of [false, true]) {
         const orders = await actors.customer({ phone, password });
         await orders.goto('/my-orders');
         const order = orders.getByRole('article').filter({ hasText: name });
-        await expect(order.getByText(/^Venta ·/)).toBeVisible();
+        await expect(order.getByRole('heading', { name: /^Venta #/ })).toBeVisible();
+        await expect(order).toContainText('Completada');
         await expect(order).toContainText(amount);
-        await order.getByText('Ver importes', { exact: true }).click();
-        await expect(order.getByText(/3 × Bs 50,00/)).toBeVisible();
+        await order.getByRole('button', { name: 'Ver detalle' }).click();
+        const receipt = orders.getByRole('dialog');
+        await expect(receipt.getByText(/3 × Bs 50,00/)).toBeVisible();
+        await expect(receipt.getByText('Total', { exact: true }).locator('..')).toContainText(
+          amount,
+        );
       });
     }
   });

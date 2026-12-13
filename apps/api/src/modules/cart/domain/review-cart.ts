@@ -1,8 +1,10 @@
-import type { CartReview, Selection, CartLine } from '@magenis/api-contract';
+import type { CartLine, CartReview, Selection } from '@magenis/api-contract';
 import { BusinessError } from '../../shared/business-error.js';
 export interface PricedProduct {
   id: string;
   name: string;
+  image: string;
+  slug: string;
   stock: number;
   price: number;
   active: boolean;
@@ -24,6 +26,7 @@ export function reviewCart(selection: Selection[], products: PricedProduct[]): C
       price,
       availableStock,
       name: product?.active ? product.name : '',
+      ...(product?.active && { image: product.image, slug: product.slug }),
       subtotal: !availableStock || availableStock < item.quantity ? 0 : price * item.quantity,
       issue,
     };

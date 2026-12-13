@@ -84,9 +84,9 @@ test('Vendedor: reparte una venta entre dos lotes y devuelve las unidades a su o
   await test.step('El cliente ve la venta anulada con su importe original en Mis pedidos', async () => {
     const customerPage = await actors.customer(customer);
     await customerPage.goto('/my-orders');
-    await expect(customerPage.getByRole('article').filter({ hasText: product.name })).toContainText(
-      'Bs 150,00 · Anulada',
-    );
+    const order = customerPage.getByRole('article').filter({ hasText: product.name });
+    await expect(order).toContainText('Total Bs 150,00');
+    await expect(order).toContainText('Anulada');
   });
 });
 

@@ -7,10 +7,10 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { TableAction } from '@/components/record-dialog';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
-import { TableAction } from './table-actions';
 
 const sizes = [10, 25, 50];
 

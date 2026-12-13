@@ -1,6 +1,35 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from './fixtures';
 
+test('Administrador: puede volver al panel o ingresar como cliente desde Mis pedidos', async ({
+  adminPage: page,
+  data,
+}) => {
+  const customer = await data.customer('Comprador');
+  await test.step('El administrador reconoce su sesión en Mis pedidos y vuelve al panel', async () => {
+    await page.goto('/my-orders');
+    await expect(page.getByRole('heading', { name: 'Sesión de administrador' })).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Volver al panel' }).click();
+    await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible();
+  });
+
+  await test.step('El administrador elige ingresar como cliente desde el celular', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/my-orders');
+    await page.getByRole('link', { name: 'Ingresar como cliente' }).click();
+    await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  });
+
+  await test.step('El cliente inicia sesión y ve su historial vacío', async () => {
+    await page.getByLabel('Número de celular').fill(customer.phone);
+    await page.getByLabel('Contraseña').fill(customer.password);
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await expect(page).toHaveURL(/\/my-orders$/);
+    await expect(page.getByText('Todavía no tienes pedidos.')).toBeVisible();
+  });
+});
+
 test('Administrador: crea una cuenta para el encargado y luego le retira el acceso', async ({
   adminPage,
   data,

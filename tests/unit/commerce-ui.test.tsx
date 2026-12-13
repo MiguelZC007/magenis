@@ -89,7 +89,7 @@ describe('cart management', () => {
   it('handles loading and an empty cart', async () => {
     network.request.mockResolvedValue({ lines: [], total: 0, canSubmit: false });
     render(<CartPage />);
-    await screen.findByRole('link', { name: 'Inicio' });
+    await screen.findByRole('link', { name: 'Explorar productos' });
     expect(screen.queryByRole('button', { name: 'Enviar cotización' })).toBeNull();
   });
   it('requires acknowledgment of changed prices, validates quantities and removes items', async () => {
@@ -113,9 +113,11 @@ describe('cart management', () => {
     fireEvent.change(quantity, { target: { value: '1' } });
     fireEvent.blur(quantity);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Quitar' }).hasAttribute('disabled')).toBe(false),
+      expect(screen.getByRole('button', { name: 'Quitar Product' }).hasAttribute('disabled')).toBe(
+        false,
+      ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Product' }));
     await waitFor(() => expect(loadCart().items).toEqual([]));
   });
   it('clears after submission, preserves a concurrently changed cart and routes to orders', async () => {
@@ -159,8 +161,11 @@ describe('orders', () => {
   it('shows customer history and links to login when signed out', async () => {
     network.authenticated.mockResolvedValue([quote]);
     const { unmount } = render(<QuotationList />);
-    await screen.findByText(/Cotización · q/);
-    expect(screen.queryByRole('button')).toBeNull();
+    await screen.findByRole('heading', { name: 'Cotización #Q' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    const receipt = within(screen.getByRole('dialog', { name: 'Cotización #Q' }));
+    expect(receipt.getByText('Tu cotización está pendiente de aprobación.')).toBeTruthy();
+    expect(receipt.getByRole('button', { name: 'Imprimir' })).toBeTruthy();
     unmount();
     network.authenticated.mockRejectedValue(new ApiError('UNAUTHORIZED', 401));
     render(<QuotationList />);

@@ -348,11 +348,28 @@ describe('inventory', () => {
 describe('commercial history and panels', () => {
   const quote = {
     id: 'q',
+    createdAt: new Date('2026-11-27T10:00:00Z'),
     status: 'PENDING',
     customer: { name: 'Ana' },
     lines: [{ productId: 'p', name: 'P', quantity: 1, price: 100 }],
     sale: null,
   };
+  it('adds only public previews to historical names and prices in customer orders', async () => {
+    const { db } = fixture();
+    const store = new PrismaQuotations(db as never);
+    const current = { ...product, name: 'New name', price: 900 };
+    const lines = [
+      { ...quote.lines[0], product: current },
+      { ...quote.lines[0], name: 'Archived', product: { ...current, active: false } },
+    ];
+    db.quotation.findMany.mockResolvedValue([{ ...quote, lines }]);
+    const [order] = await store.list('a');
+    expect(order?.createdAt).toBe('2026-11-27T10:00:00.000Z');
+    expect(order?.lines).toEqual([
+      { name: 'P', quantity: 1, price: 100, image: product.image, slug: product.slug },
+      { name: 'Archived', quantity: 1, price: 100 },
+    ]);
+  });
   it('retains agreed prices and reuses a submitted quotation', async () => {
     const { db } = fixture();
     const store = new PrismaQuotations(db as never);

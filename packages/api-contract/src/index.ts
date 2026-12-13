@@ -44,7 +44,11 @@ export interface Selection {
   quantity: number;
   expectedPrice: number;
 }
-export interface CartLine extends Selection {
+export interface ProductPreview {
+  image?: string;
+  slug?: string;
+}
+export interface CartLine extends Selection, ProductPreview {
   name: string;
   availableStock: number;
   price: number;
@@ -63,7 +67,7 @@ export interface QuoteView {
   customerName: string;
   createdAt?: string;
   total: number;
-  lines: { productId?: string; name: string; quantity: number; price: number }[];
+  lines: (ProductPreview & { productId?: string; name: string; quantity: number; price: number })[];
   manualSale?: ManualSaleDetails;
 }
 export interface Principal {

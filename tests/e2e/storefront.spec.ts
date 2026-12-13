@@ -92,9 +92,12 @@ test('Cliente comprador: acepta el precio actualizado y quita el producto agotad
   data,
   actors,
 }) => {
-  const revised = await data.product({ price: 2_000, stock: 1 });
+  const revised = await data.product({ price: 2_000, stock: 2 });
   const sold = await data.product({ price: 5_000, stock: 1 });
   const page = await actors.customer(await data.customer('Cliente'));
+  const summary = page.getByRole('complementary', { name: 'Tu cotización' });
+  const row = (name: string) => page.getByRole('article').filter({ hasText: name });
+  const submit = page.getByRole('button', { name: 'Enviar cotización' });
   await test.step('El cliente agrega dos productos al carrito y comprueba el total inicial', async () => {
     for (const product of [revised, sold]) {
       await page.goto('/products/' + product.slug);
@@ -102,20 +105,35 @@ test('Cliente comprador: acepta el precio actualizado y quita el producto agotad
       await expect(page.getByRole('link', { name: 'Ver carrito' })).toBeVisible();
     }
     await page.getByRole('link', { name: 'Ver carrito' }).click();
-    await expect(page.getByText('Total · Bs 70,00')).toBeVisible();
+    await expect(summary).toContainText('Total Bs 70,00');
+  });
+
+  await test.step('El cliente ajusta la cantidad desde el celular y ve el límite de existencias y el nuevo total', async () => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    const item = row(revised.name);
+    await expect(item.getByRole('link', { name: revised.name })).toHaveAttribute(
+      'href',
+      '/products/' + revised.slug,
+    );
+    const increase = item.getByRole('button', { name: /Aumentar cantidad/ });
+    await increase.click();
+    await expect(item.getByRole('spinbutton')).toHaveValue('2');
+    await expect(increase).toBeDisabled();
+    await expect(summary).toContainText('Total Bs 90,00');
+    await expect(submit).toBeInViewport();
+    await item.getByRole('button', { name: /Reducir cantidad/ }).click();
+    await expect(summary).toContainText('Total Bs 70,00');
   });
 
   // El precio y las existencias cambian mientras el cliente tiene abierto el carrito.
   await db.product.update({ where: { id: revised.id }, data: { price: 2_500 } });
   await db.product.update({ where: { id: sold.id }, data: { stock: 0 } });
 
-  const row = (name: string) => page.getByRole('article').filter({ hasText: name });
-  const submit = page.getByRole('button', { name: 'Enviar cotización' });
   await test.step('El cliente recarga el carrito y ve por qué no puede enviar la cotización', async () => {
     await page.reload();
     await expect(row(sold.name)).toContainText('Este producto ya no está disponible.');
     await expect(row(revised.name)).toContainText('El precio cambió.');
-    await expect(page.getByText('Total · Bs 25,00')).toBeVisible();
+    await expect(summary).toContainText('Total Bs 25,00');
     await expect(submit).toBeDisabled();
   });
 
@@ -133,13 +151,18 @@ test('Cliente comprador: acepta el precio actualizado y quita el producto agotad
   await test.step('El cliente envía la cotización y solo ve el producto disponible en Mis pedidos', async () => {
     await submit.click();
     await expect(page).toHaveURL(/\/my-orders$/);
-    await expect(row(revised.name)).toContainText('Bs 25,00 · Pendiente');
+    await expect(row(revised.name)).toContainText('Total Bs 25,00');
+    await expect(row(revised.name)).toContainText('Pendiente');
     await expect(row(sold.name)).toHaveCount(0);
   });
 
   await test.step('El cliente vuelve al carrito y lo encuentra vacío', async () => {
     await page.goto('/cart');
     await expect(page.getByText('Tu carrito está vacío.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Explorar productos' })).toHaveAttribute(
+      'href',
+      '/products',
+    );
   });
 });
 
@@ -184,9 +207,9 @@ test('Vendedor: rechaza una cotización sin existencias y el cliente ve el recha
   await test.step('El cliente comprueba el importe y el rechazo en Mis pedidos', async () => {
     const orders = await actors.customer(customer);
     await orders.goto('/my-orders');
-    await expect(orders.getByRole('article').filter({ hasText: product.name })).toContainText(
-      'Bs 25,00 · Rechazada',
-    );
+    const order = orders.getByRole('article').filter({ hasText: product.name });
+    await expect(order).toContainText('Total Bs 25,00');
+    await expect(order).toContainText('Rechazada');
   });
 
   await test.step('El vendedor comprueba que no se registró una venta para el cliente', async () => {

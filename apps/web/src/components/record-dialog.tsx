@@ -1,5 +1,6 @@
 'use client';
 
+import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
@@ -8,6 +9,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useId, useState } from 'react';
+import { StoreIcon } from './store-icon';
 
 const paths = {
   view: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
@@ -87,14 +89,26 @@ export function ViewDetails({
   title,
   children,
   receipt = false,
-}: Readonly<{ title: string; children: ReactNode; receipt?: boolean }>) {
+  triggerLabel,
+}: Readonly<{ title: string; children: ReactNode; receipt?: boolean; triggerLabel?: string }>) {
   const [open, setOpen] = useState(false);
   const t = useTranslations('adminUi');
   const id = useId();
   const close = () => setOpen(false);
   return (
     <>
-      <TableAction icon="view" label={t('showMore')} onClick={() => setOpen(true)} />
+      {triggerLabel ? (
+        <Button
+          className="order-details"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          endIcon={<StoreIcon name="next" />}
+        >
+          {triggerLabel}
+        </Button>
+      ) : (
+        <TableAction icon="view" label={t('showMore')} onClick={() => setOpen(true)} />
+      )}
       {open && (
         <Dialog
           open

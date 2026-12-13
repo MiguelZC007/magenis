@@ -11,6 +11,7 @@ import {
 import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { DetailFields, ViewDetails } from '@/components/record-dialog';
 import {
   AdminFilters,
   AdminListStatus,
@@ -21,7 +22,6 @@ import {
   useRouteAdminPage,
 } from '@/features/admin/admin-list';
 import { AdminHeading } from '@/features/admin/admin-ui';
-import { DetailFields, ViewDetails } from '@/features/admin/table-actions';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';

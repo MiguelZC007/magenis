@@ -192,7 +192,11 @@ it('renders the stored sale amounts in the admin and the customer order history'
             customerName: 'Ana',
             status: 'CANCELLED',
             total: 2_900,
-            lines: [],
+            lines: manualSale.lines.map(({ name, quantity, unitPrice }) => ({
+              name,
+              quantity,
+              price: unitPrice,
+            })),
             manualSale,
           },
         ],
@@ -215,9 +219,14 @@ it('renders the stored sale amounts in the admin and the customer order history'
   unmount();
   render(<QuotationList />);
   const order = await screen.findByRole('article');
-  await waitFor(() => expect(order.textContent).toContain('Bs 29,00 · Anulada'));
-  expect(within(order).getByText('Venta · order')).toBeTruthy();
-  expect(within(order).getByText(/Bolso · 1 × Bs 10,00 = Bs 10,00/)).toBeTruthy();
+  expect(within(order).getByText('Total Bs 29,00')).toBeTruthy();
+  expect(within(order).getByText('Anulada')).toBeTruthy();
+  fireEvent.click(within(order).getByRole('button', { name: 'Ver detalle' }));
+  const receipt = within(screen.getByRole('dialog', { name: 'Venta #ORDER' }));
+  expect(receipt.getByText('Esta venta fue anulada.')).toBeTruthy();
+  expect(receipt.getByText('Bolso')).toBeTruthy();
+  expect(receipt.getByText('1 × Bs 10,00')).toBeTruthy();
+  expect(receipt.getByText('Bs 29,00')).toBeTruthy();
 });
 
 it('keeps a single sale total next to the mobile confirmation', () => {
