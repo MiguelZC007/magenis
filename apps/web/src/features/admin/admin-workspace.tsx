@@ -1,15 +1,15 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import Tooltip from '@mui/material/Tooltip';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslations } from 'next-intl';
-import { LanguageSwitch } from '@/components/language-switch';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { LanguageSwitch } from '@/components/language-switch';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { signOut } from '@/lib/api/session';
 import { NavigationIcon } from './navigation-icon';
-import { adminSections } from './sections';
+import { type AdminDestination, adminGroups } from './sections';
 
 export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNode }>) {
   const t = useTranslations();
@@ -38,6 +38,24 @@ export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNod
     document.addEventListener('keydown', dismiss);
     return () => document.removeEventListener('keydown', dismiss);
   }, [overlay]);
+  function sectionLink(section: AdminDestination) {
+    const label = t(section === 'home' ? 'adminUi.home' : 'panel.' + section);
+    const href = section === 'home' ? '/admin' : '/admin/' + section;
+    const current = pathname === href || (section !== 'home' && pathname.startsWith(href + '/'));
+    return (
+      <Tooltip key={section} title={open ? '' : label} placement="right" disableInteractive>
+        <Link
+          href={href}
+          aria-label={label}
+          aria-current={current ? 'page' : undefined}
+          onClick={() => setMobileOpen(false)}
+        >
+          <NavigationIcon name={section} />
+          {open && <span>{label}</span>}
+        </Link>
+      </Tooltip>
+    );
+  }
   return (
     <div className="admin-workspace" data-expanded={open}>
       <aside className="admin-navigation" aria-label={t('nav.admin')}>
@@ -61,27 +79,13 @@ export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNod
           </button>
         </div>
         <nav id="admin-sections" aria-label={t('nav.admin')}>
-          {adminSections.map((section) => {
-            const label = t('panel.' + section);
-            const href = '/admin/' + section;
-            const current =
-              pathname === href ||
-              pathname.startsWith(href + '/') ||
-              (pathname === '/admin' && section === 'products');
-            return (
-              <Tooltip key={section} title={open ? '' : label} placement="right" disableInteractive>
-                <Link
-                  href={href}
-                  aria-label={label}
-                  aria-current={current ? 'page' : undefined}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  <NavigationIcon name={section} />
-                  {open && <span>{label}</span>}
-                </Link>
-              </Tooltip>
-            );
-          })}
+          {sectionLink('home')}
+          {adminGroups.map(({ name, sections }) => (
+            <div className="admin-navigation-group" key={name}>
+              {open && <p>{t('adminUi.' + name)}</p>}
+              {sections.map(sectionLink)}
+            </div>
+          ))}
         </nav>
         <div className="admin-navigation-foot">
           <Tooltip title={open ? '' : t('nav.signOut')} placement="right" disableInteractive>

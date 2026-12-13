@@ -1,27 +1,29 @@
 'use client';
 
-import { useState } from 'react';
-import Button from '@mui/material/Button';
-import { useLocale, useTranslations } from 'next-intl';
 import {
   API_ENDPOINTS,
   MAX_SALE_AMOUNT,
-  priceSale,
   type ManualSaleRequest,
   type ManualSaleResult,
+  type ProductOrigins,
+  priceSale,
   type SaleCustomer,
   type SaleDiscount,
-  type ProductOrigins,
 } from '@magenis/api-contract';
+import Button from '@mui/material/Button';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Feedback } from '@/components/feedback';
 import { SaleTotals } from '@/components/sale-breakdown';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
+import { AdminHeading } from './admin-ui';
 import { CashierCatalog, type CashierProduct } from './cashier-catalog';
 import { CashierCustomer } from './cashier-customer';
-import { StockAllocationDialog, loadOriginChoices, type OriginChoice } from './stock-selection';
+import { loadOriginChoices, type OriginChoice, StockAllocationDialog } from './stock-selection';
 
 type DiscountMode = 'NONE' | 'PRODUCT' | 'SALE';
 type DiscountDraft = { kind: SaleDiscount['kind']; amount: string };
@@ -91,6 +93,7 @@ function DiscountEditor({
 export function Cashier() {
   const t = useTranslations();
   const locale = useLocale();
+  const compact = useMediaQuery('(max-width:1050px)', { noSsr: true });
   const [customer, setCustomer] = useState<SaleCustomer | null>(null);
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [mode, setMode] = useState<DiscountMode>('NONE');
@@ -202,6 +205,9 @@ export function Cashier() {
     }
   }
 
+  const amounts =
+    pricing?.amounts ?? (!lines.length ? { subtotal: 0, discountAmount: 0, total: 0 } : undefined);
+
   function restart() {
     setCustomer(null);
     setLines([]);
@@ -211,8 +217,12 @@ export function Cashier() {
   }
 
   return (
-    <section className="cashier" aria-labelledby="cashier-title">
-      <h1 id="cashier-title">{t('panel.checkout')}</h1>
+    <section
+      className="admin-page cashier"
+      aria-labelledby="cashier-title"
+      data-current-sale={!result || undefined}
+    >
+      <AdminHeading title={t('panel.checkout')} headingId="cashier-title" />
       {choices && (
         <StockAllocationDialog
           choices={choices}
@@ -341,22 +351,25 @@ export function Cashier() {
                 <Button onClick={clearDiscounts}>{t('checkout.clearDiscounts')}</Button>
               )}
             </fieldset>
-            <SaleTotals
-              amounts={
-                pricing?.amounts ??
-                (!lines.length ? { subtotal: 0, discountAmount: 0, total: 0 } : undefined)
-              }
-            />
+            <SaleTotals showTotal={!compact} amounts={amounts} />
             {!!lines.length && !pricing && <p className="error">{t('errors.INVALID_SALE')}</p>}
             {!!error && <Feedback error={error} />}
-            <Button
-              variant="contained"
-              fullWidth
-              disabled={submitting || (!attempt && !canSubmit)}
-              onClick={prepare}
-            >
-              {t(submitting ? 'checkout.confirming' : confirmLabel)}
-            </Button>
+            <div className="cashier-submit">
+              {compact && (
+                <div className="cashier-submit-total" aria-live="polite">
+                  <span>{t('checkout.total')}</span>
+                  <strong>{amounts ? money(amounts.total, locale) : '—'}</strong>
+                </div>
+              )}
+              <Button
+                variant="contained"
+                fullWidth
+                disabled={submitting || (!attempt && !canSubmit)}
+                onClick={prepare}
+              >
+                {t(submitting ? 'checkout.confirming' : confirmLabel)}
+              </Button>
+            </div>
           </aside>
         </div>
       )}

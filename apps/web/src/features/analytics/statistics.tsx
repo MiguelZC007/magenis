@@ -1,27 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Button from '@mui/material/Button';
-import { useLocale, useTranslations } from 'next-intl';
 import {
-  analyticsDevices,
-  analyticsPeriods,
-  API_ENDPOINTS,
   type AnalyticsPeriod,
   type AnalyticsSummary,
+  API_ENDPOINTS,
+  analyticsDevices,
+  analyticsPeriods,
   type RankedProduct,
 } from '@magenis/api-contract';
-import { Link, useRouter } from '@/i18n/navigation';
-import { authenticated } from '@/lib/api/session';
-import { ApiError } from '@/lib/api/request';
-import { Feedback } from '@/components/feedback';
+import Button from '@mui/material/Button';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 import {
   AdminFilters,
   AdminListStatus,
+  AdminLoadError,
   AdminPageControls,
-  useAdminPage,
+  useAdminQuery,
   useCatalogOptions,
+  useRouteAdminPage,
 } from '@/features/admin/admin-list';
+import { AdminHeading } from '@/features/admin/admin-ui';
+import { Link, useRouter } from '@/i18n/navigation';
+import { ApiError } from '@/lib/api/request';
+import { authenticated } from '@/lib/api/session';
 
 function Trend({ days }: Readonly<Pick<AnalyticsSummary, 'days'>>) {
   const locale = useLocale();
@@ -116,7 +118,11 @@ function Journeys({
 }
 
 function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; updatedAt: string }>) {
-  const list = useAdminPage<RankedProduct>(API_ENDPOINTS.analytics.ranking, { period, updatedAt });
+  const list = useRouteAdminPage<RankedProduct>(
+    API_ENDPOINTS.analytics.ranking,
+    ['q', 'category'],
+    { period, updatedAt },
+  );
   const catalog = useCatalogOptions(true);
   const t = useTranslations('statistics');
   const count = new Intl.NumberFormat(useLocale());
@@ -134,8 +140,8 @@ function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; upd
           },
         ]}
       />
-      {!!catalog.error && <Feedback error={catalog.error} />}
-      <AdminListStatus {...list} empty={t('noProducts')} />
+      {!!catalog.error && <AdminLoadError error={catalog.error} retry={catalog.refresh} />}
+      <AdminListStatus {...list} empty={list.hasFilters ? undefined : t('noProducts')} />
       {!!list.data?.items.length && (
         <div className="statistics-table-wrap">
           {/* biome-ignore lint/a11y/noRedundantRoles: Keep the table role when the mobile layout changes its display. */}
@@ -185,7 +191,9 @@ export function Statistics() {
   const t = useTranslations('statistics');
   const locale = useLocale();
   const router = useRouter();
-  const [period, setPeriod] = useState<AnalyticsPeriod>('today');
+  const periodQuery = useAdminQuery(['period']);
+  const period =
+    analyticsPeriods.find((option) => option === periodQuery.filters.period) ?? 'today';
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ period: AnalyticsPeriod; summary: AnalyticsSummary }>();
   const [failed, setFailed] = useState<AnalyticsPeriod>();
@@ -234,25 +242,23 @@ export function Statistics() {
   }, [period, refresh, router]);
 
   return (
-    <div className="statistics">
-      <header className="statistics-header">
-        <h1>{t('title')}</h1>
-        <fieldset className="statistics-periods">
-          <legend>{t('period')}</legend>
-          {analyticsPeriods.map((option) => (
-            <Button
-              key={option}
-              size="small"
-              variant={period === option ? 'contained' : 'text'}
-              disableElevation
-              aria-pressed={period === option}
-              onClick={() => setPeriod(option)}
-            >
-              {t('periods.' + option)}
-            </Button>
-          ))}
-        </fieldset>
-      </header>
+    <div className="admin-page statistics">
+      <AdminHeading title={t('title')} />
+      <fieldset className="statistics-periods">
+        <legend>{t('period')}</legend>
+        {analyticsPeriods.map((option) => (
+          <Button
+            key={option}
+            size="small"
+            variant={period === option ? 'contained' : 'text'}
+            disableElevation
+            aria-pressed={period === option}
+            onClick={() => periodQuery.apply({ period: option === 'today' ? '' : option })}
+          >
+            {t('periods.' + option)}
+          </Button>
+        ))}
+      </fieldset>
       {failed === period && (
         <div className="statistics-error">
           <span role="alert">{t('error')}</span>
@@ -284,8 +290,8 @@ export function Statistics() {
           <p className="statistics-updated statistics-muted">
             {t('updated', { time: time.format(new Date(summary.updatedAt)) })}
           </p>
-          <div className="statistics-columns">
-            <Trend days={summary.days} />
+          <div className="statistics-columns" data-single={period === 'today' || undefined}>
+            {period !== 'today' && <Trend days={summary.days} />}
             <section className="statistics-section" aria-labelledby="statistics-devices">
               <h2 id="statistics-devices">{t('device')}</h2>
               <dl className="statistics-values">

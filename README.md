@@ -93,7 +93,7 @@ pnpm test:e2e
 pnpm test:e2e:ui
 ```
 
-Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2E. Usa `pnpm test:e2e` para ejecutar solo esa suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Desde la terminal puedes abrir el último informe con `pnpm exec playwright show-report`. Las capturas y trazas de fallos quedan en `test-results/`.
+Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2E. Usa `pnpm test:e2e` para ejecutar solo esa suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Abre el último informe con `pnpm test:e2e:report`. Las capturas y trazas de fallos quedan en `test-results/`.
 
 | Área                           | Flujos verificados                                                                                                  | Archivo en `tests/e2e`                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |

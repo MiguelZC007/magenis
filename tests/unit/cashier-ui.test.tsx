@@ -201,7 +201,7 @@ it('renders the stored sale amounts in the admin and the customer order history'
   const adminRecord = await screen.findByRole('row', { name: /Ana/ });
   expect(screen.getByRole('columnheader', { name: 'Cliente' })).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: 'Total' })).toBeTruthy();
-  expect(within(adminRecord).getByRole('cell', { name: 'Ana' })).toBeTruthy();
+  expect(within(adminRecord).getByRole('rowheader', { name: 'Ana' })).toBeTruthy();
   expect(within(adminRecord).getByRole('cell', { name: 'Bs 29,00' })).toBeTruthy();
   expect(within(adminRecord).getByText('Completada')).toBeTruthy();
   expect(within(adminRecord).getByText(/Abrigo · 1 × Bs 20,00 − Bs 1,00/)).toBeTruthy();
@@ -214,4 +214,21 @@ it('renders the stored sale amounts in the admin and the customer order history'
   await waitFor(() => expect(order.textContent).toContain('Bs 29,00 · Anulada'));
   expect(within(order).getByText('Venta · order')).toBeTruthy();
   expect(within(order).getByText(/Bolso · 1 × Bs 10,00 = Bs 10,00/)).toBeTruthy();
+});
+
+it('keeps a single sale total next to the mobile confirmation', () => {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query) =>
+      ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as never,
+  );
+  render(<CheckoutPage />);
+  const summary = screen.getByRole('complementary', { name: 'Resumen de venta' });
+  expect(within(summary).getAllByText('Total', { exact: true })).toHaveLength(1);
+  const confirmation = within(summary).getByRole('button', { name: 'Confirmar venta' });
+  expect(confirmation.parentElement?.textContent).toContain('Bs 0,00');
 });

@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
 import './web-setup';
-import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import LotPage from '../../apps/web/src/app/[locale]/admin/(protected)/lots/[lotId]/page';
+import LotsPage from '../../apps/web/src/app/[locale]/admin/(protected)/lots/page';
+import ReportsPage from '../../apps/web/src/app/[locale]/admin/(protected)/reports/page';
+import { Editor } from '../../apps/web/src/features/admin/editor';
+import { AdminQuotations } from '../../apps/web/src/features/admin/panel';
+import { ApiError, type RequestOptions } from '../../apps/web/src/lib/api/request';
 import {
   API_ENDPOINTS as api,
   type Endpoint,
   type LotDetail,
   type ProfitReport,
 } from '../../packages/api-contract/src';
-import LotsPage from '../../apps/web/src/app/[locale]/admin/(protected)/lots/page';
-import LotPage from '../../apps/web/src/app/[locale]/admin/(protected)/lots/[lotId]/page';
-import ReportsPage from '../../apps/web/src/app/[locale]/admin/(protected)/reports/page';
-import { Editor } from '../../apps/web/src/features/admin/editor';
-import { AdminQuotations } from '../../apps/web/src/features/admin/panel';
-import { ApiError, type RequestOptions } from '../../apps/web/src/lib/api/request';
 import { routing } from './web-setup';
 
 const network = vi.hoisted(() => ({ authenticated: vi.fn() }));
@@ -90,24 +90,29 @@ beforeEach(() => {
 });
 
 it('opens a lot after registering its date and purchase price', async () => {
+  routing.params = new URLSearchParams({ q: '12' });
   render(<LotsPage />);
   expect((await screen.findByRole('link', { name: 'Lote n.º 12' })).getAttribute('href')).toBe(
-    '/admin/lots/lot',
+    '/admin/lots/lot?q=12',
   );
   fireEvent.click(button('Crear lote'));
   fill('Fecha de compra', '2026-11-27');
-  fill('Precio de compra (Bs)', '600');
+  fill('Costo total de compra (Bs)', '600');
   submit('Guardar');
-  await waitFor(() => expect(routing.push).toHaveBeenCalledWith('/admin/lots/lot'));
+  await waitFor(() => expect(routing.push).toHaveBeenCalledWith('/admin/lots/lot?q=12'));
   expect(mock).toHaveBeenCalledWith(api.lots.create, {
     body: { id: expect.any(String), purchaseDate: '2026-11-27', cost: 60000 },
   });
 });
 
 it('loads lot details and submits link and unlink operations using the selected product', async () => {
+  routing.params = new URLSearchParams({ q: '12' });
   render(await LotPage({ params: Promise.resolve({ lotId: lot.id }) }));
   await screen.findByRole('heading', { name: 'Lote n.º 12' });
   expect(screen.getByText('Bs 10,00')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Volver a lotes' }).getAttribute('href')).toBe(
+    '/admin/lots?q=12',
+  );
   fireEvent.click(button('Vincular producto'));
   await screen.findByRole('option', { name: 'Abrigo' });
   fill('Buscar producto por nombre', 'abrigo');
@@ -181,6 +186,15 @@ it('changes report dates and creates, edits and annuls expenses', async () => {
     return {};
   });
   render(<ReportsPage />);
+  const table = await screen.findByRole('region', { name: 'Resultados por lote' });
+  const scrollBy = vi.fn();
+  Object.defineProperties(table, {
+    clientWidth: { value: 294 },
+    scrollBy: { value: scrollBy },
+  });
+  fireEvent.click(button('Más columnas'));
+  fireEvent.click(button('Columnas anteriores'));
+  expect(scrollBy.mock.calls).toEqual([[{ left: 182 }], [{ left: -182 }]]);
   expect(await screen.findByText('Ganancia parcial tras gastos')).toBeTruthy();
   expect(screen.getByText(/Hay 1 unidades vendidas sin costo registrado/)).toBeTruthy();
   expect(screen.getByText('Bs 530,00')).toBeTruthy();
@@ -305,7 +319,8 @@ it('posts and refreshes signed adjustments when an origin changes', async () => 
   });
   const saved = vi.fn();
   render(<Editor section="inventory" row={row} close={vi.fn()} saved={saved} />);
-  fill('Cantidad a agregar o retirar (con signo)', '-2');
+  fill('Tipo de ajuste', 'remove');
+  fill('Cantidad de unidades', '2');
   const field = await screen.findByLabelText('Lote n.º 12 (58 disponibles)');
   fireEvent.change(field, { target: { value: '1' } });
   fill('Sin lote (2 disponibles)', '1');
@@ -327,7 +342,8 @@ it('posts and refreshes signed adjustments when an origin changes', async () => 
       ],
     },
   });
-  fill('Cantidad a agregar o retirar (con signo)', '1');
+  fill('Tipo de ajuste', 'add');
+  fill('Cantidad de unidades', '1');
   const destination = await screen.findByLabelText('Destino de las unidades');
   fireEvent.change(destination, { target: { value: 'old' } });
   submit('Guardar');

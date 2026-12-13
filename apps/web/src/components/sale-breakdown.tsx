@@ -1,10 +1,13 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import type { ManualSaleDetails, SaleAmounts } from '@magenis/api-contract';
+import { useLocale, useTranslations } from 'next-intl';
 import { money } from '@/lib/money';
 
-export function SaleTotals({ amounts }: Readonly<{ amounts?: SaleAmounts }>) {
+export function SaleTotals({
+  amounts,
+  showTotal = true,
+}: Readonly<{ amounts?: SaleAmounts; showTotal?: boolean }>) {
   const t = useTranslations('checkout');
   const locale = useLocale();
   return (
@@ -17,10 +20,12 @@ export function SaleTotals({ amounts }: Readonly<{ amounts?: SaleAmounts }>) {
         <dt>{t('discount')}</dt>
         <dd>{amounts ? money(amounts.discountAmount, locale) : '—'}</dd>
       </div>
-      <div className="sale-total">
-        <dt>{t('total')}</dt>
-        <dd>{amounts ? money(amounts.total, locale) : '—'}</dd>
-      </div>
+      {showTotal && (
+        <div className="sale-total">
+          <dt>{t('total')}</dt>
+          <dd>{amounts ? money(amounts.total, locale) : '—'}</dd>
+        </div>
+      )}
     </dl>
   );
 }

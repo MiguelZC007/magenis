@@ -1,22 +1,30 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Button from '@mui/material/Button';
-import { useLocale, useTranslations } from 'next-intl';
 import {
-  API_ENDPOINTS as api,
   type AdminRow,
+  API_ENDPOINTS as api,
   type LotDetail,
   type LotSummary,
 } from '@magenis/api-contract';
-import { Feedback } from '@/components/feedback';
+import Button from '@mui/material/Button';
+import { useSearchParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
-import { AdminFilters, AdminListStatus, AdminPageControls, useAdminPage } from './admin-list';
-import { PurchaseDialog, bolivianToday, formMoney, formValue } from './purchase-dialog';
+import {
+  AdminFilters,
+  AdminListStatus,
+  AdminLoadError,
+  AdminPageControls,
+  useAdminPage,
+  useRouteAdminPage,
+} from './admin-list';
+import { AdminHeading, AdminTable } from './admin-ui';
+import { bolivianToday, formMoney, formValue, PurchaseDialog } from './purchase-dialog';
 
-function CreateLot({ close }: Readonly<{ close: () => void }>) {
+function CreateLot({ close, query }: Readonly<{ close: () => void; query: string }>) {
   const t = useTranslations();
   const router = useRouter();
   const [id] = useState(() => crypto.randomUUID());
@@ -29,7 +37,7 @@ function CreateLot({ close }: Readonly<{ close: () => void }>) {
         const lot = await authenticated<{ id: string }>(api.lots.create, {
           body: { id, purchaseDate: formValue(data, 'date'), cost: formMoney(data) },
         });
-        router.push('/admin/lots/' + lot.id);
+        router.push('/admin/lots/' + lot.id + query);
       }}
     >
       <label>
@@ -37,62 +45,75 @@ function CreateLot({ close }: Readonly<{ close: () => void }>) {
         <input type="date" name="date" defaultValue={bolivianToday()} required />
       </label>
       <label>
-        {t('lots.purchaseCost')}
+        {t('adminUi.lotCost')}
         <input type="number" name="amount" min="0" max="21474836.47" step="0.01" required />
       </label>
     </PurchaseDialog>
   );
 }
 
+function lotSearch(query?: string | null) {
+  return query ? '?' + new URLSearchParams({ q: query }).toString() : '';
+}
+
+function purchaseDateFormat(locale: string) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
+}
+
 export function StockLots() {
   const t = useTranslations();
   const locale = useLocale();
-  const list = useAdminPage<LotSummary>(api.lots.page);
+  const list = useRouteAdminPage<LotSummary>(api.lots.page, ['q']);
+  const date = purchaseDateFormat(locale);
+  const query = lotSearch(list.filters.q);
   const [creating, setCreating] = useState(false);
   return (
-    <section className="panel">
-      <div className="admin-list-toolbar purchase-toolbar">
-        <h1>{t('panel.lots')}</h1>
-        <Button variant="contained" onClick={() => setCreating(true)}>
-          {t('lots.create')}
-        </Button>
-      </div>
+    <section className="admin-page">
+      <AdminHeading
+        title={t('panel.lots')}
+        action={
+          <Button variant="contained" onClick={() => setCreating(true)}>
+            {t('lots.create')}
+          </Button>
+        }
+      />
       <AdminFilters {...list} fields={[{ name: 'q', label: t('lots.search'), type: 'search' }]} />
       <AdminListStatus {...list} />
       {!!list.data?.items.length && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('lots.search')}</th>
-                <th scope="col">{t('lots.purchaseDate')}</th>
-                <th scope="col">{t('lots.purchaseCost')}</th>
-                <th scope="col">{t('lots.received')}</th>
-                <th scope="col">{t('lots.remaining')}</th>
-                <th scope="col">{t('lots.average')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((lot) => (
-                <tr key={lot.id}>
-                  <th scope="row">
-                    <Link href={'/admin/lots/' + lot.id}>
-                      {t('lots.number', { number: lot.number })}
-                    </Link>
-                  </th>
-                  <td>{lot.purchaseDate}</td>
-                  <td>{money(lot.cost, locale)}</td>
-                  <td>{lot.received}</td>
-                  <td>{lot.remaining}</td>
-                  <td>{lot.averageCost === null ? '—' : money(lot.averageCost, locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminTable
+          rows={list.data.items}
+          rowKey={({ id }) => id}
+          columns={[
+            {
+              heading: t('lots.search'),
+              renderCell: (lot) => (
+                <Link href={'/admin/lots/' + lot.id + query}>
+                  {t('lots.number', { number: lot.number })}
+                </Link>
+              ),
+            },
+            {
+              heading: t('lots.purchaseDate'),
+              renderCell: (lot) => date.format(new Date(lot.purchaseDate)),
+            },
+            {
+              heading: t('adminUi.lotCost'),
+              kind: 'number',
+              renderCell: (lot) => money(lot.cost, locale),
+            },
+            { heading: t('lots.received'), kind: 'number', renderCell: (lot) => lot.received },
+            { heading: t('lots.remaining'), kind: 'number', renderCell: (lot) => lot.remaining },
+            {
+              heading: t('lots.average'),
+              kind: 'number',
+              renderCell: (lot) =>
+                lot.averageCost === null ? '—' : money(lot.averageCost, locale),
+            },
+          ]}
+        />
       )}
       <AdminPageControls {...list} />
-      {creating && <CreateLot close={() => setCreating(false)} />}
+      {creating && <CreateLot query={query} close={() => setCreating(false)} />}
     </section>
   );
 }
@@ -133,7 +154,7 @@ function ChangeLotProduct({
 
   const action = t(line ? 'lots.unlink' : 'lots.link');
   return (
-    <PurchaseDialog title={action} action={action} submit={save} close={close}>
+    <PurchaseDialog title={action} action={action} submit={save} close={close} destructive={!!line}>
       {line ? (
         <p>{t('lots.confirmUnlink', { name: line.name, quantity: line.remaining })}</p>
       ) : (
@@ -168,6 +189,7 @@ function ChangeLotProduct({
 export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
   const t = useTranslations();
   const locale = useLocale();
+  const query = lotSearch(useSearchParams().get('q'));
   const [lot, setLot] = useState<LotDetail>();
   const [error, setError] = useState<unknown>();
   const [revision, setRevision] = useState(0);
@@ -188,25 +210,37 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
   }, [lotId, revision]);
 
   return (
-    <section className="panel">
-      <Link href="/admin/lots">{t('panel.lots')}</Link>
-      {!lot && !error && <output>{t('common.loading')}</output>}
-      {!!error && <Feedback error={error} />}
-      {lot && (
-        <>
-          <div className="admin-list-toolbar purchase-toolbar">
-            <h1>{t('lots.number', { number: lot.number })}</h1>
+    <section className="admin-page">
+      <AdminHeading
+        title={lot ? t('lots.number', { number: lot.number }) : t('panel.lots')}
+        back={<Link href={'/admin/lots' + query}>{t('adminUi.backToLots')}</Link>}
+        action={
+          lot && (
             <Button variant="contained" onClick={() => setDialog({ line: null })}>
               {t('lots.link')}
             </Button>
-          </div>
+          )
+        }
+      />
+      {!lot && !error && <output>{t('common.loading')}</output>}
+      {!!error && (
+        <AdminLoadError
+          error={error}
+          retry={() => {
+            setError(undefined);
+            setRevision((value) => value + 1);
+          }}
+        />
+      )}
+      {lot && (
+        <>
           <dl className="purchase-summary">
             <div>
               <dt>{t('lots.purchaseDate')}</dt>
-              <dd>{lot.purchaseDate}</dd>
+              <dd>{purchaseDateFormat(locale).format(new Date(lot.purchaseDate))}</dd>
             </div>
             <div>
-              <dt>{t('lots.purchaseCost')}</dt>
+              <dt>{t('adminUi.lotCost')}</dt>
               <dd>{money(lot.cost, locale)}</dd>
             </div>
             <div>
@@ -225,34 +259,35 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
           {lot.lines.length === 0 ? (
             <p>{t('lots.empty')}</p>
           ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('panel.products')}</th>
-                    <th scope="col">{t('lots.received')}</th>
-                    <th scope="col">{t('lots.remaining')}</th>
-                    <th scope="col">{t('adminTable.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lot.lines.map((line) => (
-                    <tr key={line.productId}>
-                      <th scope="row">{line.name}</th>
-                      <td>{line.received}</td>
-                      <td>{line.remaining}</td>
-                      <td>
-                        {line.linked ? (
-                          <Button onClick={() => setDialog({ line })}>{t('lots.unlink')}</Button>
-                        ) : (
-                          t('lots.unlinked')
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminTable
+              rows={lot.lines}
+              rowKey={({ productId }) => productId}
+              columns={[
+                { heading: t('adminUi.product'), renderCell: (line) => line.name },
+                {
+                  heading: t('lots.received'),
+                  kind: 'number',
+                  renderCell: (line) => line.received,
+                },
+                {
+                  heading: t('lots.remaining'),
+                  kind: 'number',
+                  renderCell: (line) => line.remaining,
+                },
+                {
+                  heading: t('adminTable.actions'),
+                  kind: 'action',
+                  renderCell: (line) =>
+                    line.linked ? (
+                      <Button color="error" onClick={() => setDialog({ line })}>
+                        {t('lots.unlink')}
+                      </Button>
+                    ) : (
+                      t('lots.unlinked')
+                    ),
+                },
+              ]}
+            />
           )}
         </>
       )}

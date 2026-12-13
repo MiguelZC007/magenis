@@ -1,39 +1,40 @@
 // @vitest-environment jsdom
 import './web-setup';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serverLocale } from './web-setup';
-import { API_ENDPOINTS } from '../../packages/api-contract/src';
-import { ApiError } from '../../apps/web/src/lib/api/request';
-import { Catalog } from '../../apps/web/src/features/catalog/catalog';
-import { ProductGrid } from '../../apps/web/src/features/catalog/product-grid';
-import ProductPage, {
-  generateMetadata as productMetadata,
-} from '../../apps/web/src/app/[locale]/(storefront)/products/[slug]/page';
+import SignIn from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-in/page';
+import SignUp from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-up/page';
 import CategoryPage, {
   generateMetadata as categoryMetadata,
 } from '../../apps/web/src/app/[locale]/(storefront)/categories/[slug]/page';
+import StorefrontLayout from '../../apps/web/src/app/[locale]/(storefront)/layout';
+import ProductPage, {
+  generateMetadata as productMetadata,
+} from '../../apps/web/src/app/[locale]/(storefront)/products/[slug]/page';
 import Products, {
   generateMetadata as catalogMetadata,
 } from '../../apps/web/src/app/[locale]/(storefront)/products/page';
-import sitemap from '../../apps/web/src/app/sitemap';
-import robots from '../../apps/web/src/app/robots';
-import { StoreFooter } from '../../apps/web/src/components/store-footer';
-import { StoreTheme } from '../../apps/web/src/theme/store-theme';
-import ErrorPage from '../../apps/web/src/app/[locale]/error';
-import NotFound from '../../apps/web/src/app/[locale]/not-found';
-import RootLayout from '../../apps/web/src/app/[locale]/layout';
-import StorefrontLayout from '../../apps/web/src/app/[locale]/(storefront)/layout';
-import AdminHome from '../../apps/web/src/app/[locale]/admin/(protected)/page';
 import AdminPage from '../../apps/web/src/app/[locale]/admin/(protected)/[section]/page';
 import ProtectedLayout from '../../apps/web/src/app/[locale]/admin/(protected)/layout';
+import AdminNotFound from '../../apps/web/src/app/[locale]/admin/(protected)/not-found';
+import AdminHome from '../../apps/web/src/app/[locale]/admin/(protected)/page';
 import AdminLayout from '../../apps/web/src/app/[locale]/admin/layout';
 import AdminSignInLayout from '../../apps/web/src/app/[locale]/admin/sign-in/layout';
 import AdminSignIn from '../../apps/web/src/app/[locale]/admin/sign-in/page';
-import SignIn from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-in/page';
-import SignUp from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-up/page';
+import ErrorPage from '../../apps/web/src/app/[locale]/error';
+import RootLayout from '../../apps/web/src/app/[locale]/layout';
+import NotFound from '../../apps/web/src/app/[locale]/not-found';
+import robots from '../../apps/web/src/app/robots';
+import sitemap from '../../apps/web/src/app/sitemap';
+import { StoreFooter } from '../../apps/web/src/components/store-footer';
+import { Catalog } from '../../apps/web/src/features/catalog/catalog';
+import { ProductGrid } from '../../apps/web/src/features/catalog/product-grid';
 import requestConfig from '../../apps/web/src/i18n/request';
+import { ApiError } from '../../apps/web/src/lib/api/request';
+import { StoreTheme } from '../../apps/web/src/theme/store-theme';
+import { API_ENDPOINTS } from '../../packages/api-contract/src';
+import { serverLocale } from './web-setup';
 
 const network = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('@/lib/api/request', async (original) => ({
@@ -162,6 +163,10 @@ describe('layouts and locale configuration', () => {
     expect(AdminLayout({ children })).toBe(children);
     expect(React.isValidElement(await AdminSignInLayout({ children }))).toBe(true);
     expect(React.isValidElement(AdminHome())).toBe(true);
+    render(await AdminNotFound());
+    expect(
+      screen.getByRole('link', { name: 'Volver al inicio del panel' }).getAttribute('href'),
+    ).toBe('/admin');
     expect(
       React.isValidElement(await AdminPage({ params: Promise.resolve({ section: 'products' }) })),
     ).toBe(true);

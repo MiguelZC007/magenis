@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from './fixtures';
 
-test('opens a related item from a category without repeating the current product', async ({
+test('Visitante: abre un producto relacionado sin que se repita el que está viendo', async ({
   page,
   data,
   db,
@@ -9,16 +9,21 @@ test('opens a related item from a category without repeating the current product
   const category = await db.category.create({ data: { name: data.key, slug: data.key } });
   const first = await data.product('Abrigo', { categoryId: category.id });
   const related = await data.product('Bolso', { categoryId: category.id });
-  await page.goto('/categories/' + category.slug);
-  await expect(page.getByRole('heading', { name: category.name, level: 1 })).toBeVisible();
-  await page.getByRole('heading', { name: first.name, exact: true }).click();
-  const suggestions = page.getByRole('region', { name: 'Productos relacionados' });
-  await expect(suggestions.getByRole('heading', { name: first.name })).toHaveCount(0);
-  await suggestions.getByRole('heading', { name: related.name, exact: true }).click();
-  await expect(page.getByRole('heading', { name: related.name, level: 1 })).toBeVisible();
+  await test.step('El visitante entra en la categoría y abre la ficha del abrigo', async () => {
+    await page.goto('/categories/' + category.slug);
+    await expect(page.getByRole('heading', { name: category.name, level: 1 })).toBeVisible();
+    await page.getByRole('heading', { name: first.name, exact: true }).click();
+  });
+
+  await test.step('El visitante encuentra el bolso entre las sugerencias y abre su ficha', async () => {
+    const suggestions = page.getByRole('region', { name: 'Productos relacionados' });
+    await expect(suggestions.getByRole('heading', { name: first.name })).toHaveCount(0);
+    await suggestions.getByRole('heading', { name: related.name, exact: true }).click();
+    await expect(page.getByRole('heading', { name: related.name, level: 1 })).toBeVisible();
+  });
 });
 
-test('requires accepting the new price and removing an unavailable item before quoting', async ({
+test('Cliente comprador: acepta el precio actualizado y quita el producto agotado para poder cotizar', async ({
   db,
   data,
   actors,
@@ -26,37 +31,55 @@ test('requires accepting the new price and removing an unavailable item before q
   const revised = await data.product('Precio actualizado', { price: 2_000 });
   const sold = await data.product('Agotado', { stock: 1 });
   const page = await actors.customer(await data.customer('Cliente'));
-  for (const product of [revised, sold]) {
-    await page.goto('/products/' + product.slug);
-    await page.getByRole('button', { name: 'Agregar al carrito' }).click();
-    await expect(page.getByRole('link', { name: 'Ver carrito' })).toBeVisible();
-  }
-  await page.getByRole('link', { name: 'Ver carrito' }).click();
-  await expect(page.getByText('Total · Bs 70,00')).toBeVisible();
+  await test.step('El cliente agrega dos productos al carrito y comprueba el total inicial', async () => {
+    for (const product of [revised, sold]) {
+      await page.goto('/products/' + product.slug);
+      await page.getByRole('button', { name: 'Agregar al carrito' }).click();
+      await expect(page.getByRole('link', { name: 'Ver carrito' })).toBeVisible();
+    }
+    await page.getByRole('link', { name: 'Ver carrito' }).click();
+    await expect(page.getByText('Total · Bs 70,00')).toBeVisible();
+  });
+
+  // El precio y las existencias cambian mientras el cliente tiene abierto el carrito.
   await db.product.update({ where: { id: revised.id }, data: { price: 2_500 } });
   await db.product.update({ where: { id: sold.id }, data: { stock: 0 } });
 
-  await page.reload();
   const row = (name: string) => page.getByRole('article').filter({ hasText: name });
   const submit = page.getByRole('button', { name: 'Enviar cotización' });
-  await expect(row(sold.name)).toContainText('Este producto ya no está disponible.');
-  await expect(row(revised.name)).toContainText('El precio cambió.');
-  await expect(page.getByText('Total · Bs 25,00')).toBeVisible();
-  await expect(submit).toBeDisabled();
-  await row(revised.name).getByRole('button', { name: 'Aceptar precio actualizado' }).click();
-  await expect(row(revised.name).getByText('El precio cambió.')).toHaveCount(0);
-  await expect(submit).toBeDisabled();
-  await row(sold.name).getByRole('button', { name: 'Quitar' }).click();
-  await expect(submit).toBeEnabled();
-  await submit.click();
-  await expect(page).toHaveURL(/\/my-orders$/);
-  await expect(row(revised.name)).toContainText('Bs 25,00 · Pendiente');
-  await expect(row(sold.name)).toHaveCount(0);
-  await page.goto('/cart');
-  await expect(page.getByText('Tu carrito está vacío.')).toBeVisible();
+  await test.step('El cliente recarga el carrito y ve por qué no puede enviar la cotización', async () => {
+    await page.reload();
+    await expect(row(sold.name)).toContainText('Este producto ya no está disponible.');
+    await expect(row(revised.name)).toContainText('El precio cambió.');
+    await expect(page.getByText('Total · Bs 25,00')).toBeVisible();
+    await expect(submit).toBeDisabled();
+  });
+
+  await test.step('El cliente acepta el precio nuevo, pero el producto agotado aún impide el envío', async () => {
+    await row(revised.name).getByRole('button', { name: 'Aceptar precio actualizado' }).click();
+    await expect(row(revised.name).getByText('El precio cambió.')).toHaveCount(0);
+    await expect(submit).toBeDisabled();
+  });
+
+  await test.step('El cliente quita el producto agotado y habilita el envío', async () => {
+    await row(sold.name).getByRole('button', { name: 'Quitar' }).click();
+    await expect(submit).toBeEnabled();
+  });
+
+  await test.step('El cliente envía la cotización y solo ve el producto disponible en Mis pedidos', async () => {
+    await submit.click();
+    await expect(page).toHaveURL(/\/my-orders$/);
+    await expect(row(revised.name)).toContainText('Bs 25,00 · Pendiente');
+    await expect(row(sold.name)).toHaveCount(0);
+  });
+
+  await test.step('El cliente vuelve al carrito y lo encuentra vacío', async () => {
+    await page.goto('/cart');
+    await expect(page.getByText('Tu carrito está vacío.')).toBeVisible();
+  });
 });
 
-test('keeps an unfulfillable quotation pending and shows the rejection to its customer', async ({
+test('Vendedor: rechaza una cotización sin existencias y el cliente ve el rechazo en Mis pedidos', async ({
   db,
   data,
   actors,
@@ -73,24 +96,38 @@ test('keeps an unfulfillable quotation pending and shows the rejection to its cu
       },
     },
   });
-  await adminPage.goto('/admin/quotations');
-  await adminPage.getByRole('searchbox', { name: 'Cliente', exact: true }).fill(customer.name);
   const quote = adminPage.getByRole('row').filter({ hasText: customer.name });
-  await quote.getByRole('button', { name: 'Aprobar cotización' }).click();
-  await expect(
-    adminPage.getByRole('alert').filter({ hasText: 'No hay suficientes unidades.' }),
-  ).toBeVisible();
-  await expect(quote).toContainText('Pendiente');
-  await expect(quote).toContainText('Bs 25,00');
-  await quote.getByRole('button', { name: 'Rechazar cotización' }).click();
-  await expect(quote).toContainText('Rechazada');
+  await test.step('El vendedor intenta aprobar sin existencias y la cotización queda pendiente', async () => {
+    await adminPage.goto('/admin/quotations');
+    await adminPage.getByRole('searchbox', { name: 'Cliente', exact: true }).fill(customer.name);
+    await quote.getByRole('button', { name: 'Aprobar cotización' }).click();
+    await expect(
+      adminPage.getByRole('alert').filter({ hasText: 'No hay suficientes unidades.' }),
+    ).toBeVisible();
+    await expect(quote).toContainText('Pendiente');
+    await expect(quote).toContainText('Bs 25,00');
+  });
 
-  const orders = await actors.customer(customer);
-  await orders.goto('/my-orders');
-  await expect(orders.getByRole('article').filter({ hasText: product.name })).toContainText(
-    'Bs 25,00 · Rechazada',
-  );
-  await adminPage.goto('/admin/sales');
-  await adminPage.getByRole('searchbox', { name: 'Cliente', exact: true }).fill(customer.name);
-  await expect(adminPage.getByText('Sin registros.')).toBeVisible();
+  await test.step('El vendedor confirma el rechazo de la cotización pendiente', async () => {
+    await quote.getByRole('button', { name: 'Rechazar cotización' }).click();
+    await adminPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Rechazar cotización' })
+      .click();
+    await expect(quote).toContainText('Rechazada');
+  });
+
+  await test.step('El cliente comprueba el importe y el rechazo en Mis pedidos', async () => {
+    const orders = await actors.customer(customer);
+    await orders.goto('/my-orders');
+    await expect(orders.getByRole('article').filter({ hasText: product.name })).toContainText(
+      'Bs 25,00 · Rechazada',
+    );
+  });
+
+  await test.step('El vendedor comprueba que no se registró una venta para el cliente', async () => {
+    await adminPage.goto('/admin/sales');
+    await adminPage.getByRole('searchbox', { name: 'Cliente', exact: true }).fill(customer.name);
+    await expect(adminPage.getByText('No hay resultados para estos filtros.')).toBeVisible();
+  });
 });
