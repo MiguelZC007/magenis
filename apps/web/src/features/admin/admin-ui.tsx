@@ -7,7 +7,8 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, type SubmitEvent, useId } from 'react';
+import { DetailFields, ViewDetails } from './table-actions';
 
 export function AdminHeading({
   title,
@@ -27,55 +28,27 @@ export function AdminHeading({
 type Column<Row> = {
   heading: string;
   renderCell: (row: Row) => ReactNode;
-  kind?: 'number' | 'action' | 'detail' | 'status';
+  kind?: 'number' | 'detail' | 'status';
 };
-
-export function AdminCellText({ children }: Readonly<{ children: string }>) {
-  const t = useTranslations('adminUi');
-  const id = useId();
-  const text = useRef<HTMLSpanElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [clipped, setClipped] = useState(false);
-
-  useEffect(() => {
-    const element = text.current;
-    if (expanded || !element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      setClipped(element.scrollHeight > element.clientHeight);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [expanded]);
-
-  return (
-    <>
-      <span id={id} ref={text} className="admin-cell-text" data-expanded={expanded}>
-        {children}
-      </span>
-      {clipped && (
-        <button
-          type="button"
-          className="admin-cell-toggle"
-          aria-controls={id}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {t(expanded ? 'showLess' : 'showMore')}
-        </button>
-      )}
-    </>
-  );
-}
 
 export function AdminTable<Row>({
   rows,
   rowKey,
   columns,
+  title,
+  receipt = false,
+  details,
+  actions,
 }: Readonly<{
   rows: readonly Row[];
   rowKey: (row: Row) => string;
   columns: readonly Column<Row>[];
+  title: (row: Row) => string;
+  receipt?: boolean;
+  details?: (row: Row) => ReactNode;
+  actions?: (row: Row) => ReactNode;
 }>) {
+  const t = useTranslations('adminTable');
   return (
     <div className="admin-records">
       {/* biome-ignore lint/a11y/noRedundantRoles: Keep table semantics when CSS uses a grid. */}
@@ -87,30 +60,54 @@ export function AdminTable<Row>({
                 {heading}
               </th>
             ))}
+            <th scope="col" data-kind="action">
+              {t('actions')}
+            </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={rowKey(row)}>
-              {columns.map(({ heading, renderCell, kind }, index) => {
-                const value = renderCell(row);
-                return index === 0 ? (
-                  <th key={heading} scope="row">
-                    {typeof value === 'string' ? <AdminCellText>{value}</AdminCellText> : value}
-                  </th>
-                ) : (
-                  <td key={heading} data-kind={kind} data-empty={value == null || undefined}>
-                    {kind !== 'action' && (
+          {rows.map((row) => {
+            const cells = columns.map((column) => ({ ...column, value: column.renderCell(row) }));
+            return (
+              <tr key={rowKey(row)}>
+                {cells.map(({ heading, value, kind }, index) => {
+                  const content =
+                    typeof value === 'string' && (index === 0 || kind === 'detail') ? (
+                      <span key={heading} className="admin-cell-text">
+                        {value}
+                      </span>
+                    ) : (
+                      value
+                    );
+                  return index === 0 ? (
+                    <th key={heading} scope="row">
+                      {content}
+                    </th>
+                  ) : (
+                    <td key={heading} data-kind={kind} data-empty={value == null || undefined}>
                       <span className="admin-cell-label" aria-hidden="true">
                         {heading}
                       </span>
-                    )}
-                    {value}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+                      {content}
+                    </td>
+                  );
+                })}
+                <td data-kind="action">
+                  <div className="record-actions">
+                    <ViewDetails title={title(row)} receipt={receipt}>
+                      {!receipt && (
+                        <DetailFields
+                          fields={cells.slice(1).map(({ heading, value }) => [heading, value])}
+                        />
+                      )}
+                      {details?.(row)}
+                    </ViewDetails>
+                    {actions?.(row)}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

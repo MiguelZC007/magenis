@@ -23,6 +23,7 @@ import {
 } from './admin-list';
 import { AdminHeading, AdminTable } from './admin-ui';
 import { bolivianToday, formMoney, formValue, PurchaseDialog } from './purchase-dialog';
+import { TableAction } from './table-actions';
 
 function CreateLot({ close, query }: Readonly<{ close: () => void; query: string }>) {
   const t = useTranslations();
@@ -83,6 +84,8 @@ export function StockLots() {
         <AdminTable
           rows={list.data.items}
           rowKey={({ id }) => id}
+          title={(lot) => t('lots.number', { number: lot.number })}
+          details={(lot) => <LotItems lotId={lot.id} />}
           columns={[
             {
               heading: t('lots.search'),
@@ -186,14 +189,10 @@ function ChangeLotProduct({
   );
 }
 
-export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
-  const t = useTranslations();
-  const locale = useLocale();
-  const query = lotSearch(useSearchParams().get('q'));
+function useLot(lotId: string) {
   const [lot, setLot] = useState<LotDetail>();
   const [error, setError] = useState<unknown>();
   const [revision, setRevision] = useState(0);
-  const [dialog, setDialog] = useState<{ line: LotDetail['lines'][number] | null }>();
   useEffect(() => {
     const controller = new AbortController();
     authenticated<LotDetail>(api.lots.detail, { params: { lotId }, signal: controller.signal })
@@ -208,6 +207,42 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
       });
     return () => controller.abort();
   }, [lotId, revision]);
+  function refresh() {
+    setError(undefined);
+    setRevision((value) => value + 1);
+  }
+  return { lot, error, refresh };
+}
+
+function LotItems({ lotId }: Readonly<{ lotId: string }>) {
+  const t = useTranslations();
+  const { lot, error, refresh } = useLot(lotId);
+  if (error) return <AdminLoadError error={error} retry={refresh} />;
+  if (!lot) return <output>{t('common.loading')}</output>;
+  if (!lot.lines.length) return <p>{t('panel.empty')}</p>;
+  return (
+    <ul className="record-items" aria-label={t('panel.products')}>
+      {lot.lines.map((line) => (
+        <li key={line.productId}>
+          <div>
+            <strong>{line.name}</strong>
+            <div>
+              {t('lots.received')}: {line.received} · {t('lots.remaining')}: {line.remaining}
+            </div>
+          </div>
+          {!line.linked && <span>{t('lots.unlinked')}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const query = lotSearch(useSearchParams().get('q'));
+  const { lot, error, refresh } = useLot(lotId);
+  const [dialog, setDialog] = useState<{ line: LotDetail['lines'][number] | null }>();
 
   return (
     <section className="admin-page">
@@ -223,15 +258,7 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
         }
       />
       {!lot && !error && <output>{t('common.loading')}</output>}
-      {!!error && (
-        <AdminLoadError
-          error={error}
-          retry={() => {
-            setError(undefined);
-            setRevision((value) => value + 1);
-          }}
-        />
-      )}
+      {!!error && <AdminLoadError error={error} retry={refresh} />}
       {lot && (
         <>
           <dl className="purchase-summary">
@@ -262,6 +289,16 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
             <AdminTable
               rows={lot.lines}
               rowKey={({ productId }) => productId}
+              title={(line) => `${t('lots.number', { number: lot.number })} · ${line.name}`}
+              actions={(line) =>
+                line.linked && (
+                  <TableAction
+                    icon="unlink"
+                    label={t('lots.unlink')}
+                    onClick={() => setDialog({ line })}
+                  />
+                )
+              }
               columns={[
                 { heading: t('adminUi.product'), renderCell: (line) => line.name },
                 {
@@ -275,16 +312,9 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
                   renderCell: (line) => line.remaining,
                 },
                 {
-                  heading: t('adminTable.actions'),
-                  kind: 'action',
-                  renderCell: (line) =>
-                    line.linked ? (
-                      <Button color="error" onClick={() => setDialog({ line })}>
-                        {t('lots.unlink')}
-                      </Button>
-                    ) : (
-                      t('lots.unlinked')
-                    ),
+                  heading: t('panel.status'),
+                  kind: 'status',
+                  renderCell: (line) => t(line.linked ? 'adminUi.linked' : 'lots.unlinked'),
                 },
               ]}
             />
@@ -296,7 +326,7 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
           lotId={lotId}
           line={dialog.line}
           close={() => setDialog(undefined)}
-          refresh={() => setRevision((previous) => previous + 1)}
+          refresh={refresh}
         />
       )}
     </section>

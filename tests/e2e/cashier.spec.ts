@@ -159,8 +159,25 @@ for (const mobile of [false, true]) {
       const record = page.getByRole('row').filter({ hasText: customerName });
       await expect(record).toHaveCount(1);
       await expect(record).toContainText(amount);
-      await record.getByText('Ver importes', { exact: true }).click();
-      await expect(record.getByText(/3 × Bs 50,00/)).toBeVisible();
+      await record.getByRole('button', { name: 'Ver más' }).click();
+      const detail = page.getByRole('dialog');
+      await expect(detail.getByRole('heading', { name: 'Recibo de venta' })).toBeVisible();
+      await expect(detail).toContainText('¡Gracias por tu compra!');
+      await expect(detail.getByText(/3 × Bs 50,00/)).toBeVisible();
+      await expect(detail.getByText('Descuento', { exact: true })).toBeVisible();
+      await expect(detail.getByText('Total', { exact: true }).locator('..')).toContainText(amount);
+    });
+
+    await test.step('El vendedor comprueba que la impresión contiene solo el recibo con el importe cobrado', async () => {
+      const detail = page.getByRole('dialog');
+      await expect(detail.getByRole('button', { name: 'Imprimir' })).toBeVisible();
+      await page.emulateMedia({ media: 'print' });
+      await expect(page.locator('.admin-workspace')).toBeHidden();
+      await expect(detail.getByRole('button')).toHaveCount(0);
+      await expect(detail.getByText('Total', { exact: true }).locator('..')).toContainText(amount);
+      await expect(detail.getByText('¡Gracias por tu compra!')).toBeVisible();
+      await page.emulateMedia({ media: 'screen' });
+      await detail.getByRole('button', { name: 'Cerrar' }).click();
     });
 
     if (!mobile) {

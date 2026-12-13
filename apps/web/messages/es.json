@@ -183,6 +183,15 @@
     "quote": "Cotización",
     "sale": "Venta"
   },
+  "receipt": {
+    "sale": "Recibo de venta",
+    "thanks": "¡Gracias por tu compra!",
+    "void": "Esta venta fue anulada.",
+    "PENDING": "Tu cotización está pendiente de aprobación.",
+    "APPROVED": "¡Tu cotización fue aprobada!",
+    "REJECTED": "Esta cotización fue rechazada.",
+    "CANCELLED": "Esta cotización fue anulada."
+  },
   "checkout": {
     "findCustomer": "Buscar cliente",
     "changeCustomer": "Cambiar cliente",
@@ -339,7 +348,9 @@
     "administrator": "Administrador",
     "items": "Artículos",
     "showMore": "Ver más",
-    "showLess": "Ver menos",
+    "close": "Cerrar",
+    "print": "Imprimir",
+    "linked": "Vinculado",
     "phone": "Celular",
     "published": "Publicada",
     "unpublished": "Despublicada",

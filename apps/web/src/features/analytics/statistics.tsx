@@ -21,6 +21,7 @@ import {
   useRouteAdminPage,
 } from '@/features/admin/admin-list';
 import { AdminHeading } from '@/features/admin/admin-ui';
+import { DetailFields, ViewDetails } from '@/features/admin/table-actions';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
@@ -125,6 +126,7 @@ function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; upd
   );
   const catalog = useCatalogOptions(true);
   const t = useTranslations('statistics');
+  const table = useTranslations('adminTable');
   const count = new Intl.NumberFormat(useLocale());
   return (
     <section className="statistics-section" aria-labelledby="statistics-products">
@@ -151,6 +153,7 @@ function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; upd
                 <th scope="col">{t('product')}</th>
                 <th scope="col">{t('visitors')}</th>
                 <th scope="col">{t('views')}</th>
+                <th scope="col">{table('actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -175,6 +178,18 @@ function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; upd
                       {t('views')}
                     </span>
                     {count.format(product.views)}
+                  </td>
+                  <td>
+                    <ViewDetails title={product.name}>
+                      <DetailFields
+                        fields={[
+                          [t('category'), product.category],
+                          [t('period'), t('periods.' + period)],
+                          [t('visitors'), count.format(product.visitors)],
+                          [t('views'), count.format(product.views)],
+                        ]}
+                      />
+                    </ViewDetails>
                   </td>
                 </tr>
               ))}

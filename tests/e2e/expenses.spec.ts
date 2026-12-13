@@ -29,7 +29,9 @@ test('Administrador: registra un gasto general y verifica cómo el flete afecta 
     await page.goto('/admin/reports');
     await from.fill(day);
     await to.fill(day);
-    await expect(lotRow.getByRole('cell').last()).toHaveText('Bs 60,00');
+    await lotRow.getByRole('button', { name: 'Ver más' }).click();
+    await expect(dialog.getByText('Por recuperar').locator('..')).toContainText('Bs 60,00');
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
   });
 
   await test.step('El administrador registra el alquiler como gasto general sin asociarlo al lote', async () => {
@@ -47,7 +49,9 @@ test('Administrador: registra un gasto general y verifica cómo el flete afecta 
     await dialog.getByLabel('Importe (Bs)').fill('35');
     await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(freightRow).toContainText('Bs 35,00');
-    await expect(lotRow.getByRole('cell').last()).toHaveText('Bs 75,00');
+    await lotRow.getByRole('button', { name: 'Ver más' }).click();
+    await expect(dialog.getByText('Por recuperar').locator('..')).toContainText('Bs 75,00');
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
   });
 
   await test.step('El administrador selecciona otro día y deja de ver los gastos anteriores', async () => {
@@ -67,6 +71,7 @@ test('Administrador: registra un gasto general y verifica cómo el flete afecta 
     await dialog.getByRole('button', { name: 'Anular gasto', exact: true }).click();
     await expect(freightRow).toHaveCount(0);
     await expect(rentRow).toContainText('Bs 100,00');
-    await expect(lotRow.getByRole('cell').last()).toHaveText('Bs 40,00');
+    await lotRow.getByRole('button', { name: 'Ver más' }).click();
+    await expect(dialog.getByText('Por recuperar').locator('..')).toContainText('Bs 40,00');
   });
 });

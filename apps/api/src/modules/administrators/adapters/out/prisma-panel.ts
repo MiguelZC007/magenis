@@ -1,18 +1,17 @@
-import type { CatalogListQuery, PanelReader } from '../../application/ports/panel-reader.js';
 import type { AdminRow } from '@magenis/api-contract';
 import type { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
-import { publicProduct } from '../../../catalog/domain/product.js';
 import { categoryFields } from '../../../catalog/adapters/out/prisma-catalog.js';
+import { publicProduct } from '../../../catalog/domain/product.js';
 import { manualSaleDetails } from '../../../sales/adapters/out/manual-sale-details.js';
-
 import {
   adminPage,
+  type CommerceListQuery,
   commerceDates,
   nameSearch,
   pageOffset,
-  type CommerceListQuery,
 } from '../../../shared/admin-pagination.js';
+import type { CatalogListQuery, PanelReader } from '../../application/ports/panel-reader.js';
 
 const productInclude = {
   category: { select: categoryFields },
@@ -95,7 +94,16 @@ function saleRow({
     amount:
       manualSale?.total ??
       quotation.lines.reduce((sum, line) => sum + line.quantity * line.price, 0),
-    ...(manualSale && { manualSale }),
+    ...(manualSale
+      ? { manualSale }
+      : {
+          lines: quotation.lines.map(({ productId, name, quantity, price }) => ({
+            productId,
+            name,
+            quantity,
+            price,
+          })),
+        }),
   };
 }
 

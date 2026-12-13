@@ -54,7 +54,8 @@ test('Administrador: consulta en Estadísticas el recorrido de un visitante por 
       await expect(
         seller.getByRole('heading', { name: 'Estadísticas', exact: true }),
       ).toBeVisible();
-      await expect(row.getByRole('cell')).toHaveText(['1', '2'], { useInnerText: true });
+      await expect(row.getByRole('cell').nth(0)).toHaveAccessibleName('1');
+      await expect(row.getByRole('cell').nth(1)).toHaveAccessibleName('2');
       await expect(seller.getByRole('heading', { name: 'Mapa de recorridos' })).toBeVisible();
     });
 
@@ -74,7 +75,8 @@ test('Administrador: consulta en Estadísticas el recorrido de un visitante por 
       await expect(
         seller.getByRole('region', { name: 'Mapa de recorridos' }).locator('ol > li'),
       ).toHaveCount(journeys.length);
-      await expect(row.getByRole('cell')).toHaveText(['1', '2'], { useInnerText: true });
+      await expect(row.getByRole('cell').nth(0)).toHaveAccessibleName('1');
+      await expect(row.getByRole('cell').nth(1)).toHaveAccessibleName('2');
       // Las consultas del panel no deben contar como visitas a la tienda.
       expect(await visitorId(seller.context())).toBeUndefined();
     });
@@ -85,6 +87,11 @@ test('Administrador: consulta en Estadísticas el recorrido de un visitante por 
       await expect
         .poll(() => seller.evaluate(() => document.documentElement.scrollWidth))
         .toBeLessThanOrEqual(390);
+      await row.getByRole('button', { name: 'Ver más' }).click();
+      const detail = seller.getByRole('dialog', { name });
+      await expect(detail.getByText('7 días')).toBeVisible();
+      await expect(detail.getByText('Aperturas').locator('..')).toContainText('2');
+      await detail.getByRole('button', { name: 'Cerrar' }).click();
     });
 
     await test.step('El administrador cambia a inglés y conserva el período de siete días', async () => {

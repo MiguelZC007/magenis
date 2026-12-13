@@ -1,0 +1,160 @@
+.receipt-dialog .MuiDialog-paper {
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: 12px;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 12px 25px rgb(48 23 59 / 22%));
+}
+.receipt-dialog .MuiDialog-paper::after {
+  content: '';
+  flex: none;
+  height: 7px;
+  background: conic-gradient(from -45deg at bottom, white 90deg, transparent 0) center top / 14px
+    7px;
+}
+.receipt-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 18px 4px;
+  background: white;
+}
+.receipt-dialog .receipt-body {
+  padding: 0 clamp(18px, 6vw, 32px) 22px;
+  background: white;
+}
+.receipt {
+  color: var(--brand-ink);
+  font-size: 0.925rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.receipt-brand,
+.receipt footer {
+  text-align: center;
+  color: var(--brand-dark);
+}
+.receipt-brand strong {
+  font:
+    400 2.1rem/1.1 'Instrument Serif',
+    Georgia,
+    serif;
+}
+.receipt-brand h2 {
+  margin: 4px 0 18px;
+  color: var(--brand-purple);
+  font:
+    600 0.95rem/1.4 'DM Sans Variable',
+    sans-serif;
+}
+.receipt dl,
+.receipt-items {
+  margin: 0;
+  padding: 10px 0;
+  border-block: 1px dashed var(--brand-outline);
+}
+.receipt dl > div,
+.receipt-columns,
+.receipt-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding-block: 4px;
+}
+.receipt .record-fields > div {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.receipt dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+}
+.receipt dt,
+.receipt-items li > div > div {
+  color: var(--brand-muted);
+}
+.receipt-columns {
+  padding-block: 14px 4px;
+  color: var(--brand-purple);
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.receipt-items {
+  border: 0;
+  padding: 0 0 10px;
+}
+.receipt-items li {
+  padding-block: 7px;
+}
+.receipt-items li > div > div {
+  margin-top: 4px;
+  font-size: 0.86rem;
+}
+.receipt-items strong {
+  font-weight: 650;
+}
+.receipt .sale-totals {
+  padding-bottom: 0;
+}
+.receipt .sale-total {
+  margin-top: 10px;
+  border-top: 1px solid var(--brand-lilac);
+  padding-block: 12px;
+  font-size: 1.35rem;
+}
+.receipt .sale-total :is(dt, dd) {
+  color: var(--brand-dark);
+  font-weight: 750;
+}
+.receipt footer {
+  margin-top: 20px;
+  font-size: 0.95rem;
+  font-weight: 550;
+}
+@media print {
+  body:has(> .receipt-dialog) > :not(.receipt-dialog),
+  .receipt-dialog .MuiBackdrop-root,
+  .receipt-actions button,
+  .receipt-dialog .MuiDialog-paper::after {
+    display: none;
+  }
+  body:has(> .receipt-dialog) {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .receipt-dialog.MuiModal-root,
+  .receipt-dialog .MuiDialog-container,
+  .receipt-dialog .MuiDialog-paper,
+  .receipt-dialog .receipt-body {
+    display: block;
+    position: static;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    margin: 0 auto;
+    padding: 0;
+    filter: none;
+  }
+  .receipt-dialog .MuiDialog-paper {
+    width: min(100%, 110mm);
+  }
+  .receipt-actions {
+    justify-content: center;
+    padding: 0;
+  }
+  .receipt-items li,
+  .receipt dl {
+    break-inside: avoid;
+  }
+  .receipt-brand,
+  .receipt-columns,
+  .receipt .sale-totals {
+    break-after: avoid;
+  }
+}

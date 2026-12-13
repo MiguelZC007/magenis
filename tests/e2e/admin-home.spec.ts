@@ -8,7 +8,7 @@ test('Administrador: consulta las ventas de hoy y abre las tareas pendientes des
 }) => {
   // El inicio debe distinguir la venta completada de la cotización aún pendiente.
   const customer = await data.customer('Cliente del inicio');
-  const missing = await data.product({ stock: 0 });
+  const missing = await data.product({ stock: 0, price: 4500 });
   const completed = await db.quotation.create({
     data: {
       customerId: customer.id,
@@ -59,12 +59,31 @@ test('Administrador: consulta las ventas de hoy y abre las tareas pendientes des
     ).toHaveText(netSales!);
   });
 
-  await test.step('El administrador abre las cotizaciones pendientes y localiza la acción de aprobar', async () => {
+  await test.step('El administrador consulta los artículos de la cotización pendiente sin aprobarla', async () => {
     await adminPage.goto('/admin');
     await adminPage.getByRole('link', { name: /Cotizaciones pendientes/ }).click();
     await expect(adminPage).toHaveURL(/\/admin\/quotations\?status=PENDING$/);
     const pending = adminPage.getByRole('row').filter({ hasText: customer.name });
     await expect(pending.getByRole('button', { name: 'Aprobar cotización' })).toBeInViewport();
+    await pending.getByRole('button', { name: 'Ver más' }).click();
+    const detail = adminPage.getByRole('dialog');
+    await expect(detail.getByRole('heading', { name: 'Cotización' })).toBeVisible();
+    await expect(detail).toContainText('Tu cotización está pendiente de aprobación.');
+    await expect(detail).toContainText(missing.name);
+    await expect(detail).toContainText('1 × Bs 45,00');
+    await detail.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(pending).toContainText('Pendiente');
+  });
+
+  await test.step('El administrador ve el precio histórico de la venta aunque cambie el precio de catálogo', async () => {
+    await db.product.update({ where: { id: missing.id }, data: { price: 5200 } });
+    await adminPage.goto('/admin/sales');
+    const sale = adminPage.getByRole('row').filter({ hasText: customer.name });
+    await sale.getByRole('button', { name: 'Ver más' }).click();
+    const detail = adminPage.getByRole('dialog');
+    await expect(detail.getByRole('heading', { name: 'Recibo de venta' })).toBeVisible();
+    await expect(detail).toContainText('1 × Bs 45,00');
+    await detail.getByRole('button', { name: 'Cerrar' }).click();
   });
 
   const stockRow = adminPage.getByRole('row').filter({ hasText: missing.name });
@@ -85,6 +104,10 @@ test('Administrador: consulta las ventas de hoy y abre las tareas pendientes des
     await adminPage.getByRole('button', { name: 'Filters (1)' }).click();
     await expect(adminPage.getByRole('combobox', { name: 'Stock', exact: true })).toHaveValue('no');
     await expect(stockRow.getByRole('button', { name: 'Adjust inventory' })).toBeVisible();
+    await stockRow.getByRole('button', { name: 'Show more' }).click();
+    const detail = adminPage.getByRole('dialog');
+    await expect(detail).toContainText('Sold');
+    await detail.getByRole('button', { name: 'Close' }).click();
   });
 });
 

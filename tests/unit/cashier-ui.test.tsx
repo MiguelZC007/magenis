@@ -204,10 +204,14 @@ it('renders the stored sale amounts in the admin and the customer order history'
   expect(within(adminRecord).getByRole('rowheader', { name: 'Ana' })).toBeTruthy();
   expect(within(adminRecord).getByRole('cell', { name: 'Bs 29,00' })).toBeTruthy();
   expect(within(adminRecord).getByText('Completada')).toBeTruthy();
-  expect(within(adminRecord).getByText(/Abrigo · 1 × Bs 20,00 − Bs 1,00/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Nueva venta' }).getAttribute('href')).toBe(
     '/admin/checkout',
   );
+  fireEvent.click(within(adminRecord).getByRole('button', { name: 'Ver más' }));
+  const detail = within(screen.getByRole('dialog', { name: 'Venta · Ana' }));
+  expect(detail.getByText('Abrigo')).toBeTruthy();
+  expect(detail.getByText('1 × Bs 20,00 − Bs 1,00')).toBeTruthy();
+  expect(detail.getByText('Bs 19,00')).toBeTruthy();
   unmount();
   render(<QuotationList />);
   const order = await screen.findByRole('article');

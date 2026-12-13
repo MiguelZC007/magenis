@@ -33,7 +33,6 @@ select {
   outline: 3px solid var(--brand-purple);
   outline-offset: 3px;
 }
-.masthead,
 .store-main,
 .footer-inner {
   max-width: 1440px;
@@ -44,6 +43,8 @@ select {
   position: sticky;
   top: 0;
   z-index: 3;
+  width: 100%;
+  padding-inline: clamp(20px, 5vw, 80px);
   background: color-mix(in srgb, var(--brand-wash) 88%, transparent);
   backdrop-filter: blur(14px);
   min-height: 84px;

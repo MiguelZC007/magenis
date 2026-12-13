@@ -9,7 +9,6 @@ import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Feedback } from '@/components/feedback';
-import { SaleBreakdown } from '@/components/sale-breakdown';
 import { Link } from '@/i18n/navigation';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
@@ -21,10 +20,12 @@ import {
   useCatalogOptions,
   useRouteAdminPage,
 } from './admin-list';
-import { AdminCellText, AdminDialog, AdminHeading, AdminStatus, AdminTable } from './admin-ui';
+import { AdminDialog, AdminHeading, AdminStatus, AdminTable } from './admin-ui';
 import { Editor, editorAction, editorTitle } from './editor';
+import { ProductDetails, Receipt } from './record-details';
 import type { Section } from './sections';
 import { loadOriginChoices, type OriginChoice, StockAllocationDialog } from './stock-selection';
+import { TableAction } from './table-actions';
 
 const lists = {
   categories: API_ENDPOINTS.catalog.categories.page,
@@ -145,6 +146,38 @@ export function AdminQuotations() {
         <AdminTable
           rows={list.data.items}
           rowKey={({ id }) => id}
+          title={(row) => `${t('orders.quote')} · ${row.customerName}`}
+          receipt
+          details={(row) => (
+            <Receipt
+              order={row}
+              date={date}
+              status={
+                <AdminStatus tone={statusTone(row.status)}>{t('states.' + row.status)}</AdminStatus>
+              }
+            />
+          )}
+          actions={(row) =>
+            row.status === 'PENDING' && (
+              <>
+                <TableAction
+                  icon="approve"
+                  label={t('panel.approve')}
+                  disabled={busy}
+                  onClick={() => prepare(row)}
+                />
+                <TableAction
+                  icon="reject"
+                  label={t('panel.reject')}
+                  disabled={busy}
+                  onClick={() => {
+                    setError(undefined);
+                    setRejecting(row);
+                  }}
+                />
+              </>
+            )
+          }
           columns={[
             { heading: t('adminTable.customer'), renderCell: (row) => row.customerName },
             {
@@ -166,33 +199,8 @@ export function AdminQuotations() {
             {
               heading: t('adminUi.items'),
               kind: 'detail',
-              renderCell: (row) => (
-                <AdminCellText>
-                  {row.lines.map(({ quantity, name }) => quantity + ' × ' + name).join(', ')}
-                </AdminCellText>
-              ),
-            },
-            {
-              heading: t('adminTable.actions'),
-              kind: 'action',
               renderCell: (row) =>
-                row.status === 'PENDING' ? (
-                  <div className="actions">
-                    <Button variant="contained" disabled={busy} onClick={() => prepare(row)}>
-                      {t('panel.approve')}
-                    </Button>
-                    <Button
-                      color="error"
-                      disabled={busy}
-                      onClick={() => {
-                        setError(undefined);
-                        setRejecting(row);
-                      }}
-                    >
-                      {t('panel.reject')}
-                    </Button>
-                  </div>
-                ) : null,
+                row.lines.map(({ quantity, name }) => quantity + ' × ' + name).join(', '),
             },
           ]}
         />
@@ -369,6 +377,29 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
         <AdminTable
           rows={list.data.items}
           rowKey={({ id }) => id}
+          title={(row) => `${isSales ? t('orders.sale') : names[section]} · ${row.name}`}
+          receipt={isSales}
+          details={(row) => {
+            if (isSales) return <Receipt order={row} date={date} status={status(row)} />;
+            if (section === 'products' || section === 'inventory') {
+              return (
+                <ProductDetails
+                  row={row}
+                  subcategories={catalog.data.subcategories}
+                  inventory={section === 'inventory'}
+                />
+              );
+            }
+          }}
+          actions={(row) =>
+            row.state !== 'CANCELLED' && (
+              <TableAction
+                icon={isSales ? 'void' : section === 'inventory' ? 'adjust' : 'edit'}
+                label={t(editorAction(section))}
+                onClick={() => setEditor({ row })}
+              />
+            )
+          }
           columns={[
             { heading: names[section], renderCell: (row) => row.name },
             ...(isSales
@@ -393,14 +424,8 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
             {
               heading: detail[section],
               kind: 'detail',
-              renderCell: (row) => (
-                <>
-                  <AdminCellText>
-                    {row.detail || (section === 'subcategories' ? t('adminTable.general') : '—')}
-                  </AdminCellText>
-                  {row.manualSale && <SaleBreakdown sale={row.manualSale} />}
-                </>
-              ),
+              renderCell: (row) =>
+                row.detail || (section === 'subcategories' ? t('adminTable.general') : '—'),
             },
             ...(section === 'products'
               ? [
@@ -429,16 +454,6 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
               ),
               kind: 'status',
               renderCell: status,
-            },
-            {
-              heading: t('adminTable.actions'),
-              kind: 'action',
-              renderCell: (row) =>
-                row.state === 'CANCELLED' ? null : (
-                  <Button color={isSales ? 'error' : 'primary'} onClick={() => setEditor({ row })}>
-                    {t(editorAction(section))}
-                  </Button>
-                ),
             },
           ]}
         />

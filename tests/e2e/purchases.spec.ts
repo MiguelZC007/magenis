@@ -91,6 +91,18 @@ test('Administrador: recibe un lote mixto y consulta su recuperación tras una v
     });
   });
 
+  await test.step('El administrador consulta los productos y las unidades restantes desde la lista de lotes', async () => {
+    await page.goto('/admin/lots?q=' + number);
+    const lot = page
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: 'Lote n.º ' + number, exact: true }) });
+    await lot.getByRole('button', { name: 'Ver más' }).click();
+    await expect(dialog.getByRole('listitem').filter({ hasText: first.name })).toContainText(
+      'Unidades restantes: 19',
+    );
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+  });
+
   await test.step('El administrador registra un flete de Bs 30 asociado al lote', async () => {
     await page.getByRole('link', { name: 'Reportes', exact: true }).click();
     await page.getByRole('button', { name: 'Registrar gasto' }).click();

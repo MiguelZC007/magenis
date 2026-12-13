@@ -7,7 +7,7 @@ const photoFile = (path: string) =>
     basename(path),
   );
 
-test('Administrador: despliega las subcategorías de Ropa sin perder de vista el estado ni las acciones', async ({
+test('Administrador: consulta todas las subcategorías de Ropa y vuelve a la misma fila con el teclado', async ({
   adminPage,
   db,
   data,
@@ -31,7 +31,7 @@ test('Administrador: despliega las subcategorías de Ropa sin perder de vista el
     has: adminPage.getByRole('rowheader', { name: 'Ropa', exact: true }),
   });
   const more = row.getByRole('button', { name: 'Ver más' });
-  const less = row.getByRole('button', { name: 'Ver menos' });
+  const dialog = adminPage.getByRole('dialog', { name: 'Categoría · Ropa' });
   const edit = row.getByRole('button', { name: 'Editar' });
   const list = row.locator('[data-kind="detail"] .admin-cell-text');
   const widths = () => row.evaluate((tr) => Array.from(tr.children, (cell) => cell.clientWidth));
@@ -45,15 +45,17 @@ test('Administrador: despliega las subcategorías de Ropa sin perder de vista el
   });
 
   const initialWidths = await widths();
-  await test.step('El administrador despliega la lista completa sin cambiar el ancho de las columnas', async () => {
+  await test.step('El administrador consulta el estado y todas las subcategorías sin entrar a editar', async () => {
+    const fullText = await list.textContent();
     await more.press('Enter');
-    await expect(less).toBeFocused();
-    expect(await list.evaluate((el) => el.scrollHeight === el.clientHeight)).toBe(true);
-    expect(await widths()).toEqual(initialWidths);
+    await expect(dialog.getByText(fullText!, { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Habilitado')).toBeVisible();
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
   });
 
-  await test.step('El administrador vuelve a resumir la lista con el teclado y conserva el foco', async () => {
-    await less.press('Enter');
+  await test.step('El administrador cierra con Escape y conserva el foco y el ancho de las columnas', async () => {
+    await adminPage.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
     await expect(more).toBeFocused();
     expect(await widths()).toEqual(initialWidths);
   });
@@ -157,8 +159,18 @@ test('Administrador: publica un producto con galería y lo retira de la tienda d
       .toBeGreaterThan(0);
   });
 
-  await test.step('El administrador abre la ficha en el celular y comprueba que conserva la portada', async () => {
+  await test.step('El administrador consulta ambas fotos y el costo en el celular sin editar la prenda', async () => {
     await adminPage.setViewportSize({ width: 390, height: 844 });
+    await row.getByRole('button', { name: 'Ver más' }).click();
+    await expect(dialog.getByRole('img')).toHaveCount(2);
+    await expect(dialog.getByText('Bs 45,00')).toBeVisible();
+    await expect(dialog.getByText('Bs 125,00')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Guardar' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(adminPage.getByRole('searchbox')).toHaveValue(name);
+  });
+
+  await test.step('El administrador abre la edición en el celular y comprueba que conserva la portada', async () => {
     const edit = row.getByRole('button', { name: 'Editar', exact: true });
     await expect(edit).toBeInViewport();
     await edit.click();

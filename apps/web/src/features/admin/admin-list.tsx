@@ -10,6 +10,7 @@ import { Feedback } from '@/components/feedback';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
+import { TableAction } from './table-actions';
 
 const sizes = [10, 25, 50];
 
@@ -282,12 +283,20 @@ export function AdminPageControls({
           })}
         </output>
       )}
-      <Button disabled={page === 1 || !data} onClick={() => setPage(page - 1)}>
-        {t('previous')}
-      </Button>
-      <Button disabled={!data?.hasMore} onClick={() => setPage(page + 1)}>
-        {t('next')}
-      </Button>
+      <div className="record-actions">
+        <TableAction
+          icon="previous"
+          label={t('previous')}
+          disabled={page === 1 || !data}
+          onClick={() => setPage(page - 1)}
+        />
+        <TableAction
+          icon="next"
+          label={t('next')}
+          disabled={!data?.hasMore}
+          onClick={() => setPage(page + 1)}
+        />
+      </div>
     </div>
   );
 }

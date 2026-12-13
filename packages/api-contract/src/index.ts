@@ -92,6 +92,7 @@ export interface AdminRow {
   description?: string;
   inQuotation?: boolean;
   manualSale?: ManualSaleDetails;
+  lines?: QuoteView['lines'];
 }
 export * from './analytics.js';
 

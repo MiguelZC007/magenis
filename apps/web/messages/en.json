@@ -183,6 +183,15 @@
     "quote": "Quotation",
     "sale": "Sale"
   },
+  "receipt": {
+    "sale": "Sales receipt",
+    "thanks": "Thank you for your purchase!",
+    "void": "This sale was cancelled.",
+    "PENDING": "Your quotation is awaiting approval.",
+    "APPROVED": "Your quotation was approved!",
+    "REJECTED": "This quotation was rejected.",
+    "CANCELLED": "This quotation was cancelled."
+  },
   "checkout": {
     "findCustomer": "Find customer",
     "changeCustomer": "Change customer",
@@ -339,7 +348,9 @@
     "administrator": "Administrator",
     "items": "Items",
     "showMore": "Show more",
-    "showLess": "Show less",
+    "close": "Close",
+    "print": "Print",
+    "linked": "Linked",
     "phone": "Phone",
     "published": "Published",
     "unpublished": "Unpublished",

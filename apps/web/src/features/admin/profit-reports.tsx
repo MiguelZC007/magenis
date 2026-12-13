@@ -23,6 +23,7 @@ import {
 } from './admin-list';
 import { AdminHeading, AdminTable } from './admin-ui';
 import { bolivianToday, formMoney, formValue, PurchaseDialog } from './purchase-dialog';
+import { DetailFields, TableAction, ViewDetails } from './table-actions';
 
 type ExpenseAction = { kind: 'save'; expense?: Expense } | { kind: 'void'; expense: Expense };
 
@@ -168,12 +169,18 @@ function ReportValues({ report }: Readonly<{ report: ProfitReport }>) {
           <div className="admin-table-overflow-hint">
             <p>{t('adminUi.moreColumns')}</p>
             <div className="actions">
-              <Button onClick={() => scrollColumns(-1)} aria-controls="report-table">
-                {t('adminUi.previousColumns')}
-              </Button>
-              <Button onClick={() => scrollColumns(1)} aria-controls="report-table">
-                {t('adminUi.nextColumns')}
-              </Button>
+              <TableAction
+                icon="previous"
+                label={t('adminUi.previousColumns')}
+                controls="report-table"
+                onClick={() => scrollColumns(-1)}
+              />
+              <TableAction
+                icon="next"
+                label={t('adminUi.nextColumns')}
+                controls="report-table"
+                onClick={() => scrollColumns(1)}
+              />
             </div>
           </div>
           <section
@@ -191,6 +198,7 @@ function ReportValues({ report }: Readonly<{ report: ProfitReport }>) {
                       {t('reports.' + name)}
                     </th>
                   ))}
+                  <th scope="col">{t('adminTable.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -204,6 +212,29 @@ function ReportValues({ report }: Readonly<{ report: ProfitReport }>) {
                     {lotColumns.map((name) => (
                       <td key={name}>{money(lot[name], locale)}</td>
                     ))}
+                    <td>
+                      <ViewDetails title={t('lots.number', { number: lot.lotNumber })}>
+                        <DetailFields
+                          fields={(['balance', ...lotColumns] as const).map((name) => [
+                            t(
+                              'reports.' +
+                                (name === 'profit' && lot.unitsWithUnknownCost
+                                  ? 'partialProfit'
+                                  : name),
+                            ),
+                            money(lot[name], locale),
+                          ])}
+                        />
+                        {lot.unitsWithUnknownCost > 0 && (
+                          <p>
+                            {t('reports.unknownCost', {
+                              units: lot.unitsWithUnknownCost,
+                              amount: money(lot.salesWithUnknownCost, locale),
+                            })}
+                          </p>
+                        )}
+                      </ViewDetails>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -273,6 +304,21 @@ export function ProfitReports() {
         <AdminTable
           rows={expenses.data.items}
           rowKey={({ id }) => id}
+          title={(expense) => expense.concept}
+          actions={(expense) => (
+            <>
+              <TableAction
+                icon="edit"
+                label={t('editor.edit')}
+                onClick={() => setSelected({ kind: 'save', expense })}
+              />
+              <TableAction
+                icon="void"
+                label={t('reports.voidExpense')}
+                onClick={() => setSelected({ kind: 'void', expense })}
+              />
+            </>
+          )}
           columns={[
             { heading: t('reports.concept'), renderCell: (expense) => expense.concept },
             {
@@ -290,20 +336,6 @@ export function ProfitReports() {
               heading: t('reports.amount'),
               kind: 'number',
               renderCell: (expense) => money(expense.amount, locale),
-            },
-            {
-              heading: t('adminTable.actions'),
-              kind: 'action',
-              renderCell: (expense) => (
-                <div className="actions">
-                  <Button onClick={() => setSelected({ kind: 'save', expense })}>
-                    {t('editor.edit')}
-                  </Button>
-                  <Button color="error" onClick={() => setSelected({ kind: 'void', expense })}>
-                    {t('reports.voidExpense')}
-                  </Button>
-                </div>
-              ),
             },
           ]}
         />
