@@ -44,9 +44,8 @@ select {
   position: sticky;
   top: 0;
   z-index: 3;
-  background: transparent;
+  background: color-mix(in srgb, var(--brand-wash) 88%, transparent);
   backdrop-filter: blur(14px);
-  text-shadow: 0 0 3px var(--brand-white), 0 0 6px var(--brand-white), 0 0 10px var(--brand-white);
   min-height: 84px;
   display: flex;
   align-items: center;
@@ -88,8 +87,8 @@ h2 {
   padding: 4px;
 }
 .languages [aria-current] {
-  border-bottom: 2px solid;
-  border-bottom-color: var(--brand-pink);
+  color: var(--brand-dark);
+  border-bottom: 2px solid var(--brand-purple);
 }
 .store-main {
   min-height: 72vh;
@@ -112,8 +111,8 @@ h2 {
   margin: 0;
 }
 .store-footer {
-  background: var(--brand-purple);
-  color: var(--brand-white);
+  background: var(--brand-lavender);
+  color: var(--brand-dark);
 }
 .footer-inner {
   display: grid;
@@ -122,7 +121,6 @@ h2 {
   gap: 22px;
   padding-block: clamp(32px, 5vw, 64px);
 }
-.footer-inner .wordmark { color: var(--brand-white); }
 .footer-inner .wordmark,
 .social-links {
   justify-self: start;
@@ -145,12 +143,8 @@ h2 {
   background: var(--brand-white);
   color: var(--brand-purple);
 }
-.store-footer a:focus-visible {
-  outline-color: var(--brand-white);
-}
 .footer-admin {
   grid-area: 1 / 2;
-  color: var(--brand-cream);
   font-size: 14px;
 }
 @media (max-width: 480px) {
@@ -175,9 +169,9 @@ h2 {
   border: 1px solid var(--brand-border);
 }
 .chip[aria-current='true'] {
-  background: var(--brand-purple);
-  color: var(--brand-white);
-  border-color: var(--brand-purple);
+  background: var(--brand-lavender);
+  color: var(--brand-dark);
+  border-color: var(--brand-outline);
 }
 
 input,
@@ -263,13 +257,13 @@ select {
 .product-purchase .product-cart-button {
   width: 44px;
   height: 44px;
-  border: 1px solid var(--brand-border);
-  color: inherit;
+  background: var(--brand-wash);
+  border: 1px solid var(--brand-pink);
+  color: var(--brand-dark);
 }
 .product-purchase .product-cart-button:hover {
-  color: var(--brand-purple);
-  border-color: var(--brand-purple);
-  background: color-mix(in srgb, var(--brand-gold) 14%, var(--brand-white));
+  border-color: var(--brand-rose);
+  background: var(--brand-pink);
 }
 .product-purchase .product-cart-button:disabled { opacity: .45; }
 .product-purchase .product-cart-button:focus-visible { outline: 3px solid var(--brand-purple); }
@@ -449,7 +443,7 @@ select {
     height: 44px;
     border-radius: 50%;
   }
-  .main-nav a:hover { background: color-mix(in srgb, var(--brand-pink) 14%, transparent); }
+  .main-nav a:hover { background: var(--brand-pink); }
   .main-nav svg { display: block; }
   .main-nav span { display: none; }
   .grid {
@@ -521,7 +515,7 @@ body:has(.category-hero) .masthead {
   border-radius: 6px;
 }
 .catalog-search input { width: 100%; min-width: 0; border: 0; }
-.catalog-search button { display: grid; place-items: center; color: inherit; background: transparent; border: 0; }
+.catalog-search button { display: grid; place-items: center; color: var(--brand-dark); background: var(--brand-lavender); border: 0; border-radius: 0 5px 5px 0; }
 .catalog-search :focus-visible { outline-offset: -3px; }
 .catalog-filter-toggle { display: none; }
 .catalog-selects { display: grid; gap: 14px; padding: 4px; }
@@ -597,12 +591,12 @@ body:has(.category-hero) .masthead {
   max-width: 100%;
   padding: 9px 22px;
   border-radius: 40px;
-  background: var(--brand-purple);
-  color: var(--brand-white);
+  background: var(--brand-pink);
+  color: var(--brand-dark);
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-.hero-filter:hover { background: var(--brand-dark); }
+.hero-filter:hover { background: var(--brand-rose); }
 .hero-filter span { margin-left: 5px; }
 .hero-categories {
   grid-area: 1 / 1 / -1 / -1;
@@ -618,7 +612,7 @@ body:has(.category-hero) .masthead {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 82% 50% at var(--edge) center,
-    transparent 77%, color-mix(in srgb, var(--brand-lilac) 32%, var(--brand-cream)) 77.5%, color-mix(in srgb, var(--brand-lilac) 16%, var(--brand-cream)) 99.5%, transparent 100%);
+    transparent 77%, var(--brand-lavender) 77.5%, var(--brand-cream) 99.5%, transparent 100%);
 }
 .hero-category {
   position: absolute;

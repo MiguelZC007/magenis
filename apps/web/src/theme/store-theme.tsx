@@ -18,6 +18,19 @@ const options: ThemeOptions = {
   },
   shape: { borderRadius: 4 },
   components: {
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: {
+          '&.MuiButton-contained.MuiButton-colorPrimary:not(.Mui-disabled)': {
+            backgroundColor: brandColors.pink,
+            color: brandColors.dark,
+            '&:hover': { backgroundColor: brandColors.rose },
+          },
+          '&.Mui-focusVisible': { outline: `3px solid ${brandColors.purple}`, outlineOffset: 2 },
+        },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: { notchedOutline: { borderColor: brandColors.outline } },
     },

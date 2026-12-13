@@ -1,20 +1,22 @@
 import type { CSSProperties } from 'react';
 
 export const brandColors = {
-  purple: '#703075',
-  pink: '#EB6993',
-  lilac: '#C89AD9',
-  cream: '#F7E4D5',
-  gold: '#EEAD28',
+  purple: '#755284',
+  pink: '#FFD0DF',
+  rose: '#F7B4CD',
+  lilac: '#DBC5F3',
+  lavender: '#EFE8FC',
+  cream: '#FFE7D5',
+  gold: '#FFEDBE',
   white: '#FFFFFF',
-  dark: '#55205B',
-  ink: '#391E3D',
-  muted: '#715C74',
-  border: '#DDCAE4',
-  outline: '#9B7EA5',
-  surface: '#FCF7FD',
-  wash: '#FDF6F0',
-  error: '#962D36',
+  dark: '#593965',
+  ink: '#49394F',
+  muted: '#716377',
+  border: '#E5DAED',
+  outline: '#9C89A9',
+  surface: '#F8F4FE',
+  wash: '#FFF2F5',
+  error: '#A13F56',
 } as const;
 
 export const brandCssVariables = Object.fromEntries(
