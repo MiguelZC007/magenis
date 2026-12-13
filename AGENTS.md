@@ -19,7 +19,8 @@
 
 - Run `pnpm build` before contract, integration or E2E tests: they use compiled artifacts. `pnpm typecheck` also checks test code; `pnpm --filter @magenis/web typecheck` checks only the web app.
 - `pnpm test` runs route, translation-key and cache checks only. Contract, `pnpm test:unit` and `pnpm test:integration` cache successful runs; append `--force` to rerun. For one unit file use `pnpm exec vitest run tests/unit/cashier-ui.test.tsx`.
-- Integration and E2E require PostgreSQL, a separate `TEST_DATABASE_URL` and MinIO. Before integration, with `TEST_DATABASE_URL` exported, run `DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @magenis/api db:deploy`.
+- Integration requires MinIO and a separate PostgreSQL database. With `TEST_DATABASE_URL` exported, run `DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @magenis/api db:deploy` first.
+- Local E2E restores `.e2e-seed/` into temporary Docker services when present (see README). This is a private, frozen snapshot: never commit it or regenerate it unless explicitly requested. Without it or in CI, E2E uses `TEST_DATABASE_URL`, MinIO and the sample seed.
 - Playwright migrates and seeds the test database itself, then starts web/API on 3411/4311. Set `TEST_ADMIN_PASSWORD` or `SEED_ADMIN_PASSWORD`. Install Chromium with `pnpm exec playwright install chromium`.
 - E2E runs locally: `pnpm test:e2e` (not `pnpm test e2e`) or `pnpm test:e2e:ui`. Select one scenario by file and line: `pnpm test:e2e tests/e2e/inventory.spec.ts:8`. Omit `:8` for the whole file.
 - `pnpm check` runs Biome on JS/TS/JSON; `pnpm exec biome check --write <paths>` also organizes imports. Use Prettier for Markdown, YAML and CSS.

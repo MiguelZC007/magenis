@@ -8,7 +8,7 @@ test('Administrador: registra un gasto general y verifica cómo el flete afecta 
 }) => {
   const day = '2026-01-15';
   const date = new Date(day);
-  const product = await data.product('Lote con flete', { stock: 2 });
+  const product = await data.product({ stock: 2 });
   const lot = await data.lot(product.id, 2, date);
   const freight = data.key + ' Flete';
   const rent = data.key + ' Alquiler';

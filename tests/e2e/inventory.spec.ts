@@ -10,7 +10,7 @@ test('Vendedor: reparte una venta entre dos lotes y devuelve las unidades a su o
   actors,
   data,
 }) => {
-  const product = await data.product('Abrigo con dos lotes', { stock: 6 });
+  const product = await data.product({ stock: 6, price: 5_000 });
   const customer = await data.customer('Comprador');
   const day = new Date(reportDay.format(new Date()) + 'T00:00:00Z');
   const first = await data.lot(product.id, 3, day);
@@ -94,7 +94,7 @@ test('Administrador: ajusta las existencias y no puede retirar más unidades de 
   adminPage: page,
   data,
 }) => {
-  const product = await data.product('Ajuste firmado', { stock: 1 });
+  const product = await data.product({ stock: 1 });
   await test.step('El administrador busca el producto en el inventario', async () => {
     await page.goto('/admin/inventory');
     await page.getByRole('searchbox', { name: 'Filtrar por nombre' }).fill(product.name);

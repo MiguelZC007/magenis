@@ -67,8 +67,8 @@ test('Administrador: corrige el nombre de un cliente sin mezclar los historiales
   // Cada cuenta tiene un pedido distinto para detectar si se mezclan los historiales.
   const first = await data.customer('Primera cuenta');
   const second = await data.customer('Segunda cuenta');
-  const firstProduct = await data.product('Pedido primero');
-  const secondProduct = await data.product('Pedido segundo');
+  const firstProduct = await data.product();
+  const secondProduct = await data.product();
   for (const [customer, product] of [
     [first, firstProduct],
     [second, secondProduct],

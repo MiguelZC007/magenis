@@ -8,7 +8,7 @@ test('Administrador: consulta las ventas de hoy y abre las tareas pendientes des
 }) => {
   // El inicio debe distinguir la venta completada de la cotización aún pendiente.
   const customer = await data.customer('Cliente del inicio');
-  const missing = await data.product('Sin existencias en inicio', { stock: 0 });
+  const missing = await data.product({ stock: 0 });
   const completed = await db.quotation.create({
     data: {
       customerId: customer.id,

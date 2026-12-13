@@ -1,205 +1,178 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { expect, test } from './fixtures';
 
 for (const mobile of [false, true]) {
   test(`Vendedor: registra una venta manual con descuentos desde ${mobile ? 'el celular' : 'el escritorio'}`, async ({
     db,
+    data,
     adminPage: page,
     actors,
   }) => {
-    const slug = 'caja-' + randomUUID();
-    const name = 'Producto ' + slug;
+    const product = await data.product({ stock: 6, price: 5_555, cost: 1_000 });
+    const { name } = product;
     const phone = '7' + randomInt(1000000, 9999999);
-    const customerName = 'Cliente ' + slug;
+    const customerName = `${data.key} Cliente`;
     const password = 'clave-de-prueba-' + phone;
-    const category = await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } });
-    const product = await db.product.create({
-      data: {
-        slug,
-        name,
-        categoryId: category.id,
-        image: '/samples/coat.jpg',
-        stock: 6,
-        price: 5_555,
-        cost: 1_000,
-      },
+    const customer = page.getByRole('region', { name: 'Cliente' });
+    const confirm = page.getByRole('button', { name: 'Confirmar venta' });
+    await test.step('El vendedor abre Caja y comprueba que no puede confirmar una venta vacía', async () => {
+      if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/admin');
+      await expect(page).toHaveURL(/\/admin$/);
+
+      if (mobile) {
+        await page.getByRole('button', { name: 'Abrir menú' }).click();
+        await page.getByRole('link', { name: 'Caja', exact: true }).click();
+      } else {
+        await page.getByRole('link', { name: 'Ventas', exact: true }).click();
+        await page.getByRole('link', { name: 'Nueva venta' }).click();
+      }
+      await expect(page.getByRole('heading', { name: 'Caja' })).toBeVisible();
+      await expect(confirm).toBeDisabled();
     });
 
-    try {
-      const customer = page.getByRole('region', { name: 'Cliente' });
-      const confirm = page.getByRole('button', { name: 'Confirmar venta' });
-      await test.step('El vendedor abre Caja y comprueba que no puede confirmar una venta vacía', async () => {
-        if (mobile) await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto('/admin');
-        await expect(page).toHaveURL(/\/admin$/);
+    await test.step('El vendedor busca el celular y registra al nuevo cliente', async () => {
+      await customer.getByLabel('Número de celular').fill(phone);
+      await customer.getByRole('button', { name: 'Buscar cliente' }).click();
+      await customer.getByLabel('Nombre', { exact: true }).fill(customerName);
+      await customer.getByLabel('Contraseña').fill(password);
+      await customer.getByRole('button', { name: 'Crear cliente' }).click();
+      await expect(customer.getByText(customerName)).toBeVisible();
+    });
 
-        if (mobile) {
-          await page.getByRole('button', { name: 'Abrir menú' }).click();
-          await page.getByRole('link', { name: 'Caja', exact: true }).click();
-        } else {
-          await page.getByRole('link', { name: 'Ventas', exact: true }).click();
-          await page.getByRole('link', { name: 'Nueva venta' }).click();
-        }
-        await expect(page.getByRole('heading', { name: 'Caja' })).toBeVisible();
-        await expect(confirm).toBeDisabled();
-      });
+    await test.step('El vendedor vuelve a buscar al cliente con el prefijo de Bolivia', async () => {
+      await customer.getByRole('button', { name: 'Cambiar cliente' }).click();
+      await customer.getByLabel('Número de celular').fill('+591 ' + phone);
+      await customer.getByRole('button', { name: 'Buscar cliente' }).click();
+      await expect(customer.getByText(customerName)).toBeVisible();
+    });
 
-      await test.step('El vendedor busca el celular y registra al nuevo cliente', async () => {
-        await customer.getByLabel('Número de celular').fill(phone);
-        await customer.getByRole('button', { name: 'Buscar cliente' }).click();
-        await customer.getByLabel('Nombre', { exact: true }).fill(customerName);
-        await customer.getByLabel('Contraseña').fill(password);
-        await customer.getByRole('button', { name: 'Crear cliente' }).click();
-        await expect(customer.getByText(customerName)).toBeVisible();
-      });
+    const quantity = page.getByRole('spinbutton', { name: 'Cantidad de ' + name });
+    const price = page.getByLabel(`Precio unitario de ${name} (Bs)`);
+    await test.step('El vendedor agrega el producto y cambia la cantidad y el precio unitario', async () => {
+      await page.getByRole('searchbox', { name: 'Buscar un producto' }).fill(name);
+      await page.getByRole('button', { name: 'Agregar ' + name }).click();
+      await expect(price).toHaveValue('55,55');
+      await quantity.fill('3');
+      await price.fill('50,00');
+    });
 
-      await test.step('El vendedor vuelve a buscar al cliente con el prefijo de Bolivia', async () => {
-        await customer.getByRole('button', { name: 'Cambiar cliente' }).click();
-        await customer.getByLabel('Número de celular').fill('+591 ' + phone);
-        await customer.getByRole('button', { name: 'Buscar cliente' }).click();
-        await expect(customer.getByText(customerName)).toBeVisible();
-      });
+    const summary = page.getByRole('complementary', { name: 'Resumen de venta' });
+    const mode = summary.getByRole('combobox', { name: 'Aplicar descuento' });
+    const productDiscount = 'Descuento de ' + name;
+    const lineDiscount = page.getByLabel(productDiscount, { exact: true });
+    await test.step('El vendedor descuenta Bs 10 del producto y comprueba el total de Bs 140', async () => {
+      await mode.selectOption('PRODUCT');
+      await lineDiscount.fill('10');
+      await expect(summary.getByText('Bs 140,00', { exact: true })).toBeVisible();
+      await expect(mode).toBeDisabled();
+    });
 
-      const quantity = page.getByRole('spinbutton', { name: 'Cantidad de ' + name });
-      const price = page.getByLabel(`Precio unitario de ${name} (Bs)`);
-      await test.step('El vendedor agrega el producto y cambia la cantidad y el precio unitario', async () => {
-        await page.getByRole('searchbox', { name: 'Buscar un producto' }).fill(slug);
-        await page.getByRole('button', { name: 'Agregar ' + name }).click();
-        await expect(price).toHaveValue('55,55');
-        await quantity.fill('3');
-        await price.fill('50,00');
-      });
+    await test.step('El vendedor cambia el descuento del producto al 25,50 %', async () => {
+      await page
+        .getByRole('combobox', { name: 'Unidad para ' + productDiscount })
+        .selectOption('PERCENT');
+      await lineDiscount.fill('25,50');
+      await expect(summary.getByText('Bs 111,75', { exact: true })).toBeVisible();
+    });
 
-      const summary = page.getByRole('complementary', { name: 'Resumen de venta' });
-      const mode = summary.getByRole('combobox', { name: 'Aplicar descuento' });
-      const productDiscount = 'Descuento de ' + name;
-      const lineDiscount = page.getByLabel(productDiscount, { exact: true });
-      await test.step('El vendedor descuenta Bs 10 del producto y comprueba el total de Bs 140', async () => {
+    await test.step('El vendedor quita el descuento del producto y descuenta Bs 12,34 de la venta', async () => {
+      await summary.getByRole('button', { name: 'Quitar descuentos' }).click();
+      await mode.selectOption('SALE');
+      await summary.getByLabel('Descuento sobre el total', { exact: true }).fill('12,34');
+      await expect(summary.getByText('Bs 137,66', { exact: true })).toBeVisible();
+    });
+
+    await test.step('El vendedor aplica un 20 % de descuento al total y verifica que debe cobrar Bs 120', async () => {
+      await summary
+        .getByRole('combobox', { name: 'Unidad para Descuento sobre el total' })
+        .selectOption('PERCENT');
+      await summary.getByLabel('Descuento sobre el total', { exact: true }).fill('20');
+      await expect(summary.getByText('Bs 120,00', { exact: true })).toBeVisible();
+    });
+
+    if (!mobile) {
+      await test.step('El vendedor vuelve al descuento fijo de Bs 10 por producto', async () => {
+        await summary.getByRole('button', { name: 'Quitar descuentos' }).click();
         await mode.selectOption('PRODUCT');
         await lineDiscount.fill('10');
-        await expect(summary.getByText('Bs 140,00', { exact: true })).toBeVisible();
-        await expect(mode).toBeDisabled();
+      });
+      // La API guarda la venta, pero el navegador pierde la primera respuesta.
+      await page.route(
+        '**/api/admin/sales',
+        async (route) => {
+          const response = await route.fetch();
+          expect(response.status()).toBe(201);
+          await route.abort('failed');
+        },
+        { times: 1 },
+      );
+    }
+    await test.step('El vendedor puede usar Caja sin desplazamiento horizontal', async () => {
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(page.viewportSize()!.width);
+    });
+    if (mobile) {
+      await test.step('El vendedor ve el total y el botón de confirmar en el celular', async () => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(confirm).toBeInViewport();
+        await expect(summary.getByText('Bs 120,00', { exact: true })).toBeInViewport();
       });
 
-      await test.step('El vendedor cambia el descuento del producto al 25,50 %', async () => {
-        await page
-          .getByRole('combobox', { name: 'Unidad para ' + productDiscount })
-          .selectOption('PERCENT');
-        await lineDiscount.fill('25,50');
-        await expect(summary.getByText('Bs 111,75', { exact: true })).toBeVisible();
-      });
-
-      await test.step('El vendedor quita el descuento del producto y descuenta Bs 12,34 de la venta', async () => {
-        await summary.getByRole('button', { name: 'Quitar descuentos' }).click();
-        await mode.selectOption('SALE');
-        await summary.getByLabel('Descuento sobre el total', { exact: true }).fill('12,34');
-        await expect(summary.getByText('Bs 137,66', { exact: true })).toBeVisible();
-      });
-
-      await test.step('El vendedor aplica un 20 % de descuento al total y verifica que debe cobrar Bs 120', async () => {
-        await summary
-          .getByRole('combobox', { name: 'Unidad para Descuento sobre el total' })
-          .selectOption('PERCENT');
-        await summary.getByLabel('Descuento sobre el total', { exact: true }).fill('20');
+      // Otra operación reduce las existencias después de preparar la venta.
+      await db.product.update({ where: { id: product.id }, data: { stock: 2 } });
+      await test.step('El vendedor intenta vender sin existencias suficientes y conserva los datos', async () => {
+        await confirm.click();
+        await expect(summary.getByRole('alert')).toHaveText('No hay suficientes unidades.');
+        await expect(quantity).toHaveValue('3');
+        await expect(price).toHaveValue('50,00');
         await expect(summary.getByText('Bs 120,00', { exact: true })).toBeVisible();
       });
+      await db.product.update({ where: { id: product.id }, data: { stock: 6 } });
+    }
+    await test.step('El vendedor confirma la venta', async () => {
+      await confirm.click();
+    });
+    if (!mobile) {
+      await test.step('El vendedor reintenta la confirmación tras perder la respuesta', async () => {
+        const retry = page.getByRole('button', { name: 'Reintentar confirmación' });
+        await expect(retry).toBeEnabled();
+        await expect(quantity).toBeDisabled();
+        await retry.click();
+      });
+    }
 
-      if (!mobile) {
-        await test.step('El vendedor vuelve al descuento fijo de Bs 10 por producto', async () => {
-          await summary.getByRole('button', { name: 'Quitar descuentos' }).click();
-          await mode.selectOption('PRODUCT');
-          await lineDiscount.fill('10');
-        });
-        // La API guarda la venta, pero el navegador pierde la primera respuesta.
-        await page.route(
-          '**/api/admin/sales',
-          async (route) => {
-            const response = await route.fetch();
-            expect(response.status()).toBe(201);
-            await route.abort('failed');
-          },
-          { times: 1 },
-        );
-      }
-      await test.step('El vendedor puede usar Caja sin desplazamiento horizontal', async () => {
-        await expect
-          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-          .toBeLessThanOrEqual(page.viewportSize()!.width);
+    const amount = mobile ? 'Bs 120,00' : 'Bs 140,00';
+    const receipt = page.getByRole('region', { name: 'Venta registrada' });
+    await test.step('El vendedor verifica el cobro y el descuento de tres unidades sin alterar el precio de catálogo', async () => {
+      await expect(receipt.getByText(amount, { exact: true })).toBeVisible();
+      expect(await db.product.findUniqueOrThrow({ where: { id: product.id } })).toMatchObject({
+        stock: 3,
+        price: 5_555,
       });
-      if (mobile) {
-        await test.step('El vendedor ve el total y el botón de confirmar en el celular', async () => {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await expect(confirm).toBeInViewport();
-          await expect(summary.getByText('Bs 120,00', { exact: true })).toBeInViewport();
-        });
+    });
+    // Cambiar el precio de catálogo permite detectar si el historial recalcula la venta.
+    await db.product.update({ where: { id: product.id }, data: { price: 6_900 } });
+    await test.step('El vendedor encuentra una sola venta con el precio original del comprobante', async () => {
+      await receipt.getByRole('link', { name: 'Ver ventas' }).click();
+      const record = page.getByRole('row').filter({ hasText: customerName });
+      await expect(record).toHaveCount(1);
+      await expect(record).toContainText(amount);
+      await record.getByText('Ver importes', { exact: true }).click();
+      await expect(record.getByText(/3 × Bs 50,00/)).toBeVisible();
+    });
 
-        // Otra operación reduce las existencias después de preparar la venta.
-        await db.product.update({ where: { id: product.id }, data: { stock: 2 } });
-        await test.step('El vendedor intenta vender sin existencias suficientes y conserva los datos', async () => {
-          await confirm.click();
-          await expect(summary.getByRole('alert')).toHaveText('No hay suficientes unidades.');
-          await expect(quantity).toHaveValue('3');
-          await expect(price).toHaveValue('50,00');
-          await expect(summary.getByText('Bs 120,00', { exact: true })).toBeVisible();
-        });
-        await db.product.update({ where: { id: product.id }, data: { stock: 6 } });
-      }
-      await test.step('El vendedor confirma la venta', async () => {
-        await confirm.click();
+    if (!mobile) {
+      await test.step('El cliente verifica el total y el desglose de la venta en Mis pedidos', async () => {
+        const orders = await actors.customer({ phone, password });
+        await orders.goto('/my-orders');
+        const order = orders.getByRole('article').filter({ hasText: name });
+        await expect(order.getByText(/^Venta ·/)).toBeVisible();
+        await expect(order).toContainText(amount);
+        await order.getByText('Ver importes', { exact: true }).click();
+        await expect(order.getByText(/3 × Bs 50,00/)).toBeVisible();
       });
-      if (!mobile) {
-        await test.step('El vendedor reintenta la confirmación tras perder la respuesta', async () => {
-          const retry = page.getByRole('button', { name: 'Reintentar confirmación' });
-          await expect(retry).toBeEnabled();
-          await expect(quantity).toBeDisabled();
-          await retry.click();
-        });
-      }
-
-      const amount = mobile ? 'Bs 120,00' : 'Bs 140,00';
-      const receipt = page.getByRole('region', { name: 'Venta registrada' });
-      await test.step('El vendedor verifica el cobro y el descuento de tres unidades sin alterar el precio de catálogo', async () => {
-        await expect(receipt.getByText(amount, { exact: true })).toBeVisible();
-        expect(await db.product.findUniqueOrThrow({ where: { id: product.id } })).toMatchObject({
-          stock: 3,
-          price: 5_555,
-        });
-      });
-      // Cambiar el precio de catálogo permite detectar si el historial recalcula la venta.
-      await db.product.update({ where: { id: product.id }, data: { price: 6_900 } });
-      await test.step('El vendedor encuentra una sola venta con el precio original del comprobante', async () => {
-        await receipt.getByRole('link', { name: 'Ver ventas' }).click();
-        const record = page.getByRole('row').filter({ hasText: customerName });
-        await expect(record).toHaveCount(1);
-        await expect(record).toContainText(amount);
-        await record.getByText('Ver importes', { exact: true }).click();
-        await expect(record.getByText(/3 × Bs 50,00/)).toBeVisible();
-      });
-
-      if (!mobile) {
-        await test.step('El cliente verifica el total y el desglose de la venta en Mis pedidos', async () => {
-          const orders = await actors.customer({ phone, password });
-          await orders.goto('/my-orders');
-          const order = orders.getByRole('article').filter({ hasText: name });
-          await expect(order.getByText(/^Venta ·/)).toBeVisible();
-          await expect(order).toContainText(amount);
-          await order.getByText('Ver importes', { exact: true }).click();
-          await expect(order.getByText(/3 × Bs 50,00/)).toBeVisible();
-        });
-      }
-    } finally {
-      const account = await db.account.findFirst({
-        where: { phone: '+591' + phone, name: customerName },
-      });
-      if (account) {
-        const customerId = account.id;
-        await db.sale.deleteMany({ where: { quotation: { customerId } } });
-        await db.quoteLine.deleteMany({ where: { quotation: { customerId } } });
-        await db.quotation.deleteMany({ where: { customerId } });
-        await db.refreshSession.deleteMany({ where: { accountId: customerId } });
-        await db.account.delete({ where: { id: customerId } });
-      }
-      await db.product.delete({ where: { id: product.id } });
     }
   });
 }

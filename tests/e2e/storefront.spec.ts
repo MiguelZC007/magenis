@@ -3,22 +3,27 @@ import { expect, test } from './fixtures';
 
 test('Visitante: abre un producto relacionado sin que se repita el que está viendo', async ({
   page,
-  data,
-  db,
+  clothes,
 }) => {
-  const category = await db.category.create({ data: { name: data.key, slug: data.key } });
-  const first = await data.product('Abrigo', { categoryId: category.id });
-  const related = await data.product('Bolso', { categoryId: category.id });
-  await test.step('El visitante entra en la categoría y abre la ficha del abrigo', async () => {
-    await page.goto('/categories/' + category.slug);
-    await expect(page.getByRole('heading', { name: category.name, level: 1 })).toBeVisible();
+  const first = clothes[0]!;
+  await test.step('El visitante entra en Ropa y abre la ficha de una prenda', async () => {
+    await page.goto('/categories/ropa');
+    await expect(page.getByRole('heading', { name: 'Ropa', level: 1 })).toBeVisible();
     await page.getByRole('heading', { name: first.name, exact: true }).click();
   });
 
-  await test.step('El visitante encuentra el bolso entre las sugerencias y abre su ficha', async () => {
+  await test.step('El visitante abre otra prenda de la semilla desde las sugerencias', async () => {
     const suggestions = page.getByRole('region', { name: 'Productos relacionados' });
-    await expect(suggestions.getByRole('heading', { name: first.name })).toHaveCount(0);
-    await suggestions.getByRole('heading', { name: related.name, exact: true }).click();
+    await expect(suggestions).toBeVisible();
+    await expect(suggestions.getByRole('heading', { name: first.name, exact: true })).toHaveCount(
+      0,
+    );
+    const suggestion = suggestions.getByRole('heading', { level: 3 }).first();
+    const name = await suggestion.textContent();
+    const related = clothes.find((product) => product.name === name);
+    if (!related) throw Error(`La sugerencia no pertenece a Ropa: ${name}`);
+    await suggestion.click();
+    await expect(page).toHaveURL('/products/' + related.slug);
     await expect(page.getByRole('heading', { name: related.name, level: 1 })).toBeVisible();
   });
 });
@@ -28,8 +33,8 @@ test('Cliente comprador: acepta el precio actualizado y quita el producto agotad
   data,
   actors,
 }) => {
-  const revised = await data.product('Precio actualizado', { price: 2_000 });
-  const sold = await data.product('Agotado', { stock: 1 });
+  const revised = await data.product({ price: 2_000, stock: 1 });
+  const sold = await data.product({ price: 5_000, stock: 1 });
   const page = await actors.customer(await data.customer('Cliente'));
   await test.step('El cliente agrega dos productos al carrito y comprueba el total inicial', async () => {
     for (const product of [revised, sold]) {
@@ -85,7 +90,7 @@ test('Vendedor: rechaza una cotización sin existencias y el cliente ve el recha
   actors,
   adminPage,
 }) => {
-  const product = await data.product('Última unidad', { stock: 0, price: 2_500 });
+  const product = await data.product({ stock: 0, price: 2_500 });
   const customer = await data.customer('Comprador');
   await db.quotation.create({
     data: {

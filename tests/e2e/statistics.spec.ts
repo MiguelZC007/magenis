@@ -1,25 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import type { BrowserContext } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 test('Administrador: consulta en Estadísticas el recorrido de un visitante por la tienda', async ({
   db,
+  data,
   page,
   context,
   adminPage: seller,
 }) => {
-  const slug = 'analytics-' + randomUUID();
-  const category = await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } });
-  await db.product.create({
-    data: {
-      name: slug,
-      slug,
-      categoryId: category.id,
-      image: '/samples/coat.jpg',
-      price: 2000,
-      cost: 1000,
-    },
-  });
+  // Una copia aislada permite contar solo las visitas de este recorrido.
+  const { name } = await data.product();
   async function visitorId(from: BrowserContext) {
     return (await from.cookies()).find(({ name }) => name === 'magenis_visitor')?.value;
   }
@@ -30,8 +20,8 @@ test('Administrador: consulta en Estadísticas el recorrido de un visitante por 
   }
   try {
     await test.step('El visitante busca el producto en el catálogo y abre su ficha', async () => {
-      await Promise.all([nextView(), page.goto('/products?q=' + slug)]);
-      await Promise.all([nextView(), page.getByRole('heading', { name: slug }).click()]);
+      await Promise.all([nextView(), page.goto('/products?q=' + encodeURIComponent(name))]);
+      await Promise.all([nextView(), page.getByRole('heading', { name, exact: true }).click()]);
     });
 
     await test.step('El visitante recarga la ficha y continúa al carrito', async () => {
@@ -58,7 +48,7 @@ test('Administrador: consulta en Estadísticas el recorrido de un visitante por 
       expect(new Set(views.map(({ journeyId }) => journeyId)).size).toBe(1);
     });
 
-    const row = seller.getByRole('row').filter({ hasText: slug });
+    const row = seller.getByRole('row').filter({ hasText: name });
     await test.step('El administrador comprueba que un visitante generó dos vistas del producto', async () => {
       await seller.goto('/admin/statistics');
       await expect(
@@ -114,6 +104,5 @@ test('Administrador: consulta en Estadísticas el recorrido de un visitante por 
       await db.analyticsVisitorDay.deleteMany({ where: { visitorId: id } });
       await db.analyticsTab.deleteMany({ where: { visitorId: id } });
     }
-    await db.product.deleteMany({ where: { slug } });
   }
 });
