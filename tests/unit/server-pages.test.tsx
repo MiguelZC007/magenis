@@ -45,7 +45,7 @@ const category = {
   id: 'c',
   name: 'Ropa',
   slug: 'ropa',
-  products: [{ slug: 'p', name: 'P', image: '/cover.jpg' }],
+  products: [{ slug: 'p', name: 'P', image: '/cover.jpg', stock: 1 }],
 };
 const product = {
   id: 'p',

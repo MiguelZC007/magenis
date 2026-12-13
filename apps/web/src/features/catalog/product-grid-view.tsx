@@ -1,8 +1,8 @@
-import { ProductCard } from './product-card';
 import type { Product, ProductState } from '@magenis/api-contract';
-import { Link } from '@/i18n/navigation';
 import { AddProduct } from '@/features/cart/add-product';
+import { Link } from '@/i18n/navigation';
 import { money } from '@/lib/money';
+import { ProductCard } from './product-card';
 
 export function ProductGridView({
   products,
@@ -24,6 +24,7 @@ export function ProductGridView({
           href={'/products/' + product.slug}
           name={product.name}
           images={product.images}
+          sold={product.state === 'SOLD'}
           eager={!related && index === 0}
           sizes={
             related

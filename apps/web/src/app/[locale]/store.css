@@ -205,6 +205,33 @@ select {
   display: block;
 }
 .product-media { position: relative; overflow: hidden; aspect-ratio: 4/5; flex: none; }
+.sold-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  container-type: inline-size;
+  background: color-mix(in srgb, var(--brand-white) 24%, transparent);
+}
+.sold-ribbon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 180%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  padding: 0.52em 0;
+  background: color-mix(in srgb, var(--brand-pink) 92%, transparent);
+  color: var(--brand-dark);
+  border-block: 1px solid color-mix(in srgb, var(--brand-white) 80%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--brand-dark) 12%, transparent);
+  text-align: center;
+  font-size: clamp(0.75rem, 8cqi, 2.5rem);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
 .product-media > a { display: block; height: 100%; }
 .product-media .photo-incoming { position: absolute; inset: 0; opacity: 0; }
 .product-media .photo-loaded { animation: product-photo-in 350ms ease-in-out forwards; }
@@ -331,7 +358,10 @@ select {
 .detail-gallery {
   min-width: 0;
 }
-.detail-gallery > img {
+.detail-photo {
+  position: relative;
+}
+.detail-photo > img {
   display: block;
   max-height: 640px;
   height: auto;
@@ -706,7 +736,12 @@ body:has(.category-hero) .masthead {
   border-radius: inherit;
   box-shadow: var(--card-shadow, 0 8px 30px color-mix(in srgb, var(--brand-purple) 15%, transparent));
 }
+.hero-product-photo {
+  position: relative;
+  border-radius: inherit;
+}
 .hero-product img {
+  display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 1 / 1.12;

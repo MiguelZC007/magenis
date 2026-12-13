@@ -1,7 +1,8 @@
 import type { ManualSaleDetails } from './sales.js';
+
 export * from './endpoints.js';
-export * from './sales.js';
 export * from './purchases.js';
+export * from './sales.js';
 export type CatalogSort = 'name' | 'price-asc' | 'price-desc';
 export function parseCatalogSort(value: unknown): CatalogSort {
   return value === 'price-asc' || value === 'price-desc' ? value : 'name';
@@ -13,7 +14,7 @@ export interface Category {
   slug: string;
 }
 export interface CategoryPreview extends Category {
-  products: Pick<Product, 'slug' | 'name' | 'image'>[];
+  products: Pick<Product, 'slug' | 'name' | 'image' | 'stock'>[];
 }
 export interface Product {
   id: string;

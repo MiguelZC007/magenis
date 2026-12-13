@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import type { CategoryPreview } from '@magenis/api-contract';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import type { CategoryPreview } from '@magenis/api-contract';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
+import { SoldRibbon } from './sold-ribbon';
 
 const ROTATION_INTERVAL_MS = 6000;
 const CATEGORIES_PER_VIEW = 6;
@@ -170,13 +171,16 @@ export function CategoryHero({
               data-position={(['front', 'left', 'right'] as const)[index]}
             >
               <span className="hero-product-surface">
-                <Image
-                  src={product.image}
-                  alt=""
-                  width={440}
-                  height={500}
-                  sizes="(max-width:720px) 43vw, 25vw"
-                />
+                <span className="hero-product-photo">
+                  <Image
+                    src={product.image}
+                    alt=""
+                    width={440}
+                    height={500}
+                    sizes="(max-width:720px) 43vw, 25vw"
+                  />
+                  {product.stock === 0 && <SoldRibbon />}
+                </span>
                 <span className="hero-product-name">{product.name}</span>
               </span>
             </Link>

@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
+import { SoldRibbon } from './sold-ribbon';
 
 type Props = Readonly<{
   name: string;
@@ -11,10 +12,11 @@ type Props = Readonly<{
   images: string[];
   sizes: string;
   eager: boolean;
+  sold?: boolean;
   children: ReactNode;
 }>;
 
-export function ProductCard({ name, href, images, sizes, eager, children }: Props) {
+export function ProductCard({ name, href, images, sizes, eager, sold, children }: Props) {
   const t = useTranslations('catalog');
   const [current, setCurrent] = useState(0);
   const [next, setNext] = useState<number | null>(null);
@@ -95,6 +97,7 @@ export function ProductCard({ name, href, images, sizes, eager, children }: Prop
             );
           })}
         </Link>
+        {sold && <SoldRibbon redundant />}
         {multiple && (
           <>
             <button

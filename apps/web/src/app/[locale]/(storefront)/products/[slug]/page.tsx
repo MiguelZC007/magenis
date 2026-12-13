@@ -1,15 +1,16 @@
-import { TrackStorePage } from '@/features/analytics/track-store-page';
-import { cache } from 'react';
+import { API_ENDPOINTS, type ProductDetail } from '@magenis/api-contract';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { API_ENDPOINTS, type ProductDetail } from '@magenis/api-contract';
-import { request, ApiError } from '@/lib/api/request';
-import { languageAlternates } from '@/lib/seo';
-import { money } from '@/lib/money';
-import { Link } from '@/i18n/navigation';
-import { ProductGrid } from '@/features/catalog/product-grid';
-import { ProductGallery } from '@/features/catalog/product-gallery';
+import { cache } from 'react';
+import { TrackStorePage } from '@/features/analytics/track-store-page';
 import { AddProduct } from '@/features/cart/add-product';
+import { ProductGallery } from '@/features/catalog/product-gallery';
+import { ProductGrid } from '@/features/catalog/product-grid';
+import { Link } from '@/i18n/navigation';
+import { ApiError, request } from '@/lib/api/request';
+import { money } from '@/lib/money';
+import { languageAlternates } from '@/lib/seo';
+
 type Props = Readonly<{ params: Promise<{ locale: string; slug: string }> }>;
 const productBySlug = cache(async (slug: string) => {
   try {
@@ -65,7 +66,7 @@ export default async function ProductPage({ params }: Props) {
         <Link href="/products">← {t('back')}</Link>
       </p>
       <div className="detail">
-        <ProductGallery key={p.id} name={p.name} images={p.images} />
+        <ProductGallery key={p.id} name={p.name} images={p.images} sold={p.state === 'SOLD'} />
         <article>
           <span>{p.category.name}</span>
           <h1>{p.name}</h1>

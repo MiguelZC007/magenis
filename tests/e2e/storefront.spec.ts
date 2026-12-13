@@ -1,6 +1,65 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from './fixtures';
 
+test('Visitante: ve al final la prenda vendida con su cinta central y puede comprarla tras la reposición', async ({
+  page,
+  data,
+  clothes,
+  db,
+}) => {
+  const sold = await data.product({
+    stock: 0,
+    price: 1000,
+    additionalImages: [clothes[0]!.additionalImages[0] ?? clothes[1]!.image],
+  });
+  const available = await data.product({ stock: 1, price: 2000 });
+  const catalog = `/products?q=${data.key}&sort=price-asc#catalog-results`;
+  const cards = page.getByRole('article');
+  const ribbon = cards.last().locator('.sold-ribbon');
+
+  await test.step('El visitante ordena por precio y ve primero la prenda disponible aunque cueste más', async () => {
+    await page.goto(catalog);
+    await expect(cards.getByRole('heading')).toHaveText([available.name, sold.name]);
+    await expect(cards.first().locator('.sold-ribbon')).toHaveCount(0);
+    await expect(cards.last().locator('.product-cart-button')).toBeDisabled();
+    await expect(ribbon).toHaveText('Vendido');
+    const centered = await ribbon.evaluate((el) => {
+      const band = el.getBoundingClientRect();
+      const image = el.closest('article')!.querySelector('img')!.getBoundingClientRect();
+      const matrix = new DOMMatrix(getComputedStyle(el).transform);
+      return {
+        x: Math.round(Math.abs(band.left + band.width / 2 - image.left - image.width / 2)),
+        y: Math.round(Math.abs(band.top + band.height / 2 - image.top - image.height / 2)),
+        angle: Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI),
+      };
+    });
+    expect(centered).toEqual({ x: 0, y: 0, angle: -45 });
+  });
+
+  await test.step('El visitante abre la foto en el celular y sigue viendo la cinta al cambiar de imagen', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await cards.last().getByRole('img').click();
+    const detailRibbon = page.locator('.detail-gallery .sold-ribbon');
+    await expect(detailRibbon).toHaveText('Vendido');
+    await page.getByRole('button', { name: `${sold.name}, foto 2 de 2` }).click();
+    await expect(page.getByRole('img', { name: `${sold.name}, foto 2 de 2` })).toBeVisible();
+    await expect(detailRibbon).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Agregar al carrito', exact: true }),
+    ).toBeDisabled();
+    await page.getByRole('link', { name: 'English' }).click();
+    await expect(detailRibbon).toHaveText('Sold');
+  });
+
+  await test.step('Tras la reposición, el visitante vuelve a encontrar la prenda por precio, sin cinta y con el carrito habilitado', async () => {
+    await db.product.update({ where: { id: sold.id }, data: { stock: 1 } });
+    await page.goto(catalog);
+    await expect(cards.getByRole('heading')).toHaveText([sold.name, available.name]);
+    await expect(cards.locator('.sold-ribbon')).toHaveCount(0);
+    await expect(cards.first().locator('.product-cart-button')).toBeEnabled();
+  });
+});
+
 test('Visitante: abre un producto relacionado sin que se repita el que está viendo', async ({
   page,
   clothes,
