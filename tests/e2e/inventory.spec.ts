@@ -17,14 +17,16 @@ test('Vendedor: reparte una venta entre dos lotes y devuelve las unidades a su o
   const second = await data.lot(product.id, 3, day);
   await test.step('El vendedor busca al comprador por celular en Caja', async () => {
     await page.goto('/admin/checkout');
-    await page.getByLabel('Número de celular').fill(customer.phone);
-    await page.getByRole('button', { name: 'Buscar cliente' }).click();
+    await page
+      .getByRole('combobox', { name: 'Buscar cliente por nombre o celular' })
+      .fill(customer.phone);
+    await page.getByRole('option').filter({ hasText: customer.name }).click();
     await expect(page.getByRole('region', { name: 'Cliente' })).toContainText(customer.name);
   });
 
   await test.step('El vendedor agrega tres unidades y abre la selección de lotes', async () => {
-    await page.getByRole('searchbox', { name: 'Buscar un producto' }).fill(product.name);
-    await page.getByRole('button', { name: 'Agregar ' + product.name, exact: true }).click();
+    await page.getByRole('combobox', { name: 'Buscar un producto' }).fill(product.name);
+    await page.getByRole('option').filter({ hasText: product.name }).click();
     await page.getByLabel('Cantidad de ' + product.name).fill('3');
     await page.getByRole('button', { name: 'Confirmar venta', exact: true }).click();
   });

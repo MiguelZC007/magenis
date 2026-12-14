@@ -57,18 +57,18 @@ test('Administrador: recibe un lote mixto y consulta su recuperación tras una v
   await test.step('El vendedor abre Caja y registra al comprador por celular', async () => {
     await page.getByRole('link', { name: 'Caja', exact: true }).click();
     const buyer = page.getByRole('region', { name: 'Cliente' });
-    await buyer.getByLabel('Número de celular').fill(phone);
-    await buyer.getByRole('button', { name: 'Buscar cliente' }).click();
-    await buyer.getByLabel('Nombre', { exact: true }).fill(customerName);
-    await buyer.getByLabel('Contraseña').fill('clave-comprador-prueba-' + phone);
-    await buyer.getByRole('button', { name: 'Crear cliente' }).click();
+    await buyer.getByRole('button', { name: 'Nuevo cliente' }).click();
+    await dialog.getByLabel('Número de celular').fill(phone);
+    await dialog.getByLabel('Nombre', { exact: true }).fill(customerName);
+    await dialog.getByLabel('Contraseña', { exact: true }).fill('clave-comprador-prueba-' + phone);
+    await dialog.getByRole('button', { name: 'Crear cliente' }).click();
     await expect(buyer.getByText(customerName)).toBeVisible();
   });
 
   await test.step('El vendedor agrega las dos prendas a la venta', async () => {
     for (const product of [first, second]) {
-      await page.getByRole('searchbox', { name: 'Buscar un producto' }).fill(product.name);
-      await page.getByRole('button', { name: 'Agregar ' + product.name }).click();
+      await page.getByRole('combobox', { name: 'Buscar un producto' }).fill(product.name);
+      await page.getByRole('option').filter({ hasText: product.name }).click();
     }
   });
 

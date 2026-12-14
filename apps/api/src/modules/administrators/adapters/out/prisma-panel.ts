@@ -237,10 +237,16 @@ export class PrismaPanel implements PanelReader {
 
   async accountPage(role: 'CUSTOMER' | 'ADMIN', query: CatalogListQuery) {
     const term = nameSearch(query.q);
+    const phone = query.q?.replace(/[\s().-]/g, '');
     const where: Prisma.AccountWhereInput = {
       role,
       enabled: published(query.state),
-      OR: term ? [{ name: term }, role === 'ADMIN' ? { email: term } : { phone: term }] : undefined,
+      OR: term
+        ? [
+            { name: term },
+            role === 'ADMIN' ? { email: term } : { phone: nameSearch(phone) ?? term },
+          ]
+        : undefined,
     };
     const [total, rows] = await this.db.$transaction(
       [

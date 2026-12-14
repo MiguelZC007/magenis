@@ -15,6 +15,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { TableAction } from '@/components/record-dialog';
 import { SaleTotals } from '@/components/sale-breakdown';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
@@ -67,7 +68,7 @@ function DiscountEditor({
   return (
     <div className="cashier-discount">
       <label>
-        {visibleLabel}
+        <span>{visibleLabel}</span>
         <input
           aria-label={label}
           inputMode="decimal"
@@ -118,6 +119,7 @@ export function Cashier() {
   const incompatible = hasOffers && !!discount;
   const pricing = priceSale({ items, discount: hasOffers ? undefined : discount });
   const canSubmit = customer && pricing && lines.every(validQuantity) && !incompatible;
+  const locked = !!attempt || submitting;
   const confirmLabel = attempt ? 'checkout.retryConfirm' : 'checkout.confirm';
 
   function add(product: CashierProduct) {
@@ -226,7 +228,15 @@ export function Cashier() {
       aria-labelledby="cashier-title"
       data-current-sale={!result || undefined}
     >
-      <AdminHeading title={t('panel.checkout')} headingId="cashier-title" />
+      <AdminHeading
+        title={t('panel.checkout')}
+        headingId="cashier-title"
+        action={
+          !result && (
+            <CashierCustomer customer={customer} onSelect={setCustomer} disabled={locked} />
+          )
+        }
+      />
       {choices && (
         <StockAllocationDialog
           choices={choices}
@@ -251,91 +261,107 @@ export function Cashier() {
         </section>
       ) : (
         <div className="cashier-grid">
-          <fieldset className="cashier-fields" disabled={!!attempt || submitting}>
-            <CashierCustomer customer={customer} onSelect={setCustomer} />
-            <section className="cashier-items" aria-labelledby="cashier-items-title">
-              <h2 id="cashier-items-title">{t('checkout.items')}</h2>
-              <CashierCatalog onAdd={add} />
-              {!lines.length && <p className="cashier-empty">{t('checkout.empty')}</p>}
-              <ul className="cashier-lines">
-                {lines.map((line, index) => {
-                  const { id, name, stock } = line.product;
-                  const lineAmounts = pricing?.lines[index];
-                  return (
-                    <li className="cashier-line" key={id}>
-                      <div className="cashier-line-heading">
-                        <div>
-                          <strong>{name}</strong> <span>{t('cart.stock', { count: stock })}</span>
-                        </div>
-                        <Button
-                          aria-label={t('checkout.removeProduct', { name })}
-                          onClick={() =>
-                            setLines((previous) =>
-                              previous.filter((other) => other.product.id !== id),
-                            )
-                          }
-                        >
-                          {t('cart.remove')}
-                        </Button>
-                      </div>
-                      <div className="cashier-line-controls">
-                        <label>
-                          {t('cart.quantity')}
-                          <input
-                            type="number"
-                            min={1}
-                            max={stock}
-                            step={1}
-                            value={line.quantity}
-                            aria-label={t('checkout.quantityFor', { name })}
-                            aria-invalid={!validQuantity(line)}
-                            onChange={(event) => edit(id, { quantity: event.target.value })}
-                          />
-                        </label>
-                        <label>
-                          {t('checkout.unitPrice')}
-                          <input
-                            readOnly={!!line.product.originalPrice}
-                            inputMode="decimal"
-                            maxLength={12}
-                            value={line.unitPrice}
-                            aria-label={t('checkout.unitPriceFor', { name })}
-                            aria-invalid={hundredths(line.unitPrice) < 0}
-                            onChange={(event) => edit(id, { unitPrice: event.target.value })}
-                          />
-                        </label>
-                        {line.product.originalPrice && (
-                          <del>{money(line.product.originalPrice, locale)}</del>
-                        )}
-                        {mode === 'PRODUCT' && !line.product.originalPrice && (
-                          <DiscountEditor
-                            label={t('checkout.lineDiscount', { name })}
-                            visibleLabel={t('checkout.discount')}
-                            value={line.discount}
-                            onChange={(value) => edit(id, { discount: value })}
-                          />
-                        )}
-                        <div className="cashier-line-total">
-                          <span>{t('checkout.lineTotal')}</span>
-                          <strong>{lineAmounts ? money(lineAmounts.total, locale) : '—'}</strong>
-                        </div>
-                      </div>
-                      {!validQuantity(line) && (
-                        <p className="error">{t('checkout.invalidQuantity', { stock })}</p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          </fieldset>
+          <section className="cashier-items" aria-label={t('checkout.items')}>
+            <CashierCatalog onAdd={add} disabled={locked} />
+            <div className="cashier-scroll">
+              <fieldset className="cashier-fields" disabled={locked}>
+                <table className="cashier-lines" data-discount={mode === 'PRODUCT' || undefined}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('adminUi.product')}</th>
+                      <th scope="col">{t('cart.quantity')}</th>
+                      <th scope="col">{t('checkout.unitPrice')}</th>
+                      {mode === 'PRODUCT' && <th scope="col">{t('checkout.discount')}</th>}
+                      <th scope="col">{t('checkout.total')}</th>
+                      <th scope="col" aria-label={t('adminTable.actions')} />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.map((line, index) => {
+                      const { id, name, stock } = line.product;
+                      const lineAmounts = pricing?.lines[index];
+                      return (
+                        <tr key={id}>
+                          <th scope="row">
+                            <strong>{name}</strong>
+                            <small>{t('cart.stock', { count: stock })}</small>
+                            {!validQuantity(line) && (
+                              <p className="error">{t('checkout.invalidQuantity', { stock })}</p>
+                            )}
+                          </th>
+                          <td>
+                            <label>
+                              <span>{t('cart.quantity')}</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={stock}
+                                step={1}
+                                value={line.quantity}
+                                aria-label={t('checkout.quantityFor', { name })}
+                                aria-invalid={!validQuantity(line)}
+                                onChange={(event) => edit(id, { quantity: event.target.value })}
+                              />
+                            </label>
+                          </td>
+                          <td>
+                            <label>
+                              <span>{t('checkout.unitPrice')}</span>
+                              <input
+                                readOnly={!!line.product.originalPrice}
+                                inputMode="decimal"
+                                maxLength={12}
+                                value={line.unitPrice}
+                                aria-label={t('checkout.unitPriceFor', { name })}
+                                aria-invalid={hundredths(line.unitPrice) < 0}
+                                onChange={(event) => edit(id, { unitPrice: event.target.value })}
+                              />
+                            </label>
+                            {line.product.originalPrice && (
+                              <del>{money(line.product.originalPrice, locale)}</del>
+                            )}
+                          </td>
+                          {mode === 'PRODUCT' && (
+                            <td className="cashier-line-discount">
+                              {line.product.originalPrice ? (
+                                '—'
+                              ) : (
+                                <DiscountEditor
+                                  label={t('checkout.lineDiscount', { name })}
+                                  visibleLabel={t('checkout.discount')}
+                                  value={line.discount}
+                                  onChange={(value) => edit(id, { discount: value })}
+                                />
+                              )}
+                            </td>
+                          )}
+                          <td className="cashier-line-total">
+                            <strong>{lineAmounts ? money(lineAmounts.total, locale) : '—'}</strong>
+                          </td>
+                          <td>
+                            <TableAction
+                              icon="remove"
+                              label={t('checkout.removeProduct', { name })}
+                              onClick={() =>
+                                setLines((previous) =>
+                                  previous.filter((other) => other.product.id !== id),
+                                )
+                              }
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {!lines.length && <p className="cashier-empty">{t('checkout.empty')}</p>}
+              </fieldset>
+            </div>
+          </section>
 
           <aside className="cashier-summary" aria-labelledby="cashier-summary-title">
             <h2 id="cashier-summary-title">{t('checkout.summary')}</h2>
-            <fieldset
-              className="cashier-fields cashier-discount-mode"
-              disabled={!!attempt || submitting}
-            >
+            <fieldset className="cashier-fields cashier-discount-mode" disabled={locked}>
               <label>
                 {t('checkout.discountMode')}
                 <select

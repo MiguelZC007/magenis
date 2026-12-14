@@ -14,9 +14,14 @@ for (const mobile of [false, true]) {
     const customerName = `${data.key} Cliente`;
     const password = 'clave-de-prueba-' + phone;
     const customer = page.getByRole('region', { name: 'Cliente' });
+    const searchCustomer = customer.getByRole('combobox', {
+      name: 'Buscar cliente por nombre o celular',
+    });
     const confirm = page.getByRole('button', { name: 'Confirmar venta' });
     await test.step('El vendedor abre Caja y comprueba que no puede confirmar una venta vacía', async () => {
-      if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize(
+        mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+      );
       await page.goto('/admin');
       await expect(page).toHaveURL(/\/admin$/);
 
@@ -31,27 +36,34 @@ for (const mobile of [false, true]) {
       await expect(confirm).toBeDisabled();
     });
 
-    await test.step('El vendedor busca el celular y registra al nuevo cliente', async () => {
-      await customer.getByLabel('Número de celular').fill(phone);
-      await customer.getByRole('button', { name: 'Buscar cliente' }).click();
-      await customer.getByLabel('Nombre', { exact: true }).fill(customerName);
-      await customer.getByLabel('Contraseña').fill(password);
-      await customer.getByRole('button', { name: 'Crear cliente' }).click();
+    await test.step('El vendedor busca el celular y registra al nuevo cliente sin salir de Caja', async () => {
+      await searchCustomer.fill(phone);
+      await page.getByRole('option', { name: /Crear cliente/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Nuevo cliente' });
+      await expect(dialog.getByLabel('Número de celular')).toHaveValue(phone);
+      await dialog.getByLabel('Nombre', { exact: true }).fill(customerName);
+      await dialog.getByLabel('Contraseña', { exact: true }).fill(password);
+      await dialog.getByRole('button', { name: 'Crear cliente' }).click();
+      await expect(dialog).toBeHidden();
       await expect(customer.getByText(customerName)).toBeVisible();
     });
 
     await test.step('El vendedor vuelve a buscar al cliente con el prefijo de Bolivia', async () => {
       await customer.getByRole('button', { name: 'Cambiar cliente' }).click();
-      await customer.getByLabel('Número de celular').fill('+591 ' + phone);
-      await customer.getByRole('button', { name: 'Buscar cliente' }).click();
+      await searchCustomer.fill('+591 ' + phone);
+      await page.getByRole('option').filter({ hasText: customerName }).click();
       await expect(customer.getByText(customerName)).toBeVisible();
     });
 
     const quantity = page.getByRole('spinbutton', { name: 'Cantidad de ' + name });
     const price = page.getByLabel(`Precio unitario de ${name} (Bs)`);
     await test.step('El vendedor agrega el producto y cambia la cantidad y el precio unitario', async () => {
-      await page.getByRole('searchbox', { name: 'Buscar un producto' }).fill(name);
-      await page.getByRole('button', { name: 'Agregar ' + name }).click();
+      const search = page.getByRole('combobox', { name: 'Buscar un producto' });
+      await search.fill(name);
+      await expect(page.getByRole('option').filter({ hasText: name })).toBeVisible();
+      await search.press('Enter');
+      await expect(search).toHaveValue('');
+      await expect(search).toBeFocused();
       await expect(price).toHaveValue('55,55');
       await quantity.fill('3');
       await price.fill('50,00');
@@ -66,6 +78,16 @@ for (const mobile of [false, true]) {
       await lineDiscount.fill('10');
       await expect(summary.getByText('Bs 140,00', { exact: true })).toBeVisible();
       await expect(mode).toBeDisabled();
+    });
+
+    await test.step('El vendedor selecciona al cliente por nombre y conserva la venta y su descuento', async () => {
+      await customer.getByRole('button', { name: 'Cambiar cliente' }).click();
+      await searchCustomer.fill(customerName);
+      await page.getByRole('option').filter({ hasText: phone }).click();
+      await expect(customer.getByText(customerName)).toBeVisible();
+      await expect(quantity).toHaveValue('3');
+      await expect(lineDiscount).toHaveValue('10');
+      await expect(confirm).toBeEnabled();
     });
 
     await test.step('El vendedor cambia el descuento del producto al 25,50 %', async () => {
@@ -112,6 +134,12 @@ for (const mobile of [false, true]) {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBeLessThanOrEqual(page.viewportSize()!.width);
+      if (!mobile) {
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+          .toBeLessThanOrEqual(768);
+        await expect(confirm).toBeInViewport({ ratio: 1 });
+      }
     });
     if (mobile) {
       await test.step('El vendedor ve el total y el botón de confirmar en el celular', async () => {

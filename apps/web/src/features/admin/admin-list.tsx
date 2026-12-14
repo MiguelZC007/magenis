@@ -15,6 +15,7 @@ import { authenticated } from '@/lib/api/session';
 const sizes = [10, 25, 50];
 
 type ListOptions = {
+  searchOnly?: boolean;
   period?: string;
   updatedAt?: string;
   initialFilters?: Record<string, string>;
@@ -56,7 +57,13 @@ export function useRouteAdminPage<T>(
 
 export function useAdminPage<T>(
   endpoint: Endpoint,
-  { period, updatedAt, initialFilters = noFilters, route }: Readonly<ListOptions> = {},
+  {
+    period,
+    updatedAt,
+    initialFilters = noFilters,
+    route,
+    searchOnly = false,
+  }: Readonly<ListOptions> = {},
 ) {
   const [localFilters, setLocalFilters] = useState(initialFilters);
   const filters = route?.filters ?? localFilters;
@@ -66,6 +73,7 @@ export function useAdminPage<T>(
   );
   if (period) query.set('period', period);
   const scope = query.toString();
+  const enabled = !searchOnly || query.has('q');
   const [position, setPosition] = useState({ page: 1, scope });
   const [pageSize, setPageSize] = useState(sizes[0]!);
   const [revision, setRevision] = useState(0);
@@ -74,28 +82,32 @@ export function useAdminPage<T>(
   const key = JSON.stringify([endpoint.path, scope, page, pageSize, revision, updatedAt]);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      const query = Object.fromEntries(new URLSearchParams(scope));
-      authenticated<AdminPage<T>>(endpoint, {
-        query: { ...query, page: String(page), pageSize: String(pageSize) },
-        signal: controller.signal,
-      })
-        .then((data) => {
-          if (controller.signal.aborted) return;
-          const last = Math.max(1, Math.ceil(data.total / pageSize));
-          if (page > last) setPosition({ page: last, scope });
-          else setResult({ key, data });
+    const timer = window.setTimeout(
+      () => {
+        const query = Object.fromEntries(new URLSearchParams(scope));
+        authenticated<AdminPage<T>>(endpoint, {
+          query: { ...query, page: String(page), pageSize: String(pageSize) },
+          signal: controller.signal,
         })
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) setResult({ key, error });
-        });
-    }, 180);
+          .then((data) => {
+            if (controller.signal.aborted) return;
+            const last = Math.max(1, Math.ceil(data.total / pageSize));
+            if (page > last) setPosition({ page: last, scope });
+            else setResult({ key, data });
+          })
+          .catch((error: unknown) => {
+            if (!controller.signal.aborted) setResult({ key, error });
+          });
+      },
+      searchOnly ? 300 : 180,
+    );
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [endpoint, key, page, pageSize, scope]);
+  }, [enabled, endpoint, key, page, pageSize, scope, searchOnly]);
 
   const current = result?.key === key ? result : undefined;
   return {
@@ -108,6 +120,7 @@ export function useAdminPage<T>(
     page,
     pageSize,
     setFilter(name: string, value: string) {
+      if (searchOnly && filters[name] !== value) setResult(undefined);
       applyFilters({ ...filters, [name]: value });
       setPosition({ page: 1, scope });
     },
