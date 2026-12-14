@@ -9,6 +9,7 @@ import CategoryPage, {
   generateMetadata as categoryMetadata,
 } from '../../apps/web/src/app/[locale]/(storefront)/categories/[slug]/page';
 import StorefrontLayout from '../../apps/web/src/app/[locale]/(storefront)/layout';
+import Home from '../../apps/web/src/app/[locale]/(storefront)/page';
 import ProductPage, {
   generateMetadata as productMetadata,
 } from '../../apps/web/src/app/[locale]/(storefront)/products/[slug]/page';
@@ -34,7 +35,7 @@ import requestConfig from '../../apps/web/src/i18n/request';
 import { ApiError } from '../../apps/web/src/lib/api/request';
 import { StoreTheme } from '../../apps/web/src/theme/store-theme';
 import { API_ENDPOINTS } from '../../packages/api-contract/src';
-import { serverLocale } from './web-setup';
+import { routing, serverLocale } from './web-setup';
 
 const network = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('@/lib/api/request', async (original) => ({
@@ -71,6 +72,38 @@ beforeEach(() => {
   });
 });
 describe('server catalog and metadata', () => {
+  it('redirige al catálogo localizado y conserva solo el primer origen normalizado', async () => {
+    const params = Promise.resolve({ locale: 'en' });
+    await Home({ params, searchParams: Promise.resolve({ utm_source: ['Google', 'ig'] }) });
+    expect(routing.redirect).toHaveBeenLastCalledWith('/en/products?utm_source=google');
+    await Home({ params, searchParams: Promise.resolve({ utm_source: 'unknown-campaign' }) });
+    expect(routing.redirect).toHaveBeenLastCalledWith('/en/products?utm_source=other');
+    await Home({ params, searchParams: Promise.resolve({}) });
+    expect(routing.redirect).toHaveBeenLastCalledWith('/en/products');
+  });
+  it('conserva el filtro de ofertas y muestra el precio anterior en prendas vendidas', async () => {
+    await Catalog({ search: 'P', category: 'ropa', offers: true });
+    expect(network.request).toHaveBeenCalledWith(API_ENDPOINTS.catalog.products.list, {
+      query: expect.objectContaining({ offers: '1', category: 'ropa' }),
+    });
+    const sale = {
+      ...product,
+      originalPrice: 200,
+      discount: { kind: 'PERCENT' as const, value: 5000 },
+      state: 'SOLD' as const,
+      stock: 0,
+      canAdd: false,
+    };
+    network.request.mockResolvedValueOnce(sale);
+    const detail = await ProductPage({ params: Promise.resolve({ locale: 'es', slug: 'p' }) });
+    expect(
+      JSON.parse(detail.props.children[0].props.dangerouslySetInnerHTML.__html).offers.price,
+    ).toBe('1.00');
+    render(await ProductGrid({ products: [sale] }));
+    expect(screen.getByText('−50%')).toBeTruthy();
+    expect(screen.getByText('Bs 2,00').tagName).toBe('DEL');
+    expect(screen.getByRole('button', { name: /Agregar/ }).hasAttribute('disabled')).toBe(true);
+  });
   it('renders the catalog with or without results and optional parameters', async () => {
     for (const input of [
       { search: '', category: '' },

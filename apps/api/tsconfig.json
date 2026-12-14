@@ -7,7 +7,7 @@
     "emitDecoratorMetadata": true,
     "outDir": "dist",
     "rootDir": "src",
-    "types": ["node"],
+    "types": ["node", "bun"],
     "sourceMap": true,
     "inlineSources": true
   },

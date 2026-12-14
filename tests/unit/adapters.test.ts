@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../apps/api/src/modules/auth/adapters/out/passwords', () => ({
+  passwords: { hash: async () => 'fixture-hash' },
+}));
+
 import { Prisma } from '../../apps/api/src/generated/prisma/client';
+import { connectDatabase } from '../../apps/api/src/infrastructure/database/client';
 import { serialTransaction } from '../../apps/api/src/infrastructure/database/transaction';
 import { PrismaAdministrators } from '../../apps/api/src/modules/administrators/adapters/out/prisma-administrators';
 import { PrismaPanel } from '../../apps/api/src/modules/administrators/adapters/out/prisma-panel';
@@ -15,6 +21,7 @@ import {
 import { PrismaApproval } from '../../apps/api/src/modules/quotations/adapters/out/prisma-approval';
 import { PrismaQuotations } from '../../apps/api/src/modules/quotations/adapters/out/prisma-quotations';
 import { QuotationService } from '../../apps/api/src/modules/quotations/application/quotation-service';
+import { PrismaManualSales } from '../../apps/api/src/modules/sales/adapters/out/prisma-manual-sales';
 import { PrismaSales } from '../../apps/api/src/modules/sales/adapters/out/prisma-sales';
 
 const product = {
@@ -260,6 +267,51 @@ describe('accounts and tokens', () => {
   });
 });
 describe('serializable transactions', () => {
+  it('rechaza una conexión sin URL antes de abrir el cliente', () => {
+    expect(() => connectDatabase('')).toThrow('DATABASE_URL is required');
+  });
+  it('recupera la venta concurrente solo cuando coincide con la solicitud original', async () => {
+    const { db } = fixture();
+    const sales = new PrismaManualSales(db as never);
+    const conflict = new Prisma.PrismaClientKnownRequestError('Duplicate', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    db.$transaction.mockRejectedValue(conflict);
+    const request = {
+      customerId: 'c',
+      requestId: 'r',
+      items: [{ productId: 'p', unitPrice: 200, quantity: 2 }],
+    };
+    const amounts = { discountKind: null, discountValue: null, discountAmount: 0 };
+    db.sale.findUnique.mockResolvedValue({
+      id: 'existing',
+      ...amounts,
+      stockSources: [],
+      quotation: {
+        customerId: 'c',
+        lines: [{ productId: 'p', price: 200, quantity: 2, ...amounts }],
+      },
+    });
+    await expect(sales.create(request)).resolves.toEqual({
+      id: 'existing',
+      subtotal: 400,
+      total: 400,
+      discountAmount: 0,
+    });
+    expect(db.sale.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { manualRequestId: 'r' } }),
+    );
+    await expect(sales.create({ ...request, customerId: 'other' })).rejects.toThrow(
+      'SALE_REQUEST_CONFLICT',
+    );
+    db.sale.findUnique.mockResolvedValue(null);
+    await expect(sales.create(request)).rejects.toBe(conflict);
+    const offline = new Error('offline');
+    db.$transaction.mockRejectedValue(offline);
+    await expect(sales.create(request)).rejects.toBe(offline);
+    expect(db.sale.findUnique).toHaveBeenCalledTimes(3);
+  });
   const writeConflict = new Error('TransactionWriteConflict', {
     cause: { kind: 'TransactionWriteConflict' },
   });
@@ -297,6 +349,17 @@ describe('serializable transactions', () => {
   });
 });
 describe('inventory', () => {
+  it.each([
+    [-2, 'INSUFFICIENT_STOCK'],
+    [2_147_483_647, 'INVALID_INPUT'],
+  ] as const)(
+    'impide ajustar las existencias fuera de rango con un cambio de %i',
+    async (quantity, message) => {
+      const { tx } = fixture();
+      await expect(moveUnits(tx as never, product.id, quantity)).rejects.toThrow(message);
+      expect(tx.product.update).not.toHaveBeenCalled();
+    },
+  );
   it('requires a reason, rejects negative stock, and repeats adjustments idempotently', async () => {
     const { db, tx } = fixture();
     const stock = new PrismaStock(db as never);

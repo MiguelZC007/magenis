@@ -85,9 +85,13 @@ test('Administrador: comparte una subcategoría entre dos categorías y modifica
     });
   }
   const subcategoryRow = adminPage.getByRole('row').filter({ hasText: subcategory });
-  await test.step('El administrador crea la subcategoría Infantil para Ropa y Zapatos', async () => {
+  await test.step('El administrador abre Subcategorías y filtra el listado', async () => {
     await adminPage.getByRole('link', { name: 'Subcategorías', exact: true }).click();
+    await expect(adminPage.getByRole('heading', { name: 'Subcategorías', level: 1 })).toBeVisible();
     await adminPage.getByRole('searchbox', { name: 'Filtrar por nombre' }).fill(data.key);
+    await expect(adminPage.getByText('No hay resultados para estos filtros.')).toBeVisible();
+  });
+  await test.step('El administrador crea la subcategoría Infantil para Ropa y Zapatos', async () => {
     await adminPage.getByRole('button', { name: 'Crear subcategoría', exact: true }).click();
     await dialog.getByLabel('Nombre', { exact: true }).fill(subcategory);
     await dialog

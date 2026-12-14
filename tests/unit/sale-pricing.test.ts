@@ -3,6 +3,10 @@ import { MAX_SALE_AMOUNT, priceSale, type SaleLineInput } from '../../packages/a
 
 const item = { productId: 'product', quantity: 3, unitPrice: 5_000 };
 
+it('rechaza un descuento global mayor al subtotal de la venta', () => {
+  expect(priceSale({ items: [item], discount: { kind: 'FIXED', value: 15_001 } })).toBeNull();
+});
+
 it.each<Partial<SaleLineInput>>([
   { quantity: 0 },
   { quantity: 1.2 },

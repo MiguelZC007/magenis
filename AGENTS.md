@@ -9,22 +9,23 @@
 
 ## Workspace and contracts
 
-- Node.js 26.13.1, pnpm 12.23.0, `pnpm install --frozen-lockfile`. Copy each `.env.example` to its ignored `.env`: root for API/Prisma, `apps/web/` for web. Report vulnerabilities via `SECURITY.md`.
-- `pnpm dev` runs `pnpm prepare:workspace` once (build shared contract, generate Prisma client) before starting both apps. After contract or schema edits, rerun preparation. Apps consume `packages/api-contract/dist`; Vitest aliases the source.
-- Edit `apps/api/prisma/schema.prisma`, not `apps/api/src/generated`. Apply migrations with `pnpm --filter @magenis/api db:deploy` against the intended `DATABASE_URL`.
+- Bun 1.4.5 (`.bun-version`), Node.js 26.13.1 for Vitest/V8 and Playwright, `bun ci`. Copy each `.env.example` to its ignored `.env`: root for API/Prisma, `apps/web/` for web. Report vulnerabilities via `SECURITY.md`.
+- `bun run dev` runs `bun run prepare:workspace` once (build shared contract, generate Prisma client) before starting both apps. After contract or schema edits, rerun preparation. Apps consume `packages/api-contract/dist`; Vitest aliases the source.
+- Edit `apps/api/prisma/schema.prisma`, not `apps/api/src/generated`. Apply migrations with `bun run --cwd apps/api db:deploy` against the intended `DATABASE_URL`.
 - Define routes in `packages/api-contract/src/endpoints.ts` (`API_ENDPOINTS`) without `/api`; use the descriptor in controller and client. API money is in centavos. Product rules: `docs/SRS.md`.
 - Before editing Next.js, follow `apps/web/AGENTS.md` and read the relevant installed guide under `apps/web/node_modules/next/dist/docs/`. Keep `apps/web/messages/{es,en}.json` keys aligned.
 
 ## Verification
 
-- Run `pnpm build` before contract, integration or E2E tests: they use compiled artifacts. `pnpm typecheck` also checks test code; `pnpm --filter @magenis/web typecheck` checks only the web app.
-- `pnpm test` runs route, translation-key and cache checks only. Contract, `pnpm test:unit` and `pnpm test:integration` cache successful runs; append `--force` to rerun. For one unit file use `pnpm exec vitest run tests/unit/cashier-ui.test.tsx`.
-- Integration requires MinIO and a separate PostgreSQL database. With `TEST_DATABASE_URL` exported, run `DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @magenis/api db:deploy` first.
+- Run `bun run build` before contract, integration or E2E tests: they use compiled artifacts. `bun check` checks all four projects including tests; `bun check -p apps/web` checks only the web app. `bun run typecheck` also generates route types before checking.
+- `bun test` runs contract, cache and local hook checks. `bun run test:contract`, `bun run test:unit` and `bun run test:integration` cache successful runs; append `--force` to rerun. For one unit file use `bun run vitest run tests/unit/cashier-ui.test.tsx`.
+- Integration requires MinIO and a separate PostgreSQL database. With `TEST_DATABASE_URL` exported, run `DATABASE_URL="$TEST_DATABASE_URL" bun run --cwd apps/api db:deploy` first.
+- `bun run test:coverage` merges unit and integration coverage into `coverage/combined/lcov.info` for SonarQube and enforces ≥95% each for branches, functions, statements and lines.
 - Local E2E restores `.e2e-seed/` into temporary Docker services when present (see README). This is a private, frozen snapshot: never commit it or regenerate it unless explicitly requested. Without it or in CI, E2E uses `TEST_DATABASE_URL`, MinIO and the sample seed.
-- Playwright migrates and seeds the test database itself, then starts web/API on 3411/4311. Set `TEST_ADMIN_PASSWORD` or `SEED_ADMIN_PASSWORD`. Install Chromium with `pnpm exec playwright install chromium`.
-- E2E runs locally: `pnpm test:e2e` (not `pnpm test e2e`) or `pnpm test:e2e:ui`. Select one scenario by file and line: `pnpm test:e2e tests/e2e/inventory.spec.ts:8`. Omit `:8` for the whole file.
-- `pnpm check` runs Biome on JS/TS/JSON; `pnpm exec biome check --write <paths>` also organizes imports. Use Prettier for Markdown, YAML and CSS.
-- `pnpm hooks:install` enables `pnpm quality` on the entire working tree at commit time (lint → build → typecheck → Knip → format check). `pnpm quality:sonar` adds contract, unit, integration and SonarQube (≥97.1% coverage, zero issues, ≤0.9% duplication); `pnpm quality:full` adds E2E.
+- Playwright migrates and seeds the test database itself, then starts web/API on 3411/4311. Set `TEST_ADMIN_PASSWORD` or `SEED_ADMIN_PASSWORD`. Install Chromium with `bun run playwright install chromium`.
+- E2E runs locally: `bun run test:e2e` or `bun run test:e2e:ui`. Select one scenario by file and line: `bun run test:e2e tests/e2e/inventory.spec.ts:8`. Omit `:8` for the whole file.
+- `bun run biome:check` runs Biome on JS/TS/JSON; `bun run biome check --write <paths>` also organizes imports. Use `bun fmt <paths>` for Markdown, YAML and CSS.
+- `bun run hooks:install` enables `bun run quality` on the entire working tree at commit time (lint → build → typecheck → Knip → format check). `bun run quality:sonar` adds contract, unit, integration and SonarQube (≥97.1% coverage, zero issues, ≤0.9% duplication); `bun run quality:full` adds E2E.
 
 ## Branches and deployment
 

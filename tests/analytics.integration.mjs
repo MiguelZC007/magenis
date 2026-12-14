@@ -1,10 +1,10 @@
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { DATABASE } from '../apps/api/dist/app.module.js';
-import { createApp } from '../apps/api/dist/bootstrap.js';
-import { PrismaAnalytics } from '../apps/api/dist/modules/analytics/adapters/out/prisma-analytics.js';
-import { TokenService } from '../apps/api/dist/modules/auth/adapters/out/token-service.js';
+import { DATABASE } from '../apps/api/src/app.module.ts';
+import { createApp } from '../apps/api/src/bootstrap.ts';
+import { PrismaAnalytics } from '../apps/api/src/modules/analytics/adapters/out/prisma-analytics.ts';
+import { TokenService } from '../apps/api/src/modules/auth/adapters/out/token-service.ts';
 
 test('statistics preserves visitor identity, orders journeys, excludes reloads and protects aggregate results', async () => {
   assert.ok(
@@ -62,6 +62,13 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
       ).json();
     }
     const before = await read();
+    await call(
+      'POST',
+      '/admin/analytics/review',
+      { day: '2099-01-01', decision: 'external' },
+      headers.ADMIN,
+      400,
+    );
     const category = await db.category.create({ data: { name: key, slug: key } });
     const { id: productId } = await db.product.create({
       data: {
@@ -96,6 +103,9 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
     ids.push(visitorId);
     const phone = { ...agent, cookie };
     const product = { id: randomUUID(), tabId, page: 'product', productId, reload: false };
+    const missing = { ...product, id: randomUUID(), productId: randomUUID() };
+    await call('POST', viewPath, missing, phone);
+    assert.equal(await db.analyticsView.count({ where: { productId: missing.productId } }), 0);
     await Promise.all([
       call('POST', viewPath, product, phone),
       call('POST', viewPath, product, phone),
@@ -198,6 +208,17 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
 
     const marked = await call('POST', '/admin/analytics/device', { excluded: true }, headers.ADMIN);
     const testingCookie = marked.headers['set-cookie'].split(';')[0];
+    const unmarked = await call(
+      'POST',
+      '/admin/analytics/device',
+      { excluded: false },
+      {
+        ...headers.ADMIN,
+        cookie: testingCookie,
+      },
+    );
+    assert.deepEqual(unmarked.json(), { excludedDevice: false });
+    assert.match(unmarked.headers['set-cookie'], /^magenis_testing=;/);
     await call(
       'POST',
       '/analytics/activity',

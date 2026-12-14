@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
 import { AdminDialog } from './admin-ui';
 import { CashierSearch } from './cashier-search';
+import { formValue } from './purchase-dialog';
 
 function NewCustomer({
   query,
@@ -33,9 +34,9 @@ function NewCustomer({
     }
     const form = new FormData(event.currentTarget);
     const body: CreateSaleCustomer = {
-      phone: String(form.get('phone')).trim(),
-      name: String(form.get('name')),
-      password: String(form.get('password')),
+      phone: formValue(form, 'phone'),
+      name: formValue(form, 'name', false),
+      password: formValue(form, 'password', false),
     };
     setBusy(true);
     setError(undefined);
@@ -69,9 +70,9 @@ function NewCustomer({
       busy={busy}
     >
       {existing ? (
-        <p role="status">
+        <output>
           {t('checkout.existingCustomer', { name: existing.name, phone: existing.phone })}
-        </p>
+        </output>
       ) : (
         <>
           <label>

@@ -59,6 +59,84 @@ async function addProduct(name: string) {
   fireEvent.click(await screen.findByRole('option', { name: new RegExp(name) }));
 }
 
+it('revalida el stock y registra solo el lote elegido tras cancelar el primer intento', async () => {
+  render(<CheckoutPage />);
+  fill(customerSearch, 'Ana');
+  fireEvent.click(await screen.findByRole('option', { name: /Ana.*71234567/ }));
+  await addProduct('Abrigo');
+  const sources = [
+    { lotId: 'a', lotNumber: 1, quantity: 1 },
+    { lotId: null, lotNumber: null, quantity: 1 },
+  ];
+  network.authenticated
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(sources)
+    .mockResolvedValueOnce(sources);
+  network.sale.mockResolvedValue({ id: 'sale', subtotal: 2000, discountAmount: 0, total: 2000 });
+  fireEvent.click(button('Confirmar venta'));
+  expect((await screen.findByRole('alert')).textContent).toContain('No hay suficientes unidades');
+  fireEvent.click(button('Confirmar venta'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+  expect(network.sale).not.toHaveBeenCalled();
+  fireEvent.click(button('Confirmar venta'));
+  const dialog = await screen.findByRole('dialog');
+  submit('Confirmar y descontar');
+  expect(network.sale).not.toHaveBeenCalled();
+  fill('Lote n.º 1 (1 disponibles)', '0');
+  expect(within(dialog).getByText('Pendientes de asignar: 1')).toBeTruthy();
+  fill('Lote n.º 1 (1 disponibles)', '1');
+  fireEvent.click(button('Confirmar y descontar'));
+  await screen.findByRole('heading', { name: 'Venta registrada' });
+  expect(network.sale).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      customerId: buyer.id,
+      items: [
+        expect.objectContaining({ productId: product.id, origins: [{ lotId: 'a', quantity: 1 }] }),
+      ],
+    }),
+  );
+});
+
+it('permite crear desde la búsqueda vacía y evita duplicar el alta de una cuenta en conflicto', async () => {
+  network.authenticated.mockResolvedValueOnce(page([]));
+  network.customer.mockRejectedValue(new ApiError('ALREADY_EXISTS', 409));
+  network.lookup.mockResolvedValue({ customer: null });
+  render(<CheckoutPage />);
+  fill(customerSearch, 'Ana');
+  fireEvent.click(
+    await screen.findByRole('option', { name: /No se encontraron clientes.*Crear cliente/ }),
+  );
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByDisplayValue('Ana')).toBeTruthy();
+  fill('Número de celular', buyer.phone);
+  fill('Contraseña', 'clave-de-prueba');
+  submit('Crear cliente');
+  submit('Crear cliente');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect((await screen.findByRole('alert')).textContent).toContain('ya existe');
+  expect(network.customer).toHaveBeenCalledOnce();
+  expect(screen.queryByText('Usar cliente existente')).toBeNull();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('evita sumar descuentos de caja a las ofertas del catálogo', async () => {
+  render(<CheckoutPage />);
+  await addProduct('Bolso');
+  fill('Aplicar descuento', 'SALE');
+  fill('Unidad para Descuento sobre el total', 'PERCENT');
+  fill('Descuento sobre el total', '10');
+  expect(screen.getByText('Bs 9,00')).toBeTruthy();
+  network.authenticated.mockResolvedValueOnce(page([{ ...product, offerPrice: 1500 }]));
+  await addProduct('Abrigo');
+  expect(screen.getByRole('alert').textContent).toContain('Quita el descuento sobre el total');
+  fireEvent.click(button('Quitar descuentos'));
+  fill('Aplicar descuento', 'PRODUCT');
+  expect(screen.queryByLabelText('Descuento de Abrigo')).toBeNull();
+  fill('Descuento de Bolso', '1');
+  expect(screen.getByText('Bs 24,00')).toBeTruthy();
+});
+
 it('preserves the pending request across an uncertain result and releases it after a stock rejection', async () => {
   network.sale
     .mockRejectedValueOnce(new ApiError('INSUFFICIENT_STOCK', 409))
@@ -273,7 +351,7 @@ it('renders the stored sale amounts in the admin and the customer order history'
   expect(receipt.getByText('Bs 29,00')).toBeTruthy();
 });
 
-it('keeps a single sale total next to the mobile confirmation', () => {
+it('keeps a single sale total next to the mobile confirmation', async () => {
   vi.mocked(window.matchMedia).mockImplementation(
     (query) =>
       ({
@@ -288,4 +366,10 @@ it('keeps a single sale total next to the mobile confirmation', () => {
   expect(within(summary).getAllByText('Total', { exact: true })).toHaveLength(1);
   const confirmation = within(summary).getByRole('button', { name: 'Confirmar venta' });
   expect(confirmation.parentElement?.textContent).toContain('Bs 0,00');
+  await addProduct('Abrigo');
+  fill('Precio unitario de Abrigo (Bs)', '21474836,48');
+  expect(confirmation.parentElement?.textContent).toContain('—');
+  expect(screen.getByLabelText('Precio unitario de Abrigo (Bs)').getAttribute('aria-invalid')).toBe(
+    'true',
+  );
 });

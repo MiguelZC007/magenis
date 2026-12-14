@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { DATABASE } from '../apps/api/dist/app.module.js';
-import { createApp } from '../apps/api/dist/bootstrap.js';
+import { test } from 'bun:test';
+import { DATABASE } from '../apps/api/src/app.module.ts';
+import { createApp } from '../apps/api/src/bootstrap.ts';
 
 test('catalog returns real pages, preserves filters and ordering, validates limits and keeps the sitemap complete', async () => {
   assert.ok(

@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
-import { DATABASE } from '../apps/api/dist/app.module.js';
-import { createApp } from '../apps/api/dist/bootstrap.js';
-
-const requireApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
-const { hash } = requireApi('argon2');
-const { S3Client, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
+import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { test } from 'bun:test';
+import { DATABASE } from '../apps/api/src/app.module.ts';
+import { createApp } from '../apps/api/src/bootstrap.ts';
+import { passwords } from '../apps/api/src/modules/auth/adapters/out/passwords.ts';
 
 test('HTTP authentication, permissions, catalog management and quotation lifecycle', async () => {
   assert.ok(
@@ -27,7 +24,7 @@ test('HTTP authentication, permissions, catalog management and quotation lifecyc
     categories = [],
     keys = [];
   const administrator = await db.account.create({
-    data: { name: key, role: 'ADMIN', email, passwordHash: await hash(password) },
+    data: { name: key, role: 'ADMIN', email, passwordHash: await passwords.hash(password) },
   });
   accounts.push(administrator.id);
   async function call(method, url, payload, token, status = 200) {

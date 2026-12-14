@@ -34,7 +34,8 @@ async function forward(request: Request) {
       redirect: 'manual',
       signal: request.signal,
     };
-    if (request.method !== 'GET' && request.body) {
+    // An empty POST can still expose a stream. Forwarding it as chunked makes Fastify expect a media type.
+    if (request.method !== 'GET' && request.body && request.headers.get('content-length') !== '0') {
       init.body = request.body;
       init.duplex = 'half';
     }

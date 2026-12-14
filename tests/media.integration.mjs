@@ -1,13 +1,11 @@
-import { test } from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { connectDatabase } from '../apps/api/dist/infrastructure/database/client.js';
-import { PrismaCatalogEditor } from '../apps/api/dist/modules/catalog/adapters/out/prisma-catalog-editor.js';
-import { MinioImages } from '../apps/api/dist/modules/catalog/adapters/out/minio-images.js';
-import { createRequire } from 'node:module';
-const requireApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
-const { S3Client, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
+import { connectDatabase } from '../apps/api/src/infrastructure/database/client.ts';
+import { PrismaCatalogEditor } from '../apps/api/src/modules/catalog/adapters/out/prisma-catalog-editor.ts';
+import { MinioImages } from '../apps/api/src/modules/catalog/adapters/out/minio-images.ts';
+import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 
 test('a published cover round-trips through the configured MinIO bucket', async () => {
   assert.ok(

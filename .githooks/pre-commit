@@ -1,2 +1,2 @@
 #!/bin/sh
-exec pnpm quality
+exec bun run quality

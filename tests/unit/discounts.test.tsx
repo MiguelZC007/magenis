@@ -136,6 +136,75 @@ it('conserva la selección al filtrar y comunica el conflicto si otra persona as
   });
 });
 
+it('reintenta la consulta y crea la primera promoción sin fechas ni productos', async () => {
+  mock.request.mockRejectedValueOnce(new Error('offline'));
+  render(<DiscountsPage />);
+  const retry = await screen.findByRole('button', { name: 'Volver a intentar' });
+  mock.request.mockResolvedValueOnce([]);
+  fireEvent.click(retry);
+  await screen.findByText(/Crea un descuento/);
+  fireEvent.click(screen.getByRole('button', { name: 'Crear descuento' }));
+  change('Nombre de la promoción', 'Otoño');
+  change('Valor', '12.5');
+  fireEvent.click(button('Guardar'));
+  await waitFor(() =>
+    expect(mock.write).toHaveBeenCalledWith(api.discounts.save, {
+      name: 'Otoño',
+      value: 1250,
+      kind: 'PERCENT',
+      active: true,
+      startsAt: null,
+      endsAt: null,
+    }),
+  );
+});
+
+it('muestra períodos abiertos y conserva las fechas al pausar una promoción programada', async () => {
+  const startsAt = '2099-01-02T01:00:00.000Z';
+  mock.request.mockResolvedValueOnce([
+    { ...discount, startsAt, productIds: ['1', 'removed'] },
+    { ...other, active: true, endsAt: '2020-12-25T18:00:00.000Z' },
+  ]);
+  render(<DiscountsPage />);
+  const row = within(await screen.findByRole('row', { name: /Navidad/ }));
+  expect(row.getByText('Programado')).toBeTruthy();
+  expect(row.getByText(/ \/ —$/)).toBeTruthy();
+  expect(screen.getByText('Finalizado')).toBeTruthy();
+  fireEvent.click(row.getByRole('button', { name: 'Editar descuento' }));
+  expect((dialog().getByLabelText('Inicio (opcional)') as HTMLInputElement).value).toBe(
+    '2099-01-01T21:00',
+  );
+  fireEvent.click(button('Cancelar'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(row.getByRole('button', { name: 'Desactivar descuento' }));
+  fireEvent.click(button('Desactivar descuento'));
+  await waitFor(() =>
+    expect(mock.write).toHaveBeenCalledWith(
+      api.discounts.save,
+      expect.objectContaining({ startsAt, active: false, revision: 3 }),
+    ),
+  );
+});
+
+it('impide asignar un monto igual al precio y guarda los productos válidos', async () => {
+  await open('Asignar productos', 'Verano');
+  expect(dialog().getByLabelText('Vestido').hasAttribute('disabled')).toBe(true);
+  expect(dialog().getByText(/El descuento debe reducir/)).toBeTruthy();
+  change('Buscar un producto', 'inexistente');
+  expect(dialog().getByText('No se encontraron productos.')).toBeTruthy();
+  change('Buscar un producto', 'Pantalón');
+  fireEvent.click(dialog().getByLabelText('Pantalón'));
+  fireEvent.click(button('Guardar asignación'));
+  await waitFor(() =>
+    expect(mock.write).toHaveBeenCalledWith(api.discounts.assign, {
+      id: 'b',
+      revision: 3,
+      productIds: ['3', '2'],
+    }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 it('permite reactivar una promoción sin sustituir sus productos', async () => {
   await open('Activar descuento', 'Verano');
   fireEvent.click(button('Activar descuento'));

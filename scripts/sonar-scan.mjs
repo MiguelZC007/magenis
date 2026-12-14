@@ -1,11 +1,11 @@
-import { mkdir, access } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import { access, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+
 if (!process.env.SONAR_TOKEN)
   throw new Error('Set SONAR_TOKEN in .env for the monorepo-magenis project.');
-for (const report of ['coverage/unit/lcov.info', 'coverage/integration/lcov.info'])
-  await access(report);
+await access('coverage/combined/lcov.info');
 const cache = join(homedir(), '.cache', 'magenis-sonar');
 await mkdir(cache, { recursive: true });
 const uid = process.getuid();

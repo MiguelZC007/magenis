@@ -29,6 +29,16 @@ describe('same-origin API gateway', () => {
     expect(await forward('auth/sign-in', '190.16.0.1')).toBeNull();
   });
 
+  it('does not turn an empty refresh POST into a chunked upload', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
+    const refresh = new Request('https://public.example/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'content-length': '0' },
+      body: new Uint8Array(),
+    });
+    await POST(refresh);
+    expect(fetch.mock.lastCall?.[1]?.body).toBeUndefined();
+  });
   it('forwards the path, query, safe headers, streaming body and all cookies', async () => {
     vi.stubEnv('API_ORIGIN', upstream);
     const headers = new Headers({ 'content-type': 'application/json' });

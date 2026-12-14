@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,8 +12,10 @@ test('cache invalidates changed inputs, restores reports and never reuses failur
     await mkdir(join(root, 'src'));
     for (const name of [
       'package.json',
-      'pnpm-lock.yaml',
-      'pnpm-workspace.yaml',
+      'bun.lock',
+      'bunfig.toml',
+      'tsconfig.json',
+      '.bun-version',
       '.node-version',
       'scripts/test-cache.mjs',
       'src/product.ts',

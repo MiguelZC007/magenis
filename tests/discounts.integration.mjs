@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { connectDatabase } from '../apps/api/dist/infrastructure/database/client.js';
-import { PrismaCatalog } from '../apps/api/dist/modules/catalog/adapters/out/prisma-catalog.js';
-import { PrismaDiscounts } from '../apps/api/dist/modules/catalog/adapters/out/prisma-discounts.js';
-import { PrismaQuotations } from '../apps/api/dist/modules/quotations/adapters/out/prisma-quotations.js';
-import { PrismaManualSales } from '../apps/api/dist/modules/sales/adapters/out/prisma-manual-sales.js';
+import { test } from 'bun:test';
+import { connectDatabase } from '../apps/api/src/infrastructure/database/client.ts';
+import { PrismaCatalog } from '../apps/api/src/modules/catalog/adapters/out/prisma-catalog.ts';
+import { PrismaDiscounts } from '../apps/api/src/modules/catalog/adapters/out/prisma-discounts.ts';
+import { PrismaQuotations } from '../apps/api/src/modules/quotations/adapters/out/prisma-quotations.ts';
+import { PrismaManualSales } from '../apps/api/src/modules/sales/adapters/out/prisma-manual-sales.ts';
 
 test('Las promociones son exclusivas, incluso al competir, y el precio vigente se aplica antes de paginar', async () => {
   const { TEST_DATABASE_URL, DATABASE_URL } = process.env;

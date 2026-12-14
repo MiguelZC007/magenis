@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { connectDatabase } from '../apps/api/dist/infrastructure/database/client.js';
-import { ApproveQuotation } from '../apps/api/dist/modules/quotations/application/use-cases/approve-quotation.js';
-import { PrismaApproval } from '../apps/api/dist/modules/quotations/adapters/out/prisma-approval.js';
-import { PrismaQuotations } from '../apps/api/dist/modules/quotations/adapters/out/prisma-quotations.js';
-import { PrismaSales } from '../apps/api/dist/modules/sales/adapters/out/prisma-sales.js';
+import { test } from 'bun:test';
+import { connectDatabase } from '../apps/api/src/infrastructure/database/client.ts';
+import { ApproveQuotation } from '../apps/api/src/modules/quotations/application/use-cases/approve-quotation.ts';
+import { PrismaApproval } from '../apps/api/src/modules/quotations/adapters/out/prisma-approval.ts';
+import { PrismaQuotations } from '../apps/api/src/modules/quotations/adapters/out/prisma-quotations.ts';
+import { PrismaSales } from '../apps/api/src/modules/sales/adapters/out/prisma-sales.ts';
 
 test('concurrent approvals sell the last unit once, roll back all losing lines and preserve the customer history', async () => {
   if (!process.env.TEST_DATABASE_URL || process.env.TEST_DATABASE_URL === process.env.DATABASE_URL)

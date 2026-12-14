@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { resolve, join } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ignored = new Set([
@@ -17,8 +17,15 @@ const ignored = new Set([
 ]);
 export const suites = {
   unit: {
-    paths: ['apps', 'packages', 'tests/unit', 'vitest.config.ts'],
-    command: ['exec', 'vitest', 'run', '--coverage'],
+    paths: [
+      'apps',
+      'packages',
+      'tests/unit',
+      'vitest.config.ts',
+      'scripts/api-coverage.mjs',
+      'scripts/coverage.mjs',
+    ],
+    command: ['run', 'test:unit:uncached'],
     artifacts: ['coverage/unit'],
   },
   contract: {
@@ -29,25 +36,21 @@ export const suites = {
       'tests/contract.test.mjs',
       'tests/cache.test.mjs',
     ],
-    command: ['exec', 'node', '--test', 'tests/contract.test.mjs', 'tests/cache.test.mjs'],
+    command: ['test', './tests/contract.test.mjs', './tests/cache.test.mjs'],
     artifacts: [],
   },
   integration: {
     paths: [
       'apps/api',
       'apps/web/public/samples',
+      'scripts/api-coverage.mjs',
+      'scripts/coverage.mjs',
+      'scripts/integration-coverage.mjs',
+      'scripts/run-integration.mjs',
       'packages',
-      'tests/http.integration.mjs',
-      'tests/media.integration.mjs',
-      'tests/stock.integration.mjs',
-      'tests/manual-sales.integration.mjs',
-      'tests/purchases.integration.mjs',
-      'tests/related-products.integration.mjs',
-      'tests/catalog-pagination.integration.mjs',
-      'tests/analytics.integration.mjs',
-      'tests/admin-category-pagination.integration.mjs',
+      ...new Bun.Glob('tests/*.integration.mjs').scanSync('.'),
     ],
-    command: ['test:integration:uncached'],
+    command: ['run', 'test:integration:uncached'],
     artifacts: ['coverage/integration'],
   },
 };
@@ -69,8 +72,10 @@ export async function fingerprint(root, suite, environment = process.env) {
   const paths = [
     ...suite.paths,
     'package.json',
-    'pnpm-lock.yaml',
-    'pnpm-workspace.yaml',
+    'bun.lock',
+    'bunfig.toml',
+    'tsconfig.json',
+    '.bun-version',
     '.node-version',
     'scripts/test-cache.mjs',
   ];
@@ -79,7 +84,7 @@ export async function fingerprint(root, suite, environment = process.env) {
     JSON.stringify({
       command: suite.command,
       artifacts: suite.artifacts,
-      node: process.version,
+      bun: Bun.version,
       platform: process.platform,
       arch: process.arch,
     }),
@@ -214,7 +219,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     force: process.argv.includes('--force'),
     run: (command) =>
       new Promise((resolveExit, reject) => {
-        const child = spawn('pnpm', command, { stdio: 'inherit', env: process.env });
+        const child = spawn(process.execPath, command, { stdio: 'inherit', env: process.env });
         child.on('error', reject);
         child.on('exit', (code, signal) => resolveExit(signal ? 1 : code));
       }),

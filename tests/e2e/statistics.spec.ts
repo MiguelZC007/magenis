@@ -218,9 +218,9 @@ test('Administrador: revisa un pico de tráfico repetitivo y restablece la clasi
       await seller.getByRole('tab', { name: 'Productos' }).click();
       await expect(seller.getByText('No hay resultados para estos filtros.')).toBeVisible();
       await seller.setViewportSize({ width: 390, height: 844 });
-      expect(await seller.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        390,
-      );
+      await expect
+        .poll(() => seller.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(390);
     });
     const review = seller.getByRole('combobox', { name: 'Clasificación de este grupo' });
     const save = seller.getByRole('button', { name: 'Guardar clasificación' });

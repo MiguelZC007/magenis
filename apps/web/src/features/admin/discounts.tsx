@@ -24,6 +24,11 @@ type Dialog =
   | { action: 'create' }
   | { action: 'edit' | 'assign' | 'remove' | 'toggle'; row: Discount };
 const version = ({ id, revision }: Discount) => ({ id, revision });
+const toggleLabel = (row: Discount) => (row.active ? 'discounts.pause' : 'discounts.resume');
+function discountTone(status: ReturnType<typeof discountStatus>) {
+  if (status === 'active') return 'positive';
+  if (status === 'scheduled') return 'attention';
+}
 
 // La tienda programa las promociones en hora boliviana (UTC−4).
 function localTime(iso?: string | null) {
@@ -241,29 +246,21 @@ export function Discounts() {
                 renderCell: (r) => {
                   const status = discountStatus(r, now);
                   return (
-                    <AdminStatus
-                      tone={
-                        status === 'active'
-                          ? 'positive'
-                          : status === 'scheduled'
-                            ? 'attention'
-                            : undefined
-                      }
-                    >
+                    <AdminStatus tone={discountTone(status)}>
                       {t('discounts.' + status)}
                     </AdminStatus>
                   );
                 },
               },
             ]}
-            details={(r) => (
+            renderDetails={(r) => (
               <ul>
                 {assigned(r).map((p) => (
                   <li key={p.id}>{p.name}</li>
                 ))}
               </ul>
             )}
-            actions={(r) => (
+            renderActions={(r) => (
               <>
                 <TableAction
                   icon="assign"
@@ -277,7 +274,7 @@ export function Discounts() {
                 />
                 <TableAction
                   icon={r.active ? 'pause' : 'resume'}
-                  label={t(r.active ? 'discounts.pause' : 'discounts.resume')}
+                  label={t(toggleLabel(r))}
                   onClick={() => setDialog({ action: 'toggle', row: r })}
                 />
                 <TableAction
@@ -312,13 +309,7 @@ export function Discounts() {
       {row && (dialog?.action === 'toggle' || dialog?.action === 'remove') && (
         <PurchaseDialog
           title={row.name}
-          action={t(
-            dialog.action === 'remove'
-              ? 'discounts.remove'
-              : row.active
-                ? 'discounts.pause'
-                : 'discounts.resume',
-          )}
+          action={t(dialog.action === 'remove' ? 'discounts.remove' : toggleLabel(row))}
           close={close}
           destructive={dialog.action === 'remove'}
           submit={async () => {

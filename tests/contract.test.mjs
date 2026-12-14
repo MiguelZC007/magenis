@@ -1,8 +1,16 @@
-import { test } from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { endpointPath, API_ENDPOINTS } from '../packages/api-contract/dist/index.js';
 import { createApp } from '../apps/api/dist/bootstrap.js';
+import { passwords } from '../apps/api/dist/modules/auth/adapters/out/passwords.js';
+
+test('existing Argon2id accounts still sign in after the runtime migration', async () => {
+  const legacy =
+    '$argon2id$v=19$m=65536,t=3,p=4$9Rq45mwPSTGrrwJp2bQ7Xg$RxmeLz22c8P+OucKk6hYIyNtAeAUYKWlMahIOuFHok4';
+  assert.equal(await passwords.verify(legacy, 'compatibility-fixture'), true);
+  assert.equal(await passwords.verify(legacy, 'incorrect'), false);
+});
 function leaves(value, prefix = '') {
   return Object.entries(value)
     .flatMap(([key, item]) =>

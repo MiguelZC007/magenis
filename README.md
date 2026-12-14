@@ -4,7 +4,7 @@ Tienda de productos de distintas categorías para Cochabamba. El equipo de la ti
 
 ## Desarrollo local
 
-El proyecto usa Node.js 26.13.1, pnpm 12.23.0 y TypeScript estricto. Las dependencias directas tienen versiones exactas. Para actualizar, selecciona la última versión estable compatible y conserva el lockfile. La etiqueta `latest` de un paquete puede apuntar a una versión candidata.
+El monorepo usa Bun 1.4.5 (`.bun-version`) para instalar dependencias, comprobar tipos y ejecutar la API y Next.js. Instala también Node.js 26.13.1 (`.node-version`) para herramientas locales como Vitest con cobertura V8 y Playwright. Las dependencias directas tienen versiones exactas. Al actualizar, selecciona la última versión estable compatible y conserva `bun.lock`.
 
 El entorno configurado usa estos servicios locales:
 
@@ -19,14 +19,16 @@ En otro equipo, crea `.env` a partir de `.env.example` y `apps/web/.env` a parti
 
 ```bash
 fnm use
-pnpm install --frozen-lockfile
-pnpm hooks:install
-pnpm prepare:workspace
-pnpm --filter @magenis/api db:deploy
-pnpm --filter @magenis/api build
-pnpm --filter @magenis/api seed
-pnpm dev
+bun ci
+bun run hooks:install
+bun run prepare:workspace
+bun run --cwd apps/api db:deploy
+bun run --cwd apps/api build
+bun run --cwd apps/api seed
+bun run dev
 ```
+
+Al cambiar de pnpm a Bun, retira primero los `node_modules` de la raíz, `apps/api`, `apps/web` y `packages/api-contract`. `bun ci` instala las versiones bloqueadas con dependencias aisladas. `bun run dev` prepara el contrato y Prisma antes de arrancar ambos servidores. Repite `bun run prepare:workspace` tras modificar el contrato o el esquema.
 
 La semilla carga tres productos de muestra y crea el administrador inicial si están definidos `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`. Repetirla conserva los registros existentes. La entrada al panel es `/admin`. Una sesión administrativa abre Productos y cualquier otro visitante accede al formulario de ingreso administrativo.
 
@@ -41,6 +43,8 @@ El procedimiento de producción con Docker, Traefik y los servicios del servidor
 
 La API expresa los importes en centavos de boliviano. Los precios, totales, estados y permisos los determina el backend. El acceso privado usa JWT Bearer de 15 minutos y una credencial de renovación rotativa con expiración de 14 días. Las cookies de producción requieren HTTPS.
 
+La aplicación usa `Bun.password` y `Bun.S3Client`; el SDK de AWS solo se usa en las pruebas y para preparar MinIO en CI. Sharp mantiene la validación estricta de imágenes dañadas.
+
 ## Catálogo paginado
 
 El catálogo y las categorías muestran 20 productos al inicio y solicitan el siguiente bloque al acercarse al final. Conservan búsqueda y ordenamiento; cambiar filtros reinicia la lista. Si falla una carga, se conservan las tarjetas existentes y se ofrece reintentar. Las fichas relacionadas mantienen su límite de cuatro productos.
@@ -51,36 +55,41 @@ Cada bloque tiene una URL `?page=n`, su canónica y enlaces rastreables para con
 
 ## Calidad local
 
-| Comando              | Qué ejecuta                                                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm quality`       | Lint con Biome, compilación, verificación de tipos, Knip (código y dependencias sin uso) y comprobación de formato con Biome. |
-| `pnpm quality:sonar` | Lo anterior, más las pruebas de contrato, unitarias y de integración, y el análisis de cobertura con SonarQube.               |
-| `pnpm quality:full`  | Lo anterior, más las pruebas E2E de Playwright.                                                                               |
+| Comando                 | Qué ejecuta                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `bun run quality`       | Lint con Biome, compilación, verificación de tipos, Knip (código y dependencias sin uso) y comprobación de formato con Biome. |
+| `bun run quality:sonar` | Lo anterior, más las pruebas de contrato, unitarias y de integración, y el análisis de cobertura con SonarQube.               |
+| `bun run quality:full`  | Lo anterior, más las pruebas E2E de Playwright.                                                                               |
 
-`pnpm hooks:install` instala el pre-commit una vez por clon. Al hacer un commit, Git ejecuta `pnpm quality` con el árbol de trabajo completo, no solo con los archivos preparados, y cancela el commit si falla un chequeo. Git necesita encontrar `pnpm` en su `PATH`. El instalador no reemplaza un pre-commit distinto, no sigue enlaces a directorios de hooks compartidos y no modifica un `core.hooksPath` configurado. Si gestionas tus propios hooks, incorpora `pnpm quality` en el tuyo.
+`bun run hooks:install` instala el pre-commit una vez por clon o actualiza el hook anterior del repositorio. Al hacer un commit, Git ejecuta `bun run quality` con el árbol de trabajo completo, no solo con los archivos preparados, y cancela el commit si falla un chequeo. Git necesita encontrar `bun` en su `PATH`. El instalador respeta hooks personalizados, no sigue enlaces a directorios de hooks compartidos y no modifica un `core.hooksPath` configurado. Si gestionas tus propios hooks, incorpora `bun run quality` en el tuyo.
 
-Estos tres comandos no se agregan a GitHub Actions. Para verificar los scripts y la instalación del hook en repositorios de prueba, ejecuta `node --test tests/local-quality.test.mjs`.
+Estos tres comandos no se agregan a GitHub Actions. Para verificar los scripts y la instalación del hook en repositorios de prueba, ejecuta `bun test ./tests/local-quality.test.mjs`.
 
 ## Pruebas
 
-Ejecuta `pnpm check` para verificar el formato y las reglas de Biome en JavaScript, TypeScript y JSON. GitHub Actions ejecuta el mismo chequeo. Usa `pnpm exec biome check --write <rutas>` para formatear, ordenar imports y aplicar correcciones seguras en los archivos que estás editando. Prettier se usa para Markdown, YAML y CSS.
+`bun check` comprueba los tipos de la API, la web, el contrato y las pruebas. Sin una compilación previa, ejecuta `bun run prepare:workspace` y `bun run typecheck` para generar también los tipos de rutas de Next.js. `bun check` no emite archivos; `tsc` genera las declaraciones del contrato y la API compilada.
+
+`bun run biome:check` verifica el formato y las reglas de Biome en JavaScript, TypeScript y JSON, igual que en CI. Usa `bun run biome check --write <rutas>` para formatear, ordenar imports y aplicar correcciones seguras. Para Markdown, YAML y CSS usa `bun fmt <rutas>` o `bun fmt --check <rutas>`.
 
 `DATABASE_URL` identifica la base de uso normal. `TEST_DATABASE_URL` identifica otra base del mismo servidor para las pruebas que crean clientes, alteran el stock o registran ventas. En el entorno local se usan `magenis` y `magenis_test`. Las pruebas del contrato y de mensajes pueden ejecutarse sin datos.
 
 ```bash
-pnpm check
-pnpm build
-pnpm typecheck
-pnpm test
-pnpm test:integration
-pnpm test:coverage
+bun run biome:check
+bun run build
+bun check
+bun test
+bun run test:unit
+bun run test:integration
+bun run test:coverage
 ```
 
 Aplica las migraciones de Prisma a la base indicada por `TEST_DATABASE_URL` antes de ejecutar las pruebas de integración. La prueba de medios usa un objeto temporal en MinIO y lo elimina al terminar.
 
-Las pruebas de contrato, unitarias y de integración guardan resultados correctos por suite en `.test-cache`. La clave incluye el contenido del código, pruebas, configuración, dependencias, versión de Node y variables de entorno relevantes. Las suites unitarias y de integración conservan sus informes LCOV y los restauran al reutilizar un resultado. Un cambio en esos datos invalida la caché de las suites afectadas. `pnpm test:unit --force` permite ejecutar una suite nuevamente.
+`bun test` ejecuta contrato, caché y hooks. `bun run test:contract`, `bun run test:unit` y `bun run test:integration` guardan resultados correctos por suite en `.test-cache`. La clave incluye el código, pruebas, configuración, dependencias, versión de Bun y variables de entorno relevantes. Las suites unitarias (Vitest) y de integración (Bun) conservan sus informes LCOV y los restauran al reutilizar un resultado. `bun run test:unit --force` fuerza la ejecución.
 
-`pnpm quality:sonar` usa Docker, PostgreSQL de pruebas, MinIO y SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero issues, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. Si ya generaste ambos informes LCOV, `pnpm sonar` ejecuta solo el análisis.
+`bun run test:coverage` combina las pruebas unitarias y de integración en `coverage/combined/`. Exige al menos un 95 % en cada métrica: ramas, funciones, sentencias y líneas. Vitest usa V8 para la web y el contrato. Para la API, ambas suites instrumentan el mismo TypeScript con Istanbul antes de transformarlo, de modo que cada rama se cuenta una sola vez.
+
+`bun run quality:sonar` usa Docker, PostgreSQL de pruebas, MinIO y SonarQube local. Configura `SONAR_TOKEN` con una credencial de análisis para `monorepo-magenis` y `SONAR_HOST_URL` con la dirección del servidor en el archivo `.env`. El proyecto exige cero incidencias, cobertura mínima de 97,1 % y duplicación máxima de 0,9 %. Si ya generaste `coverage/combined/lcov.info`, `bun run sonar` ejecuta solo el análisis.
 
 ### Playwright manual
 
@@ -90,13 +99,13 @@ Playwright arranca la web en el puerto 3411 y la API en el 4311. El administrado
 - **Sin esa carpeta o en CI:** se usa la semilla de muestra. Configura `TEST_DATABASE_URL` en `.env` con una base separada y ten PostgreSQL y MinIO activos.
 
 ```bash
-pnpm build
-pnpm exec playwright install chromium
-pnpm test:e2e
-pnpm test:e2e:ui
+bun run build
+bun run playwright install chromium
+bun run test:e2e
+bun run test:e2e:ui
 ```
 
-Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2E. Usa `pnpm test:e2e` para ejecutar solo esa suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Abre el último informe con `pnpm test:e2e:report`. Las capturas y trazas de fallos quedan en `test-results/`.
+Con esos prerrequisitos listos, `bun run quality:full` ejecuta también la suite E2E. Usa `bun run test:e2e` para ejecutar solo esa suite en la terminal o `bun run test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `bun run test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Abre el último informe con `bun run test:e2e:report`. Las capturas y trazas de fallos quedan en `test-results/`.
 
 | Área                           | Flujos verificados                                                                                                  | Archivo en `tests/e2e`                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |

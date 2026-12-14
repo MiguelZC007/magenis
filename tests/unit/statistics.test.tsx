@@ -101,6 +101,109 @@ function openTab(name: string) {
 }
 
 describe('administrator statistics', () => {
+  it('muestra el valor de la barra con ratón y teclado y abre el día seleccionado', async () => {
+    reports(week, empty, week, empty);
+    window.history.replaceState(null, '', '?period=7d');
+    render(<StatisticsPage />);
+    const bar = await screen.findByRole('button', { name: /Visitantes únicos: 4/ });
+    const label = bar.getAttribute('aria-label')!;
+    for (const [enter, leave] of [
+      [fireEvent.mouseEnter, fireEvent.mouseLeave],
+      [fireEvent.focus, fireEvent.blur],
+    ] as const) {
+      enter(bar);
+      expect(screen.getByText(label)).toBeTruthy();
+      leave(bar);
+      expect(screen.getByText(/Selecciona un día/)).toBeTruthy();
+    }
+    fireEvent.click(bar);
+    await screen.findByText('Ver valores por hora');
+    expect(window.location.search).toContain('day=2026-11-27');
+    fireEvent.click(screen.getByRole('button', { name: /Volver al período/ }));
+    fireEvent.click(await screen.findByText('Ver valores diarios'));
+    fireEvent.click(screen.getByRole('button', { name: /^27 \D+$/ }));
+    await screen.findByText('Ver valores por hora');
+    expect(window.location.search).toContain('day=2026-11-27');
+  });
+
+  it('distingue errores de fecha de errores de red y permite volver a hoy', async () => {
+    reports(empty, new ApiError('INVALID_INPUT', 400), new Error('offline'), empty);
+    window.history.replaceState(null, '', '?period=7d&traffic=all');
+    render(<StatisticsPage />);
+    await screen.findByText('Ver valores por hora');
+    fireEvent.click(screen.getByRole('button', { name: 'Personalizado' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('No se pudieron actualizar');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2020-01-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2020-02-01' } });
+    fireEvent.submit(screen.getByLabelText('Desde').closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain('últimos 12 meses');
+    fireEvent.click(screen.getByRole('button', { name: 'Hoy' }));
+    await screen.findByText('Ver valores por hora');
+    expect(window.location.search).toBe('?traffic=all');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tráfico' }), {
+      target: { value: 'clean' },
+    });
+    await screen.findByText('Ver valores por hora');
+    expect(window.location.search).toBe('');
+  });
+
+  it('ordena las procedencias, informa fallos de clasificación y desglosa las páginas vistas', async () => {
+    reports({
+      ...week,
+      days: [week.days[1]!],
+      traffic: { ...week.traffic, bot: 4 },
+      sources: { ...week.sources, google: 1, instagram: 3 },
+      views: 6,
+      pages: [{ page: 'product', views: 6 }],
+      pattern: { count: 4, review: 'auto', start: empty.measuredSince!, end: empty.updatedAt },
+    });
+    window.history.replaceState(null, '', '?tab=traffic&traffic=bot');
+    render(<StatisticsPage />);
+    const sources = within(await screen.findByRole('region', { name: 'Procedencia' }));
+    expect(sources.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'Instagram',
+      'Google',
+    ]);
+    expect(screen.getByText(/Los bots se identifican/)).toBeTruthy();
+    api.authenticated.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(screen.getByLabelText('Clasificación de este grupo'), {
+      target: { value: 'internal' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar clasificación' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('No se pudo guardar');
+    openTab('Recorridos');
+    const pages = within(await screen.findByRole('region', { name: 'Páginas de la tienda' }));
+    expect(pages.getByText('Ficha de producto').nextElementSibling?.textContent).toBe('6');
+  });
+
+  it('distingue la falta de visitas de las visitas sin ciudad identificada', async () => {
+    const geography = {
+      total: 1,
+      abroad: 0,
+      countries: [{ country: 'BO', visitors: 1 }],
+      cities: [],
+    };
+    reports(
+      empty,
+      { ...week, geography },
+      {
+        ...week,
+        geography: {
+          ...geography,
+          cities: [{ country: 'BO', city: null, region: null, visitors: 1 }],
+        },
+      },
+    );
+    window.history.replaceState(null, '', '?tab=locations');
+    render(<StatisticsPage />);
+    await screen.findByText(/No hay ubicaciones/);
+    expect(screen.queryByText(/Ciudades ·/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '7 días' }));
+    await screen.findByText(/Ciudades ·/);
+    expect(screen.getByText(/No hay ubicaciones/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '30 días' }));
+    expect(await screen.findByText('Sin ciudad identificada')).toBeTruthy();
+  });
   it('keeps worldwide totals visible and filters both reports by country across periods', async () => {
     const geography = {
       total: 4,
@@ -229,6 +332,9 @@ describe('administrator statistics', () => {
         query: { period: 'custom', from: '2026-11-26', to: '2026-11-27', tab: 'overview' },
       }),
     );
+    api.authenticated.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir este dispositivo' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('No se pudo guardar');
     fireEvent.click(screen.getByRole('button', { name: 'Excluir este dispositivo' }));
     expect(await screen.findByText('Dispositivo excluido')).toBeTruthy();
   });

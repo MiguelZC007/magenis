@@ -23,15 +23,20 @@ function install() {
 
   const source = readFileSync(new URL('../.githooks/pre-commit', import.meta.url));
   const existing = lstatSync(hook, { throwIfNoEntry: false });
-  if (existing && (!existing.isFile() || !readFileSync(hook).equals(source))) {
+  const previous = existing?.isFile() ? readFileSync(hook) : undefined;
+  const upgrade = previous?.toString() === '#!/bin/sh\nexec pnpm quality\n';
+  if (existing && !upgrade && !previous?.equals(source)) {
     throw new Error('Refusing to replace the existing pre-commit hook.');
   }
   if (!existing) {
     mkdirSync(directory, { recursive: true });
     writeFileSync(hook, source, { flag: 'wx', mode: 0o755 });
   }
+  if (upgrade) writeFileSync(hook, source);
   chmodSync(hook, 0o755);
-  console.log(existing ? 'Pre-commit hook is already installed.' : 'Installed pre-commit hook.');
+  console.log(
+    existing && !upgrade ? 'Pre-commit hook is already installed.' : 'Installed pre-commit hook.',
+  );
 }
 
 try {

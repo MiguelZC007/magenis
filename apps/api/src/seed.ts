@@ -1,4 +1,4 @@
-import { hash } from 'argon2';
+import { passwords } from './modules/auth/adapters/out/passwords.js';
 import { connectDatabase } from './infrastructure/database/client.js';
 
 const db = connectDatabase();
@@ -57,7 +57,7 @@ try {
   );
   if (process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD) {
     const email = process.env.SEED_ADMIN_EMAIL.trim().toLowerCase();
-    const passwordHash = await hash(process.env.SEED_ADMIN_PASSWORD);
+    const passwordHash = await passwords.hash(process.env.SEED_ADMIN_PASSWORD);
     await db.account.upsert({
       where: { email },
       create: { name: 'Magenis', role: 'ADMIN', email, passwordHash },

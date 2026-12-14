@@ -159,6 +159,13 @@ function Trend({ summary, onDay }: Readonly<ChartProps>) {
   const max = Math.max(1, ...values.map((v) => (v.visitors ?? 0) + v.excluded));
   const [hover, setHover] = useState<string>();
   const outside = values.some((v) => v.excluded > 0);
+  function totals({ visitors, excluded, views }: (typeof values)[number]) {
+    if (visitors === null) return '—';
+    const parts = [`${t('visitors')}: ${visitors}`];
+    if (outside) parts.push(`${t('hidden')}: ${excluded}`);
+    if (views !== null) parts.push(`${t('pageViews')}: ${views}`);
+    return parts.join(' · ');
+  }
   return (
     <section aria-labelledby="statistics-trend" className="statistics-trend-panel">
       <h2 id="statistics-trend">{hourly ? t('hourly') : t('daily')}</h2>
@@ -232,22 +239,18 @@ function Trend({ summary, onDay }: Readonly<ChartProps>) {
       <details className="statistics-details">
         <summary>{hourly ? t('hourValues') : t('dailyValues')}</summary>
         <dl className="statistics-values">
-          {values.map(({ label, visitors, excluded, day, views }) => (
-            <div key={label}>
+          {values.map((value) => (
+            <div key={value.label}>
               <dt>
-                {day && visitors !== null ? (
-                  <button type="button" onClick={() => onDay(day)}>
-                    {label}
+                {value.day && value.visitors !== null ? (
+                  <button type="button" onClick={() => onDay(value.day)}>
+                    {value.label}
                   </button>
                 ) : (
-                  label
+                  value.label
                 )}
               </dt>
-              <dd>
-                {visitors === null
-                  ? '—'
-                  : `${t('visitors')}: ${visitors}${outside ? ` · ${t('hidden')}: ${excluded}` : ''}${views === null ? '' : ` · ${t('pageViews')}: ${views}`}`}
-              </dd>
+              <dd>{totals(value)}</dd>
             </div>
           ))}
         </dl>

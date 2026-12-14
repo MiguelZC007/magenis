@@ -3,47 +3,69 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm prepare:workspace && pnpm --parallel --filter @magenis/web --filter @magenis/api dev",
-    "build": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api build && pnpm --filter @magenis/web build",
-    "check": "biome check --enforce-assist=false --diagnostic-level=warn --error-on-warnings",
+    "dev": "bun run prepare:workspace && bun run --parallel --filter @magenis/web --filter @magenis/api dev",
+    "build": "bun run --cwd packages/api-contract build && bun run --cwd apps/api build && bun run --cwd apps/web build",
+    "biome:check": "biome check --enforce-assist=false --diagnostic-level=warn --error-on-warnings",
     "lint": "biome lint --diagnostic-level=warn --error-on-warnings",
     "knip": "knip",
-    "hooks:install": "node scripts/install-git-hooks.mjs",
-    "typecheck": "pnpm -r typecheck && tsc --project tests/tsconfig.json",
-    "test": "node scripts/test-cache.mjs contract",
+    "hooks:install": "bun scripts/install-git-hooks.mjs",
+    "typecheck": "bun run --cwd apps/web typegen && bun check",
+    "test:contract": "bun scripts/test-cache.mjs contract",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
-    "prepare:workspace": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api generate",
-    "test:integration": "node scripts/test-cache.mjs integration",
-    "test:unit": "node scripts/test-cache.mjs unit",
-    "test:integration:uncached": "c8 --reporter=lcov --reporter=json --reports-dir=coverage/integration --include='apps/api/**' --include='packages/api-contract/**' --exclude='**/generated/**' --exclude-after-remap node --env-file-if-exists=.env --test tests/*.integration.mjs",
-    "test:coverage": "pnpm test:unit && pnpm test:integration",
-    "sonar": "node --env-file-if-exists=.env scripts/sonar-scan.mjs",
-    "quality": "pnpm lint && pnpm build && pnpm typecheck && pnpm knip && pnpm check --linter-enabled=false",
-    "quality:sonar": "pnpm quality && pnpm test && pnpm test:coverage && pnpm sonar",
-    "quality:full": "pnpm quality:sonar && pnpm test:e2e"
+    "prepare:workspace": "bun run --cwd packages/api-contract build && bun run --cwd apps/api generate",
+    "test:integration": "bun --env-file=.env scripts/test-cache.mjs integration",
+    "test:unit": "bun scripts/test-cache.mjs unit",
+    "test:unit:uncached": "vitest run --coverage && bun scripts/coverage.mjs unit",
+    "test:integration:uncached": "bun scripts/run-integration.mjs && bun scripts/coverage.mjs integration",
+    "test:coverage": "bun run test:unit && bun run test:integration && bun scripts/coverage.mjs",
+    "sonar": "bun --env-file=.env scripts/sonar-scan.mjs",
+    "quality": "bun run lint && bun run build && bun check && bun run knip && bun run biome:check --linter-enabled=false",
+    "quality:sonar": "bun run quality && bun run test:contract && bun run test:coverage && bun run sonar",
+    "quality:full": "bun run quality:sonar && bun run test:e2e"
   },
   "dependencies": {},
   "devDependencies": {
+    "@aws-sdk/client-s3": "3.1177.0",
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
     "@testing-library/react": "16.3.3",
+    "@types/bun": "1.4.5",
     "@types/node": "26.6.10",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitest/coverage-v8": "5.1.2",
-    "c8": "12.0.0",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
+    "istanbul-lib-report": "3.0.1",
+    "istanbul-reports": "3.2.0",
     "jsdom": "31.0.1",
     "knip": "6.49.0",
-    "prettier": "3.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "node": "26.x"
+    "bun": "1.4.5"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "@swc/core",
+    "@parcel/watcher",
+    "@nestjs/core",
+    "@prisma/client",
+    "@prisma/engines",
+    "prisma",
+    "sharp",
+    "esbuild"
+  ],
+  "overrides": {
+    "@prisma/config@7.10.1>effect": "3.22.5"
   }
 }

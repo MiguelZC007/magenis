@@ -39,8 +39,8 @@ if (snapshot) {
 }
 const testDatabase = testDatabaseUrl();
 const startApi = snapshot
-  ? 'node tests/e2e/snapshot-api.mjs'
-  : 'pnpm --filter @magenis/api seed && pnpm --filter @magenis/api start';
+  ? 'bun tests/e2e/snapshot-api.mjs'
+  : 'bun run --cwd apps/api seed && bun run --cwd apps/api start';
 const baseURL = 'http://localhost:3411';
 const apiOrigin = 'http://127.0.0.1:4311';
 process.env.TEST_WEB_ORIGIN = baseURL;
@@ -66,7 +66,7 @@ export default defineConfig({
   webServer: [
     ...storage,
     {
-      command: `pnpm --filter @magenis/api db:deploy && ${startApi}`,
+      command: `bun run --cwd apps/api db:deploy && ${startApi}`,
       url: apiOrigin + '/api/products',
       env: {
         DATABASE_URL: testDatabase,
@@ -77,7 +77,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'pnpm --filter @magenis/web exec next start --hostname localhost --port 3411',
+      command: 'bun run --cwd apps/web start --hostname localhost --port 3411',
       url: baseURL + '/robots.txt',
       env: { API_ORIGIN: apiOrigin, SITE_ORIGIN: baseURL },
       reuseExistingServer: false,
