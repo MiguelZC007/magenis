@@ -149,7 +149,7 @@ export function AdminQuotations() {
           rowKey={({ id }) => id}
           title={(row) => `${t('orders.quote')} · ${row.customerName}`}
           receipt
-          details={(row) => (
+          renderDetails={(row) => (
             <Receipt
               order={row}
               date={date}
@@ -158,7 +158,7 @@ export function AdminQuotations() {
               }
             />
           )}
-          actions={(row) =>
+          renderActions={(row) =>
             row.status === 'PENDING' && (
               <>
                 <TableAction
@@ -228,6 +228,11 @@ const recordFilters = {
   customers: ['q', 'state'],
   sales: ['q', 'status', 'from', 'to'],
 } as const;
+
+function actionIcon(section: Section) {
+  if (section === 'sales') return 'void';
+  return section === 'inventory' ? 'adjust' : 'edit';
+}
 
 function statusTone(state: string) {
   if (['REJECTED', 'CANCELLED'].includes(state)) return 'negative';
@@ -390,7 +395,7 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
           rowKey={({ id }) => id}
           title={(row) => `${isSales ? t('orders.sale') : names[section]} · ${row.name}`}
           receipt={isSales}
-          details={(row) => {
+          renderDetails={(row) => {
             if (isSales) return <Receipt order={row} date={date} status={status(row)} />;
             if (section === 'products' || section === 'inventory') {
               return (
@@ -402,10 +407,10 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
               );
             }
           }}
-          actions={(row) =>
+          renderActions={(row) =>
             row.state !== 'CANCELLED' && (
               <TableAction
-                icon={isSales ? 'void' : section === 'inventory' ? 'adjust' : 'edit'}
+                icon={actionIcon(section)}
                 label={t(editorAction(section))}
                 onClick={() => setEditor({ row })}
               />

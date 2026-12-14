@@ -305,7 +305,7 @@ export function ProfitReports() {
           rows={expenses.data.items}
           rowKey={({ id }) => id}
           title={(expense) => expense.concept}
-          actions={(expense) => (
+          renderActions={(expense) => (
             <>
               <TableAction
                 icon="edit"

@@ -4,11 +4,12 @@
     ".": {
       "entry": [
         "playwright.config.ts",
+        "scripts/integration-coverage.mjs",
         "tests/e2e/snapshot-api.mjs",
+        "tests/*.test.mjs",
         "tests/*.integration.mjs",
         "tests/e2e/**/*.{spec,test}.{js,jsx,ts,tsx,cjs,mjs,cts,mts}"
       ],
-      "ignoreDependencies": ["prettier"],
       "playwright": false
     },
     "apps/api": {

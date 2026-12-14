@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { S3Client, CreateBucketCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { passwords } from '../../apps/api/dist/modules/auth/adapters/out/passwords.js';
 import { createApp } from '../../apps/api/dist/bootstrap.js';
 import { connectDatabase } from '../../apps/api/dist/infrastructure/database/client.js';
 
-const requireApi = createRequire(new URL('../../apps/api/package.json', import.meta.url));
-const { S3Client, CreateBucketCommand, PutObjectCommand } = requireApi('@aws-sdk/client-s3');
-const { hash } = requireApi('argon2');
 const {
   DATABASE_URL,
   TEST_DATABASE_URL,
@@ -53,8 +51,8 @@ try {
   storage.destroy();
 }
 
-const adminHash = await hash(SEED_ADMIN_PASSWORD);
-const disabledHash = await hash(randomUUID());
+const adminHash = await passwords.hash(SEED_ADMIN_PASSWORD);
+const disabledHash = await passwords.hash(randomUUID());
 const db = connectDatabase(DATABASE_URL);
 try {
   await db.$transaction(

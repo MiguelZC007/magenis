@@ -4,7 +4,7 @@ El frontend se publica en https://magenis.store y la API en https://api.magenis.
 
 ## Imágenes y configuración
 
-El `Dockerfile` ofrece los targets `api` y `web`: Node.js 26.13.1 fijado por digest, dependencias del lockfile, ejecución sin root y comprobaciones de salud. El frontend usa el servidor standalone de Next.js. Las credenciales y los archivos `.env` se excluyen del contexto de construcción.
+El `Dockerfile` ofrece los targets `api` y `web`: Bun 1.4.5 fijado por digest, dependencias de `bun.lock`, ejecución sin root y comprobaciones de salud. El frontend usa el servidor standalone de Next.js. Las credenciales y los archivos `.env` se excluyen del contexto de construcción.
 
 ```bash
 docker build --target api -t magenis-api:RELEASE .
@@ -31,7 +31,7 @@ cd /opt/magenis
 umask 077
 docker exec magenis-postgres pg_dump -U postgres -d magenis -Fc > backups/before-update.dump
 # Cambia RELEASE en .env a la etiqueta de las imágenes previamente cargadas.
-docker compose run --rm --no-deps api node node_modules/prisma/build/index.js migrate deploy
+docker compose run --rm --no-deps api bun node_modules/prisma/build/index.js migrate deploy
 docker compose up -d --wait --wait-timeout 180
 docker compose ps
 ```
@@ -42,7 +42,7 @@ El despliegue inicial importa el catálogo local y sus medios, sin cuentas ni se
 
 ## Despliegue desde GitHub Actions
 
-El workflow **CI** valida los PR a `develop` y `main`. El job **Pruebas** es obligatorio para fusionar a `develop`. Cuando se actualiza `develop`, CI vuelve a probar el commit fusionado y publica ese SHA en producción si las pruebas pasan. SonarQube y Playwright quedan fuera de CI: ejecuta `pnpm quality:sonar` para el análisis local o `pnpm quality:full` para agregar Playwright.
+El workflow **CI** valida los PR a `develop` y `main`. El job **Pruebas** es obligatorio para fusionar a `develop`. Cuando se actualiza `develop`, CI vuelve a probar el commit fusionado y publica ese SHA en producción si las pruebas pasan. SonarQube y Playwright quedan fuera de CI: ejecuta `bun run quality:sonar` para el análisis local o `bun run quality:full` para agregar Playwright.
 
 El entorno `production` de GitHub admite exclusivamente la rama `develop`. Configura estas variables en el entorno.
 

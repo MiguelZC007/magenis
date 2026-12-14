@@ -1,3 +1,4 @@
+import { afterEach, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -14,9 +15,8 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
 
 const source = new URL('../', import.meta.url);
 const gate = [
@@ -24,19 +24,21 @@ const gate = [
   'build contract',
   'build api',
   'build web',
-  'types api',
-  'types web',
-  'types contract',
-  'tsc --project tests/tsconfig.json',
   'knip',
   'biome check --enforce-assist=false --diagnostic-level=warn --error-on-warnings --linter-enabled=false',
 ];
-const sonar = ['test contract', 'test unit', 'test integration', 'sonar'];
+const sonar = ['test contract', 'test unit', 'test integration', 'coverage', 'sonar'];
 const check = 'biome check --enforce-assist=false --diagnostic-level=warn --error-on-warnings';
 
-function fixture(t) {
+const directories = [];
+afterEach(() => {
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
+});
+
+function fixture() {
   const cwd = mkdtempSync(join(tmpdir(), 'magenis-quality-'));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  directories.push(cwd);
   function write(file, contents, mode) {
     const path = join(cwd, file);
     mkdirSync(dirname(path), { recursive: true });
@@ -53,11 +55,8 @@ function fixture(t) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     copyFileSync(from, join(cwd, file));
   }
-  // This fixture has stub executables, not an installed dependency graph.
-  write(
-    'pnpm-workspace.yaml',
-    'verifyDepsBeforeRun: false\npackages:\n  - apps/*\n  - packages/*\n',
-  );
+  write('tsconfig.json', '{"files":["sample.ts"]}');
+  write('sample.ts', 'const sample: number = 42;');
   for (const [path, name] of [
     ['apps/api', 'api'],
     ['apps/web', 'web'],
@@ -67,11 +66,11 @@ function fixture(t) {
       `${path}/package.json`,
       JSON.stringify({
         name: `@magenis/${name === 'contract' ? 'api-contract' : name}`,
-        scripts: { build: `leaf build ${name}`, typecheck: `leaf types ${name}` },
+        scripts: { build: `leaf build ${name}` },
       }),
     );
   }
-  for (const bin of ['biome', 'tsc', 'knip', 'playwright', 'leaf']) {
+  for (const bin of ['biome', 'knip', 'playwright', 'leaf']) {
     const prefix = bin === 'leaf' ? '' : `${bin} `;
     write(
       `node_modules/.bin/${bin}`,
@@ -91,23 +90,26 @@ if (suite !== 'contract') {
 `,
   );
   write(
+    'scripts/coverage.mjs',
+    `import { mkdirSync, writeFileSync, accessSync } from 'node:fs';
+accessSync('coverage/unit/lcov.info');
+accessSync('coverage/integration/lcov.info');
+mkdirSync('coverage/combined', { recursive: true });
+writeFileSync('coverage/combined/lcov.info', '');
+console.log('coverage');`,
+  );
+  write(
     'node_modules/.bin/docker',
     `#!/bin/sh\ncase " $* " in\n  *" -e SONAR_TOKEN -e SONAR_HOST_URL "*" -Dsonar.qualitygate.wait=true ") ;;\n  *) exit 43 ;;\nesac\ntest "$SONAR_HOST_URL" = http://127.0.0.1:9004 || exit 44\necho sonar\n`,
     0o755,
   );
-  write('.env', ''); // Keep the scanner's Node invocation quiet without loading local credentials.
+  write('.env', '');
   const env = {
     PATH: process.env.PATH,
     HOME: cwd,
     XDG_CONFIG_HOME: cwd,
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null',
-    COREPACK_HOME:
-      process.env.COREPACK_HOME ??
-      join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'node/corepack'),
-    COREPACK_ENABLE_NETWORK: '0',
-    PNPM_CONFIG_REPORTER: 'silent',
-    PNPM_CONFIG_WORKSPACE_CONCURRENCY: '1',
     SONAR_TOKEN: 'fixture-sonar-token',
   };
   return {
@@ -120,7 +122,11 @@ if (suite !== 'contract') {
         timeout: 15_000,
       });
       assert.ifError(result.error);
-      return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+      const stderr = result.stderr.replace(
+        /^(\$ .*|✓ No type errors .*|error: script .* exited with code \d+)\n/gm,
+        '',
+      );
+      return { code: result.status, stdout: result.stdout, stderr };
     },
   };
 }
@@ -138,30 +144,35 @@ test('S1: Knip is pinned to an exact development dependency', () => {
   assert.match(pkg.devDependencies.knip ?? '', /^\d+\.\d+\.\d+$/);
 });
 
-test('S2: quality runs the local steps in order without tests, Sonar or Playwright', (t) => {
-  const { run } = fixture(t);
-  succeeded(run('pnpm', ['quality']), gate);
-  const failedLint = run('pnpm', ['quality'], { FAIL_LEAF: gate[0] });
+test('S2: quality runs the local steps in order without tests, Sonar or Playwright', () => {
+  const { cwd, run } = fixture();
+  succeeded(run('bun', ['run', 'quality']), gate);
+  const failedLint = run('bun', ['run', 'quality'], { FAIL_LEAF: gate[0] });
   assert.deepEqual(failedLint, { code: 42, stdout: '', stderr: `failed: ${gate[0]}\n` });
+  writeFileSync(join(cwd, 'sample.ts'), 'const sample: number = "wrong";');
+  const failedTypes = run('bun', ['run', 'quality']);
+  assert.notEqual(failedTypes.code, 0);
+  assert.match(failedTypes.stdout + failedTypes.stderr, /TS2322/);
+  assert.doesNotMatch(failedTypes.stdout, /knip/);
 });
 
-test('S3: quality:sonar retains the contract tests and both coverage inputs before scanning', (t) => {
-  const { run } = fixture(t);
-  succeeded(run('pnpm', ['quality:sonar']), [...gate, ...sonar]);
+test('S3: quality:sonar retains the contract tests and both coverage inputs before scanning', () => {
+  const { run } = fixture();
+  succeeded(run('bun', ['run', 'quality:sonar']), [...gate, ...sonar]);
 });
 
-test('S4: quality:full adds Playwright after Sonar', (t) => {
-  const { run } = fixture(t);
-  succeeded(run('pnpm', ['quality:full']), [...gate, ...sonar, 'playwright test']);
+test('S4: quality:full adds Playwright after Sonar', () => {
+  const { run } = fixture();
+  succeeded(run('bun', ['run', 'quality:full']), [...gate, ...sonar, 'playwright test']);
 });
 
-test('existing check still uses both Biome lint and formatting', (t) => {
-  const { run } = fixture(t);
-  succeeded(run('pnpm', ['check']), [check]);
+test('biome:check still uses both Biome lint and formatting', () => {
+  const { run } = fixture();
+  succeeded(run('bun', ['run', 'biome:check']), [check]);
 });
 
-function gitFixture(t) {
-  const { cwd, run } = fixture(t);
+function gitFixture() {
+  const { cwd, run } = fixture();
   succeeded(run('git', ['init', '--quiet', '--template=']));
   const hooks = join(cwd, '.git/hooks');
   mkdirSync(hooks);
@@ -170,15 +181,15 @@ function gitFixture(t) {
   return { cwd, run, sibling, hook: join(hooks, 'pre-commit') };
 }
 
-test('S2: hook installation is opt-in, idempotent and delegates to the same fail-fast gate', (t) => {
-  const { cwd, run, hook, sibling } = gitFixture(t);
+test('S2: hook installation is opt-in, idempotent and delegates to the same fail-fast gate', () => {
+  const { cwd, run, hook, sibling } = gitFixture();
   assert.equal(existsSync(hook), false);
-  succeeded(run('pnpm', ['hooks:install']), ['Installed pre-commit hook.']);
+  succeeded(run('bun', ['run', 'hooks:install']), ['Installed pre-commit hook.']);
   const wrapper = readFileSync(join(cwd, '.githooks/pre-commit'), 'utf8');
   assert.equal(readFileSync(hook, 'utf8'), wrapper);
   assert.notEqual(lstatSync(hook).mode & 0o100, 0);
   chmodSync(hook, 0o644);
-  succeeded(run('pnpm', ['hooks:install']), ['Pre-commit hook is already installed.']);
+  succeeded(run('bun', ['run', 'hooks:install']), ['Pre-commit hook is already installed.']);
   assert.equal(readFileSync(hook, 'utf8'), wrapper);
   assert.notEqual(lstatSync(hook).mode & 0o100, 0);
   assert.equal(readFileSync(sibling, 'utf8'), 'existing pre-push\n');
@@ -191,10 +202,17 @@ test('S2: hook installation is opt-in, idempotent and delegates to the same fail
   assert.deepEqual(failed, { code: 42, stdout: '', stderr: `failed: ${gate[0]}\n` });
 });
 
-test('S2: installer refuses a different hook or symlink without changing either', (t) => {
-  const { run, hook, sibling } = gitFixture(t);
+test('only the previous repository hook can be upgraded in place', () => {
+  const { run, hook, cwd } = gitFixture();
+  writeFileSync(hook, '#!/bin/sh\nexec pnpm quality\n');
+  succeeded(run('bun', ['run', 'hooks:install']), ['Installed pre-commit hook.']);
+  assert.equal(readFileSync(hook, 'utf8'), readFileSync(join(cwd, '.githooks/pre-commit'), 'utf8'));
+});
+
+test('S2: installer refuses a different hook or symlink without changing either', () => {
+  const { run, hook, sibling } = gitFixture();
   function refused() {
-    assert.deepEqual(run('pnpm', ['hooks:install']), {
+    assert.deepEqual(run('bun', ['run', 'hooks:install']), {
       code: 1,
       stdout: '',
       stderr: 'Refusing to replace the existing pre-commit hook.\n',
@@ -211,15 +229,15 @@ test('S2: installer refuses a different hook or symlink without changing either'
   assert.equal(readFileSync(sibling, 'utf8'), 'existing pre-push\n');
 });
 
-test('S2: installer does not follow a symlink to a shared hooks directory', (t) => {
-  const { run, hook } = gitFixture(t);
+test('S2: installer does not follow a symlink to a shared hooks directory', () => {
+  const { run, hook } = gitFixture();
   const shared = mkdtempSync(join(tmpdir(), 'magenis-shared-hooks-'));
-  t.after(() => rmSync(shared, { recursive: true, force: true }));
+  directories.push(shared);
   const directory = dirname(hook);
   const sharedHooks = join(shared, 'hooks');
   renameSync(directory, sharedHooks);
   symlinkSync(sharedHooks, directory);
-  assert.deepEqual(run('pnpm', ['hooks:install']), {
+  assert.deepEqual(run('bun', ['run', 'hooks:install']), {
     code: 1,
     stdout: '',
     stderr: 'Refusing to install outside the local Git hooks directory.\n',
@@ -229,14 +247,14 @@ test('S2: installer does not follow a symlink to a shared hooks directory', (t) 
   assert.equal(readFileSync(join(sharedHooks, 'pre-push'), 'utf8'), 'existing pre-push\n');
 });
 
-test('S2: installer refuses effective core.hooksPath without changing Git config or hooks', (t) => {
-  const { cwd, run, hook, sibling } = gitFixture(t);
+test('S2: installer refuses effective core.hooksPath without changing Git config or hooks', () => {
+  const { cwd, run, hook, sibling } = gitFixture();
   const custom = join(cwd, 'custom-hooks');
   mkdirSync(custom);
   const customHook = join(custom, 'pre-commit');
   writeFileSync(customHook, 'custom pre-commit\n');
   succeeded(run('git', ['config', '--local', 'core.hooksPath', 'custom-hooks']));
-  assert.deepEqual(run('pnpm', ['hooks:install']), {
+  assert.deepEqual(run('bun', ['run', 'hooks:install']), {
     code: 1,
     stdout: '',
     stderr: 'Refusing to install while core.hooksPath is configured.\n',

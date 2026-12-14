@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import * as argon from 'argon2';
+import { passwords } from './modules/auth/adapters/out/passwords.js';
 import { connectDatabase, type Database } from './infrastructure/database/client.js';
 import { PanelController } from './modules/administrators/adapters/in/http/panel.controller.js';
 import { PanelEditorController } from './modules/administrators/adapters/in/http/panel-editor.controller.js';
@@ -91,7 +91,7 @@ export const DATABASE = Symbol('database');
     {
       provide: AuthService,
       inject: [DATABASE],
-      useFactory: (db: Database) => new AuthService(new PrismaIdentityStore(db), argon),
+      useFactory: (db: Database) => new AuthService(new PrismaIdentityStore(db), passwords),
     },
     {
       provide: TokenService,

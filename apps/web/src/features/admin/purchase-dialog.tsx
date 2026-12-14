@@ -11,9 +11,10 @@ export function bolivianToday() {
   }).format(new Date());
 }
 
-export function formValue(data: FormData, key: string) {
+export function formValue(data: FormData, key: string, trim = true) {
   const value = data.get(key);
-  return typeof value === 'string' ? value.trim() : '';
+  if (typeof value !== 'string') return '';
+  return trim ? value.trim() : value;
 }
 
 export function formMoney(data: FormData) {

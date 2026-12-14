@@ -21,7 +21,8 @@ async function loadDatabase() {
 }
 
 export async function visitorLocation(ip: string): Promise<VisitorLocation | undefined> {
-  if (!isIP(ip) || ip === '::1' || ip === '127.0.0.1' || ip === '::ffff:127.0.0.1') return;
+  const address = ip.replace(/^::ffff:/i, '');
+  if (!isIP(ip) || ip === '::1' || address === '127.0.0.1') return;
   database ??= loadDatabase();
   try {
     const record = (await database)?.get(ip);

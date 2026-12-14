@@ -6,6 +6,7 @@ import messages from '../../apps/web/messages/es.json';
 const routing = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
+  redirect: vi.fn(),
   pathname: '/products',
   params: new URLSearchParams(),
 }));
@@ -59,7 +60,7 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
   },
-  redirect: vi.fn(),
+  redirect: routing.redirect,
 }));
 vi.mock('next/root-params', () => ({ locale: async () => serverLocale.value }));
 vi.mock('next/image', () => ({
@@ -93,6 +94,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   routing.push.mockClear();
   routing.replace.mockClear();
+  routing.redirect.mockClear();
   routing.pathname = '/products';
   routing.params = new URLSearchParams();
   serverLocale.value = 'es';

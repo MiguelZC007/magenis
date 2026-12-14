@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { connectDatabase } from '../apps/api/dist/infrastructure/database/client.js';
-import { PrismaCatalog } from '../apps/api/dist/modules/catalog/adapters/out/prisma-catalog.js';
+import { test } from 'bun:test';
+import { connectDatabase } from '../apps/api/src/infrastructure/database/client.ts';
+import { PrismaCatalog } from '../apps/api/src/modules/catalog/adapters/out/prisma-catalog.ts';
 
 test('related products prioritize stock, then shared subcategories and the same category', async () => {
   if (!process.env.TEST_DATABASE_URL || process.env.TEST_DATABASE_URL === process.env.DATABASE_URL)

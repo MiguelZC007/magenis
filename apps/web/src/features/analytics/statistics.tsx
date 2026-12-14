@@ -27,7 +27,7 @@ import {
   useRouteAdminPage,
 } from '@/features/admin/admin-list';
 import { AdminHeading } from '@/features/admin/admin-ui';
-import { bolivianToday } from '@/features/admin/purchase-dialog';
+import { bolivianToday, formValue } from '@/features/admin/purchase-dialog';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
@@ -329,8 +329,8 @@ export function Statistics() {
               const form = new FormData(event.currentTarget);
               route.apply({
                 ...filters,
-                from: String(form.get('from')),
-                to: String(form.get('to')),
+                from: formValue(form, 'from'),
+                to: formValue(form, 'to'),
               });
             }}
           >

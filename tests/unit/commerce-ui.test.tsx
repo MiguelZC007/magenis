@@ -3,6 +3,12 @@ import './web-setup';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import MyOrders, {
+  metadata as ordersMetadata,
+} from '../../apps/web/src/app/[locale]/(storefront)/(account)/my-orders/page';
+import Cart, {
+  metadata as cartMetadata,
+} from '../../apps/web/src/app/[locale]/(storefront)/cart/page';
 import { AdminAccess } from '../../apps/web/src/features/admin/admin-access';
 import { Editor } from '../../apps/web/src/features/admin/editor';
 import { AdminQuotations, Panel } from '../../apps/web/src/features/admin/panel';
@@ -86,9 +92,56 @@ describe('adding products', () => {
   });
 });
 describe('cart management', () => {
+  it('mantiene el carrito y el historial fuera del índice de buscadores', () => {
+    for (const metadata of [cartMetadata, ordersMetadata]) {
+      expect(metadata.robots).toEqual({ index: false, follow: false });
+    }
+  });
+  it('recalcula el ahorro al cambiar cantidades y excluye la prenda retirada', async () => {
+    const missing = { productId: crypto.randomUUID(), quantity: 1, expectedPrice: 500 };
+    saveCart([{ productId: product.id, quantity: 1, expectedPrice: 100 }, missing]);
+    network.request.mockImplementation(async (_, { body: { items } }) => {
+      const quantity = items[0].quantity;
+      return {
+        lines: [
+          {
+            ...line,
+            slug: 'abrigo',
+            image: '/coat.jpg',
+            originalPrice: 150,
+            quantity,
+            subtotal: 100 * quantity,
+          },
+          { ...missing, availableStock: 0, name: '', issue: 'UNAVAILABLE', subtotal: 0 },
+        ],
+        total: 100 * quantity,
+        canSubmit: false,
+      };
+    });
+    render(<CartPage />);
+    await screen.findByText('Fuera del total');
+    expect(screen.getByRole('link', { name: product.name }).getAttribute('href')).toBe(
+      '/products/abrigo',
+    );
+    expect(screen.getByRole('button', { name: 'Enviar cotización' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Aumentar cantidad de Product$/ }));
+    await screen.findByText('Ahorras Bs 1,00');
+    expect(loadCart().items[1]).toEqual(missing);
+    fireEvent.click(screen.getByRole('button', { name: /Reducir cantidad de Product$/ }));
+    await screen.findByText('Ahorras Bs 0,50');
+    const input = screen.getByRole('spinbutton', { name: /· Product$/ });
+    input.focus();
+    fireEvent.change(input, { target: { value: '2' } });
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    expect(loadCart().items[0]?.quantity).toBe(1);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(loadCart().items[0]?.quantity).toBe(2));
+  });
   it('handles loading and an empty cart', async () => {
     network.request.mockResolvedValue({ lines: [], total: 0, canSubmit: false });
-    render(<CartPage />);
+    render(<Cart />);
     await screen.findByRole('link', { name: 'Explorar productos' });
     expect(screen.queryByRole('button', { name: 'Enviar cotización' })).toBeNull();
   });
@@ -158,6 +211,63 @@ describe('cart management', () => {
   });
 });
 describe('orders', () => {
+  it('separa las ventas completadas de las cotizaciones y permite imprimir el comprobante', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const item = {
+      ...line,
+      originalPrice: 150,
+      image: '/coat.jpg',
+      slug: 'abrigo',
+      unitPrice: 100,
+      discountAmount: 10,
+      total: 90,
+    };
+    network.authenticated.mockResolvedValue([
+      quote,
+      {
+        ...quote,
+        id: 'venta',
+        createdAt: '2026-02-04T12:00:00Z',
+        status: 'APPROVED',
+        total: 90,
+        lines: [item],
+        manualSale: { lines: [item], subtotal: 100, discountAmount: 10, total: 90 },
+      },
+    ]);
+    render(<QuotationList />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Completadas' }));
+    expect(screen.queryByText('Cotización #Q')).toBeNull();
+    expect(screen.getByText('Venta #VENTA')).toBeTruthy();
+    expect(screen.getByText(/−Bs 0,10/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('¡Gracias por tu compra!')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Imprimir' }));
+    expect(print).toHaveBeenCalledOnce();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+  it('distingue el historial vacío del acceso como administrador y los fallos de conexión', async () => {
+    network.authenticated
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new ApiError('FORBIDDEN', 403))
+      .mockRejectedValueOnce(new Error('offline'));
+    const first = render(<MyOrders />);
+    await screen.findByText('Todavía no tienes pedidos.');
+    first.unmount();
+    const second = render(<QuotationList />);
+    expect(
+      (await screen.findByRole('link', { name: 'Volver al panel' })).getAttribute('href'),
+    ).toBe('/admin');
+    expect(screen.getByRole('link', { name: 'Ingresar como cliente' }).getAttribute('href')).toBe(
+      '/sign-in',
+    );
+    second.unmount();
+    render(<QuotationList />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
   it('shows customer history and links to login when signed out', async () => {
     network.authenticated.mockResolvedValue([quote]);
     const { unmount } = render(<QuotationList />);
@@ -251,6 +361,19 @@ describe('authentication form', () => {
   });
 });
 describe('administrative access', () => {
+  it.each(['resolved', 'rejected'])(
+    'ignora una sesión tardía al salir del panel: %s',
+    async (result) => {
+      const pending = Promise.withResolvers<{ role: string }>();
+      network.authenticated.mockReturnValueOnce(pending.promise);
+      const view = render(<AdminAccess>Privado</AdminAccess>);
+      view.unmount();
+      if (result === 'resolved') pending.resolve({ role: 'CUSTOMER' });
+      else pending.reject(new ApiError('FORBIDDEN', 403));
+      await pending.promise.catch(() => undefined);
+      expect(routing.replace).not.toHaveBeenCalled();
+    },
+  );
   it('allows enabled admins and redirects customer sessions', async () => {
     network.authenticated.mockResolvedValue({ role: 'ADMIN' });
     const { unmount } = render(
@@ -304,6 +427,83 @@ describe('administrative editor and panels', () => {
   function fill(name: string, value: string) {
     fireEvent.change(document.querySelector('[name="' + name + '"]')!, { target: { value } });
   }
+  it('conserva las asociaciones inactivas del producto existente y oculta las ajenas', async () => {
+    const inactive = { id: 'other', name: 'Archivada', active: false };
+    network.authenticated.mockResolvedValue({
+      categories: [{ id: 'c', name: 'Ropa', active: false }, inactive],
+      subcategories: [{ id: 's', name: 'Invierno', active: false }, inactive],
+    });
+    const saved = vi.fn();
+    render(
+      <Editor
+        section="products"
+        row={{ ...row, stock: undefined }}
+        saved={saved}
+        close={vi.fn()}
+      />,
+    );
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await screen.findByDisplayValue('Ropa')).toBeTruthy();
+    expect(screen.getByDisplayValue('Invierno')).toBeTruthy();
+    expect(screen.queryByText('Archivada')).toBeNull();
+    expect(screen.getByText('Unidades disponibles: 0')).toBeTruthy();
+    expect(network.authenticated).toHaveBeenCalledOnce();
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(network.authenticated).toHaveBeenLastCalledWith(API_ENDPOINTS.catalog.products.save, {
+      body: expect.objectContaining({ categoryId: 'c', subcategoryIds: ['s'] }),
+    });
+  });
+  it('bloquea los ajustes sin orígenes y muestra el fallo de inventario', async () => {
+    network.authenticated.mockRejectedValueOnce(new Error('offline'));
+    render(<Editor section="inventory" row={row} saved={vi.fn()} close={vi.fn()} />);
+    await screen.findByRole('alert');
+    fill('quantity', '2');
+    expect(screen.getByRole('button', { name: 'Guardar' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.submit(document.querySelector('form')!);
+    expect(network.authenticated).toHaveBeenCalledOnce();
+  });
+  it('filtra prendas por subcategoría y recupera la oferta al limpiar el filtro', async () => {
+    network.authenticated.mockImplementation(async (endpoint, options) => {
+      if (endpoint === API_ENDPOINTS.catalog.options)
+        return {
+          categories: [{ id: 'c', name: 'Ropa' }],
+          subcategories: [{ id: 's', name: 'Verano' }],
+        };
+      if (options.query.subcategory) return testPage([]);
+      return testPage([{ ...row, active: false, stock: undefined, offerPrice: 80 }]);
+    });
+    render(<Panel section="products" />);
+    await screen.findByText('Despublicada');
+    expect(screen.getByText('Bs 1,00').tagName).toBe('DEL');
+    expect(screen.getByText('Bs 0,80')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    fireEvent.change(screen.getByLabelText('Subcategoría'), { target: { value: 's' } });
+    await screen.findByText('No hay resultados para estos filtros.');
+    expect(window.location.search).toBe('?subcategory=s');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    await screen.findByText('Despublicada');
+    expect(window.location.search).toBe('');
+  });
+  it('conserva el detalle de una venta anulada sin desglose ni importe', async () => {
+    network.authenticated.mockResolvedValue(
+      testPage([
+        {
+          id: 'a',
+          name: 'Ana',
+          createdAt: '2026-05-01T12:00:00Z',
+          state: 'CANCELLED',
+          detail: 'Abrigo × 2',
+        },
+      ]),
+    );
+    render(<Panel section="sales" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    const detail = within(screen.getByRole('dialog'));
+    expect(detail.getByRole('listitem').textContent).toBe('Abrigo × 2');
+    expect(detail.getByText('Esta venta fue anulada.')).toBeTruthy();
+    expect(detail.getAllByText('—')).toHaveLength(3);
+  });
   it.each([
     'categories',
     'subcategories',

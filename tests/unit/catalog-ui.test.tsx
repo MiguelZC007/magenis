@@ -23,6 +23,11 @@ function renderCard(images = gallery.images) {
   );
 }
 describe('product gallery', () => {
+  it('identifica las prendas agotadas en la galería sin ocultar las fotos', () => {
+    render(<ProductGallery {...gallery} sold />);
+    expect(screen.getByText('Vendido')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'P, foto 1 de 3' })).toBeTruthy();
+  });
   it('changes the large photo through accessible thumbnails', () => {
     const { container, rerender } = render(<ProductGallery {...gallery} />);
     fireEvent.click(screen.getByRole('button', { name: 'P, foto 3 de 3' }));
@@ -93,6 +98,27 @@ describe('catalog card', () => {
   });
 });
 describe('filters and category previews', () => {
+  it('permite quitar la oferta y conserva categoría, búsqueda y orden al volver al listado', () => {
+    render(
+      <CategoryFilters
+        options={[{ name: 'Ropa', slug: 'ropa' }]}
+        selected="ropa"
+        search="body"
+        sort="price-desc"
+        offers
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Filtros (3)' });
+    Object.defineProperty(toggle, 'offsetWidth', { value: 100 });
+    fireEvent.click(toggle);
+    fireEvent.keyDown(screen.getByLabelText('Categoría'), { key: 'ArrowDown' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByLabelText('En oferta'));
+    expect(document.activeElement).toBe(toggle);
+    expect(routing.push).toHaveBeenCalledWith(
+      '/categories/ropa?q=body&sort=price-desc#catalog-results',
+    );
+  });
   it('changes category and ordering, collapses on mobile and handles Escape', () => {
     const { container } = render(
       <CategoryFilters

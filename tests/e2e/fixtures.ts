@@ -1,12 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import type { Product } from '../../apps/api/src/generated/prisma/client';
 import { connectDatabase, type Database } from '../../apps/api/src/infrastructure/database/client';
 import { API_ENDPOINTS, endpointPath } from '../../packages/api-contract/src/index';
 import { testDatabaseUrl } from './environment';
-
-const requireApi = createRequire(new URL('../../apps/api/package.json', import.meta.url));
 
 type Credentials = { phone: string; password: string };
 type Actors = {
@@ -58,9 +56,10 @@ async function deleteScenario(db: Database, key: string, lotIds: string[]) {
 
 async function deleteUploads(db: Database, keys: string[]) {
   if (!keys.length) return;
-  const { S3Client, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
   const { MINIO_ENDPOINT, MINIO_REGION, MINIO_BUCKET, MINIO_ACCESS_KEY, MINIO_SECRET_KEY } =
     process.env;
+  if (!MINIO_ENDPOINT || !MINIO_BUCKET || !MINIO_ACCESS_KEY || !MINIO_SECRET_KEY)
+    throw new Error('Configuración de MinIO incompleta');
   const client = new S3Client({
     endpoint: MINIO_ENDPOINT,
     region: MINIO_REGION ?? 'us-east-1',

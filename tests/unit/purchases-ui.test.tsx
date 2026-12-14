@@ -8,6 +8,7 @@ import LotsPage from '../../apps/web/src/app/[locale]/admin/(protected)/lots/pag
 import ReportsPage from '../../apps/web/src/app/[locale]/admin/(protected)/reports/page';
 import { Editor } from '../../apps/web/src/features/admin/editor';
 import { AdminQuotations } from '../../apps/web/src/features/admin/panel';
+import { ProductDetails } from '../../apps/web/src/features/admin/record-details';
 import { ApiError, type RequestOptions } from '../../apps/web/src/lib/api/request';
 import {
   API_ENDPOINTS as api,
@@ -87,6 +88,68 @@ beforeEach(() => {
     if (route === api.quotations.page) return page([quote]);
     return {};
   });
+});
+
+it('muestra fotos, precio y existencias por origen tras reintentar la consulta de inventario', async () => {
+  mock.mockRejectedValueOnce(new Error('offline'));
+  const row = {
+    id: 'coat',
+    name: 'Abrigo',
+    image: '/coat.jpg',
+    additionalImages: ['/back.jpg'],
+    description: 'De lana',
+    linkedIds: ['x'],
+    active: true,
+    cost: 1000,
+    amount: 2000,
+  };
+  const subcategories = [{ id: 'x', name: 'Invierno', active: true }];
+  const { rerender } = render(<ProductDetails row={row} subcategories={subcategories} inventory />);
+  expect(screen.getByText('Invierno')).toBeTruthy();
+  expect(screen.getByText('De lana')).toBeTruthy();
+  expect(screen.getByText('Bs 10,00')).toBeTruthy();
+  expect(screen.getByText('Bs 20,00')).toBeTruthy();
+  expect(screen.getByAltText('Abrigo, foto 2 de 2').getAttribute('src')).toBe('/back.jpg');
+  fireEvent.click(await screen.findByRole('button', { name: 'Volver a intentar' }));
+  expect((await screen.findByText('Lote n.º 12')).nextElementSibling?.textContent).toBe('58');
+  expect(screen.getByText('Sin lote').nextElementSibling?.textContent).toBe('2');
+  expect(screen.queryByText('Lote n.º 9')).toBeNull();
+  const minimal = { id: row.id, name: row.name };
+  rerender(<ProductDetails row={minimal} subcategories={subcategories} inventory />);
+  expect(screen.getByText('Despublicada')).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
+  rerender(
+    <ProductDetails row={{ ...minimal, image: row.image }} subcategories={[]} inventory={false} />,
+  );
+  expect(screen.getByAltText('Abrigo, foto 1 de 1')).toBeTruthy();
+  expect(screen.queryByText('Sin lote')).toBeNull();
+});
+
+it('recupera el desglose del lote y distingue las prendas desvinculadas', async () => {
+  render(<LotsPage />);
+  await screen.findByRole('link', { name: 'Lote n.º 12' });
+  mock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+    ...lot,
+    lines: [
+      ...lot.lines,
+      { productId: 'hat', name: 'Gorro', linked: false, received: 1, remaining: 0 },
+    ],
+  });
+  fireEvent.click(button('Ver más'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Volver a intentar' }));
+  const details = within(screen.getByRole('dialog'));
+  expect(await details.findByText('Abrigo')).toBeTruthy();
+  expect(details.getByText('Desvinculado').closest('li')?.textContent).toContain('Gorro');
+  fireEvent.click(details.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('muestra el lote vacío al consultar sus productos desde el listado', async () => {
+  render(<LotsPage />);
+  await screen.findByRole('link', { name: 'Lote n.º 12' });
+  mock.mockResolvedValueOnce({ ...lot, lines: [] });
+  fireEvent.click(button('Ver más'));
+  expect(await screen.findByText('Sin registros.')).toBeTruthy();
 });
 
 it('opens a lot after registering its date and purchase price', async () => {

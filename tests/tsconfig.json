@@ -1,7 +1,7 @@
 {
   "extends": "../apps/web/tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals"],
+    "types": ["node", "bun", "vitest/globals"],
     "paths": { "@/*": ["../apps/web/src/*"] },
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,

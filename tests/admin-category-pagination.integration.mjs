@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { before, test } from 'node:test';
-import { DATABASE } from '../apps/api/dist/app.module.js';
-import { createApp } from '../apps/api/dist/bootstrap.js';
-import { TokenService } from '../apps/api/dist/modules/auth/adapters/out/token-service.js';
+import { beforeAll, test } from 'bun:test';
+import { DATABASE } from '../apps/api/src/app.module.ts';
+import { createApp } from '../apps/api/src/bootstrap.ts';
+import { TokenService } from '../apps/api/src/modules/auth/adapters/out/token-service.ts';
 
-before(() => {
+beforeAll(() => {
   assert.ok(
     process.env.TEST_DATABASE_URL && process.env.TEST_DATABASE_URL !== process.env.DATABASE_URL,
   );

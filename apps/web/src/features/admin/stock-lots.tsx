@@ -85,7 +85,7 @@ export function StockLots() {
           rows={list.data.items}
           rowKey={({ id }) => id}
           title={(lot) => t('lots.number', { number: lot.number })}
-          details={(lot) => <LotItems lotId={lot.id} />}
+          renderDetails={(lot) => <LotItems lotId={lot.id} />}
           columns={[
             {
               heading: t('lots.search'),
@@ -290,7 +290,7 @@ export function StockLotDetails({ lotId }: Readonly<{ lotId: string }>) {
               rows={lot.lines}
               rowKey={({ productId }) => productId}
               title={(line) => `${t('lots.number', { number: lot.number })} · ${line.name}`}
-              actions={(line) =>
+              renderActions={(line) =>
                 line.linked && (
                   <TableAction
                     icon="unlink"

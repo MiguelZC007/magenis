@@ -120,29 +120,24 @@ export class PrismaCatalog implements CatalogReader {
 
     const limit = 4;
     const related: Product[] = [];
-    const groups: Prisma.ProductWhereInput[] = [];
-    if (row.subcategories.length) {
-      const ids = row.subcategories.map(({ id }) => id);
-      groups.push({ subcategories: { some: { id: { in: ids } } } });
-    }
-    groups.push({ categoryId: row.categoryId });
-    for (const stock of [inStock, 0]) {
-      for (const group of groups) {
-        if (related.length === limit) break;
-        const matches = await this.db.product.findMany({
-          include: withCategory,
-          where: {
-            ...group,
-            active: true,
-            stock,
-            id: { notIn: [row.id, ...related.map(({ id }) => id)] },
-          },
-          orderBy: alphabetical,
-          take: limit - related.length,
-        });
-        related.push(...matches.map((match) => publicProduct(match, now)));
-      }
-    }
+    const ids = row.subcategories.map(({ id }) => id);
+    // Cada consulta completa los huecos que dejó la anterior, sin repetir sugerencias.
+    const append = async (where: Prisma.ProductWhereInput) => {
+      if (related.length === limit) return;
+      const matches = await this.db.product.findMany({
+        include: withCategory,
+        where: { ...where, active: true, id: { notIn: [row.id, ...related.map(({ id }) => id)] } },
+        orderBy: alphabetical,
+        take: limit - related.length,
+      });
+      related.push(...matches.map((match) => publicProduct(match, now)));
+    };
+    const suggest = async (stock: number | typeof inStock) => {
+      if (ids.length) await append({ stock, subcategories: { some: { id: { in: ids } } } });
+      await append({ stock, categoryId: row.categoryId });
+    };
+    await suggest(inStock);
+    if (related.length < limit) await suggest(0);
     return { ...publicProduct(row, now), related };
   }
   categories() {

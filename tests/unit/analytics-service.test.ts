@@ -17,6 +17,15 @@ function setup() {
 afterEach(() => vi.useRealTimers());
 
 describe('analytics time windows and retention', () => {
+  it('clasifica únicamente grupos dentro del período de retención', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-28T04:00:01Z'));
+    const { service, store } = setup();
+    store.review.mockResolvedValue(53);
+    await expect(service.review('2026-11-28', 'internal')).resolves.toEqual({ updated: 53 });
+    await expect(service.review('2025-11-28', 'external')).rejects.toThrow('INVALID_INPUT');
+    expect(store.review).toHaveBeenCalledExactlyOnceWith('2026-11-28', 'internal');
+  });
   it.each([
     ['Googlebot/2.1', false, 'bot'],
     ['Mozilla/5.0 HeadlessChrome/150', false, 'suspicious'],

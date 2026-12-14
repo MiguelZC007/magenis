@@ -6,11 +6,11 @@ import { ApiErrors } from '../../apps/api/src/infrastructure/http/errors';
 import { BusinessError } from '../../apps/api/src/modules/shared/business-error';
 import { Prisma } from '../../apps/api/src/generated/prisma/client';
 const requireApi = createRequire(new URL('../../apps/api/package.json', import.meta.url));
-const { S3Client, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
 const { HttpException } = requireApi('@nestjs/common');
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 function fixture() {
   const db = {
@@ -47,20 +47,30 @@ describe('validated object storage', () => {
       MINIO_SECRET_KEY: 'fixture',
     }))
       vi.stubEnv(key, value);
-    const send = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({});
+    const write = vi.fn();
+    const remove = vi.fn();
+    const arrayBuffer = vi.fn().mockResolvedValue(bytes);
+    vi.stubGlobal('Bun', {
+      S3Client: class {
+        write = write;
+        delete = remove;
+        file = () => ({ arrayBuffer });
+      },
+    });
     const result = await images.upload(bytes);
     expect(result.image).toMatch(/^\/api\/media\/.*\.jpg$/);
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ input: expect.objectContaining({ Body: bytes }) }),
-    );
-    send.mockResolvedValue({ Body: { transformToByteArray: async () => bytes } });
+    expect(write).toHaveBeenCalledWith(result.image.split('/').pop(), bytes, {
+      type: 'image/jpeg',
+    });
     expect((await images.read('key')).bytes).toEqual(bytes);
     expect(db.uploadedImage.create).toHaveBeenCalled();
     db.uploadedImage.create.mockRejectedValue(new Error('db-write'));
     await expect(images.upload(bytes)).rejects.toThrow('db-write');
-    expect(send.mock.lastCall?.[0]).toBeInstanceOf(DeleteObjectCommand);
-    send.mockResolvedValue({});
+    expect(remove).toHaveBeenCalledWith(write.mock.lastCall?.[0]);
+    arrayBuffer.mockRejectedValueOnce(Object.assign(new Error(), { code: 'NoSuchKey' }));
     await expect(images.read('key')).rejects.toThrow('NOT_FOUND');
+    arrayBuffer.mockRejectedValueOnce(new Error('offline'));
+    await expect(images.read('key')).rejects.toThrow('offline');
     db.product.findFirst.mockResolvedValue(null);
     await expect(images.read('key')).rejects.toThrow('NOT_FOUND');
     db.uploadedImage.findUnique.mockResolvedValue(null);

@@ -22,9 +22,9 @@ export function Receipt({
   const amounts =
     order.manualSale ??
     (total === undefined ? undefined : { subtotal: total, discountAmount: 0, total });
-  const message = quotation
-    ? t('receipt.' + order.status)
-    : t((history ? order.status : order.state) === 'CANCELLED' ? 'receipt.void' : 'receipt.thanks');
+  const state = history ? order.status : order.state;
+  const saleMessage = state === 'CANCELLED' ? 'receipt.void' : 'receipt.thanks';
+  const message = t(quotation ? 'receipt.' + state : saleMessage);
   const lines =
     order.manualSale?.lines ??
     order.lines?.map(({ name, productId, quantity, price, originalPrice }) => ({

@@ -227,7 +227,7 @@ def deploy(stream, request):
         try:
             compose(
                 stage, "run", "--rm", "--no-deps", "api",
-                "node", "node_modules/prisma/build/index.js", "migrate", "deploy",
+                "bun", "node_modules/prisma/build/index.js", "migrate", "deploy",
             )
         except subprocess.CalledProcessError as error:
             raise DeploymentError(f"Falló Prisma. Respaldo: {snapshot}") from error

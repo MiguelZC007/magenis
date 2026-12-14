@@ -37,16 +37,16 @@ export function AdminTable<Row>({
   columns,
   title,
   receipt = false,
-  details,
-  actions,
+  renderDetails,
+  renderActions,
 }: Readonly<{
   rows: readonly Row[];
   rowKey: (row: Row) => string;
   columns: readonly Column<Row>[];
   title: (row: Row) => string;
   receipt?: boolean;
-  details?: (row: Row) => ReactNode;
-  actions?: (row: Row) => ReactNode;
+  renderDetails?: (row: Row) => ReactNode;
+  renderActions?: (row: Row) => ReactNode;
 }>) {
   const t = useTranslations('adminTable');
   return (
@@ -100,9 +100,9 @@ export function AdminTable<Row>({
                           fields={cells.slice(1).map(({ heading, value }) => [heading, value])}
                         />
                       )}
-                      {details?.(row)}
+                      {renderDetails?.(row)}
                     </ViewDetails>
-                    {actions?.(row)}
+                    {renderActions?.(row)}
                   </div>
                 </td>
               </tr>
