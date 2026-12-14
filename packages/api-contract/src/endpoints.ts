@@ -79,6 +79,8 @@ export const API_ENDPOINTS = {
     view: route('POST', '/analytics/views'),
     summary: route('GET', '/admin/analytics/summary'),
     ranking: route('GET', '/admin/analytics/products'),
+    device: route('POST', '/admin/analytics/device'),
+    review: route('POST', '/admin/analytics/review'),
   },
   cart: { review: route('POST', '/cart/review') },
   quotations: {

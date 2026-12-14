@@ -1,14 +1,19 @@
 'use client';
 
 import {
+  type AnalyticsPanel,
   type AnalyticsPeriod,
   type AnalyticsSummary,
+  type AnalyticsTab,
   API_ENDPOINTS,
-  analyticsDevices,
   analyticsPeriods,
+  analyticsTabs,
   type RankedProduct,
+  trafficFilters,
 } from '@magenis/api-contract';
 import Button from '@mui/material/Button';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { DetailFields, ViewDetails } from '@/components/record-dialog';
@@ -22,59 +27,17 @@ import {
   useRouteAdminPage,
 } from '@/features/admin/admin-list';
 import { AdminHeading } from '@/features/admin/admin-ui';
+import { bolivianToday } from '@/features/admin/purchase-dialog';
 import { Link, useRouter } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
-
-function Trend({ days }: Readonly<Pick<AnalyticsSummary, 'days'>>) {
-  const locale = useLocale();
-  const t = useTranslations('statistics');
-  const max = Math.max(1, ...days.map(({ visitors }) => visitors ?? 0));
-  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const count = new Intl.NumberFormat(locale);
-  return (
-    <section className="statistics-section" aria-labelledby="statistics-trend">
-      <h2 id="statistics-trend">{t('daily')}</h2>
-      <ol className="statistics-trend">
-        {days.map(({ date: day, visitors }) => {
-          const label = date.format(new Date(day));
-          const value = visitors === null ? t('beforeTracking') : count.format(visitors);
-          return (
-            <li key={day} title={label + ' · ' + value} aria-label={label + ' · ' + value}>
-              <span className="statistics-bar-space" aria-hidden="true">
-                <span
-                  className="statistics-bar"
-                  data-unmeasured={visitors === null}
-                  style={{ height: Math.max(2, ((visitors ?? 0) / max) * 100) + '%' }}
-                />
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="statistics-dates" aria-hidden="true">
-        <span>{date.format(new Date(days[0]!.date))}</span>
-        {days.length > 1 && <span>{date.format(new Date(days.at(-1)!.date))}</span>}
-      </div>
-      {days.some(({ visitors }) => visitors === null) && (
-        <p className="statistics-muted">{t('beforeTracking')}</p>
-      )}
-      {days.length > 1 && (
-        <details className="statistics-details">
-          <summary>{t('dailyValues')}</summary>
-          <dl className="statistics-values">
-            {days.map(({ date: day, visitors }) => (
-              <div key={day}>
-                <dt>{date.format(new Date(day))}</dt>
-                <dd>{visitors === null ? '—' : count.format(visitors)}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-    </section>
-  );
-}
+import { CountryFilter, Geography } from './statistics-geography';
+import {
+  AnalyticsOverview,
+  DeviceExclusion,
+  JourneyBreakdowns,
+  TrafficPanel,
+} from './statistics-overview';
 
 function Journeys({
   transitions,
@@ -84,7 +47,10 @@ function Journeys({
   const count = new Intl.NumberFormat(useLocale());
   const routes = transitions.slice(0, 6);
   return (
-    <section className="statistics-section" aria-labelledby="statistics-journeys">
+    <section
+      className="statistics-section statistics-journeys"
+      aria-labelledby="statistics-journeys"
+    >
       <h2 id="statistics-journeys">{t('journeys')}</h2>
       {routes.length === 0 ? (
         <p className="statistics-muted">{t('noJourneys')}</p>
@@ -103,26 +69,32 @@ function Journeys({
               </li>
             ))}
           </ul>
-          <h3>{t('commonJourneys')}</h3>
-          <ol className="statistics-sequences">
-            {journeys.map(({ pages, count: total }) => (
-              <li key={pages.join('/')}>
-                <span>{pages.map((page) => t('pages.' + page)).join(' → ')}</span>
-                <strong>{count.format(total)}</strong>
-              </li>
-            ))}
-          </ol>
+          <div>
+            <h3>{t('commonJourneys')}</h3>
+            <ol className="statistics-sequences">
+              {journeys.map(({ pages, count: total }) => (
+                <li key={pages.join('/')}>
+                  <span>{pages.map((page) => t('pages.' + page)).join(' → ')}</span>
+                  <strong>{count.format(total)}</strong>
+                </li>
+              ))}
+            </ol>
+          </div>
         </>
       )}
     </section>
   );
 }
 
-function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; updatedAt: string }>) {
+function Products({
+  period,
+  updatedAt,
+  scopeFilters,
+}: Readonly<{ period: AnalyticsPeriod; updatedAt: string; scopeFilters: Record<string, string> }>) {
   const list = useRouteAdminPage<RankedProduct>(
     API_ENDPOINTS.analytics.ranking,
     ['q', 'category'],
-    { period, updatedAt },
+    { period, updatedAt, scopeFilters },
   );
   const catalog = useCatalogOptions(true);
   const t = useTranslations('statistics');
@@ -184,7 +156,12 @@ function Products({ period, updatedAt }: Readonly<{ period: AnalyticsPeriod; upd
                       <DetailFields
                         fields={[
                           [t('category'), product.category],
-                          [t('period'), t('periods.' + period)],
+                          [
+                            t('period'),
+                            period === 'custom'
+                              ? `${scopeFilters.from} – ${scopeFilters.to}`
+                              : t('periods.' + period),
+                          ],
                           [t('visitors'), count.format(product.visitors)],
                           [t('views'), count.format(product.views)],
                         ]}
@@ -206,14 +183,36 @@ export function Statistics() {
   const t = useTranslations('statistics');
   const locale = useLocale();
   const router = useRouter();
-  const periodQuery = useAdminQuery(['period']);
-  const period =
-    analyticsPeriods.find((option) => option === periodQuery.filters.period) ?? 'today';
+  const table = useTranslations('adminTable');
+  const route = useAdminQuery(['period', 'from', 'to', 'traffic', 'day', 'country', 'tab']);
+  const { filters } = route;
+  const tab = analyticsTabs.find((value) => value === filters.tab) ?? 'overview';
+  const country =
+    filters.country && /^(?:[A-Z]{2}|abroad|unknown)$/.test(filters.country) ? filters.country : '';
+  const selected = analyticsPeriods.find((option) => option === filters.period) ?? 'today';
+  const traffic = trafficFilters.find((option) => option === filters.traffic) ?? 'clean';
+  const period = filters.day ? 'custom' : selected;
+  const from = filters.day || filters.from || bolivianToday();
+  const to = filters.day || filters.to || bolivianToday();
+  const scopeFilters: Record<string, string> = {};
+  if (period === 'custom') Object.assign(scopeFilters, { from, to });
+  if (traffic !== 'clean') scopeFilters.traffic = traffic;
+  if (country) scopeFilters.country = country;
+  const key = JSON.stringify({ period, tab, ...scopeFilters });
   const [refresh, setRefresh] = useState(0);
-  const [result, setResult] = useState<{ period: AnalyticsPeriod; summary: AnalyticsSummary }>();
-  const [failed, setFailed] = useState<AnalyticsPeriod>();
-  const summary = result?.period === period ? result.summary : undefined;
-  const count = new Intl.NumberFormat(locale);
+  const [result, setResult] = useState<{ key: string; summary: AnalyticsPanel }>();
+  const [failed, setFailed] = useState<string>();
+  const summary = result?.key === key ? result.summary : undefined;
+  const reload = () => setRefresh((value) => value + 1);
+  const onDay = (day: string) => route.apply({ ...filters, day });
+  const changePeriod = (option: AnalyticsPeriod) =>
+    route.apply({
+      period: option === 'today' ? '' : option,
+      traffic: filters.traffic ?? '',
+      country,
+      tab: tab === 'overview' ? '' : tab,
+      ...(option === 'custom' && { from, to }),
+    });
   const time = new Intl.DateTimeFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
@@ -227,12 +226,12 @@ export function Statistics() {
       if (loading || document.visibilityState !== 'visible') return;
       loading = true;
       try {
-        const data = await authenticated<AnalyticsSummary>(API_ENDPOINTS.analytics.summary, {
-          query: { period, includeProducts: 'no' },
+        const data = await authenticated<AnalyticsPanel>(API_ENDPOINTS.analytics.summary, {
+          query: JSON.parse(key),
           signal: controller.signal,
         });
         if (!controller.signal.aborted) {
-          setResult({ period, summary: data });
+          setResult({ key, summary: data });
           setFailed(undefined);
         }
       } catch (error) {
@@ -240,7 +239,7 @@ export function Statistics() {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           router.replace('/admin/sign-in');
         } else {
-          setFailed(period);
+          setFailed(key);
         }
       } finally {
         loading = false;
@@ -254,77 +253,187 @@ export function Statistics() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [period, refresh, router]);
+  }, [key, refresh, router]);
 
   return (
     <div className="admin-page statistics">
-      <AdminHeading title={t('title')} />
-      <fieldset className="statistics-periods">
-        <legend>{t('period')}</legend>
-        {analyticsPeriods.map((option) => (
-          <Button
-            key={option}
-            size="small"
-            variant={period === option ? 'contained' : 'text'}
-            disableElevation
-            aria-pressed={period === option}
-            onClick={() => periodQuery.apply({ period: option === 'today' ? '' : option })}
+      <AdminHeading
+        title={t('title')}
+        action={
+          result && <DeviceExclusion excluded={result.summary.excludedDevice} reload={reload} />
+        }
+      />
+      <div className="statistics-toolbar">
+        <fieldset className="statistics-periods">
+          <legend>{t('period')}</legend>
+          {analyticsPeriods.map((option) => (
+            <Button
+              key={option}
+              size="small"
+              variant={selected === option ? 'contained' : 'text'}
+              disableElevation
+              aria-pressed={selected === option}
+              onClick={() => changePeriod(option)}
+            >
+              {t('periods.' + option)}
+            </Button>
+          ))}
+        </fieldset>
+        <label>
+          {t('traffic')}
+          <select
+            value={traffic}
+            onChange={(event) =>
+              route.apply({
+                ...filters,
+                traffic: event.target.value === 'clean' ? '' : event.target.value,
+              })
+            }
           >
-            {t('periods.' + option)}
-          </Button>
-        ))}
-      </fieldset>
-      {failed === period && (
-        <div className="statistics-error">
-          <span role="alert">{t('error')}</span>
-          <Button
-            size="small"
-            onClick={() => {
-              setFailed(undefined);
-              setRefresh((value) => value + 1);
+            {trafficFilters.map((option) => (
+              <option key={option} value={option}>
+                {t('kinds.' + option)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <CountryFilter
+          country={country}
+          countries={result?.summary.countries ?? []}
+          onChange={(value) => route.apply({ ...filters, country: value })}
+        />
+        {result && (
+          <span className="statistics-muted">
+            {t('updated', { time: time.format(new Date(result.summary.updatedAt)) })}
+          </span>
+        )}
+      </div>
+      {filters.day ? (
+        <div className="statistics-day">
+          <Button onClick={() => route.apply({ ...filters, day: '' })}>← {t('back')}</Button>
+          <strong>
+            {Number.isNaN(Date.parse(from))
+              ? from
+              : new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
+                  new Date(from),
+                )}
+          </strong>
+        </div>
+      ) : (
+        selected === 'custom' && (
+          <form
+            key={from + to}
+            className="statistics-range"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              route.apply({
+                ...filters,
+                from: String(form.get('from')),
+                to: String(form.get('to')),
+              });
             }}
           >
-            {t('retry')}
-          </Button>
-        </div>
+            <label>
+              {table('from')}
+              <input
+                type="date"
+                name="from"
+                min={result?.summary.oldestDay}
+                max={result?.summary.today}
+                defaultValue={from}
+                required
+              />
+            </label>
+            <label>
+              {table('to')}
+              <input
+                type="date"
+                name="to"
+                min={result?.summary.oldestDay}
+                max={result?.summary.today}
+                defaultValue={to}
+                required
+              />
+            </label>
+            <Button type="submit" variant="outlined">
+              {t('apply')}
+            </Button>
+          </form>
+        )
       )}
-      {!summary && failed !== period && <output>{t('loading')}</output>}
-      {summary && (
-        <>
-          <dl className="statistics-overview">
-            <div>
-              <dt>{t('visitors')}</dt>
-              <dd>{count.format(summary.visitors)}</dd>
-            </div>
-            <div>
-              <dt>{t('active')}</dt>
-              <dd>{count.format(summary.active)}</dd>
-              <dd className="statistics-muted">{t('activeWindow')}</dd>
-            </div>
-          </dl>
-          <p className="statistics-updated statistics-muted">
-            {t('updated', { time: time.format(new Date(summary.updatedAt)) })}
-          </p>
-          <div className="statistics-columns" data-single={period === 'today' || undefined}>
-            {period !== 'today' && <Trend days={summary.days} />}
-            <section className="statistics-section" aria-labelledby="statistics-devices">
-              <h2 id="statistics-devices">{t('device')}</h2>
-              <dl className="statistics-values">
-                {analyticsDevices.map((device) => (
-                  <div key={device}>
-                    <dt>{t('devices.' + device)}</dt>
-                    <dd>{count.format(summary.devices[device])}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+      <Tabs
+        className="statistics-tabs"
+        value={tab}
+        aria-label={t('title')}
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
+        onChange={(_, next: AnalyticsTab) =>
+          route.apply({ ...filters, tab: next === 'overview' ? '' : next })
+        }
+      >
+        {analyticsTabs.map((value) => (
+          <Tab
+            key={value}
+            id={`tab-${value}`}
+            aria-controls="statistics-panel"
+            value={value}
+            label={t(`tabs.${value}`)}
+          />
+        ))}
+      </Tabs>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to reach panels that only contain charts. */}
+      <div role="tabpanel" id="statistics-panel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+        {failed === key && (
+          <div className="statistics-error">
+            <span role="alert">
+              {period === 'custom' &&
+              (from > to || to > bolivianToday() || (result && from < result.summary.oldestDay))
+                ? t('dateError')
+                : t('error')}
+            </span>
+            <Button
+              size="small"
+              onClick={() => {
+                setFailed(undefined);
+                reload();
+              }}
+            >
+              {t('retry')}
+            </Button>
           </div>
-          <div className="statistics-columns statistics-detail-columns">
+        )}
+        {!summary && failed !== key && <output>{t('loading')}</output>}
+        {summary?.tab === 'overview' && (
+          <AnalyticsOverview
+            key={key}
+            summary={summary}
+            traffic={traffic}
+            onDay={onDay}
+            reload={reload}
+          />
+        )}
+        {summary?.tab === 'traffic' && (
+          <TrafficPanel
+            key={key}
+            summary={summary}
+            traffic={traffic}
+            onDay={onDay}
+            reload={reload}
+          />
+        )}
+        {summary?.tab === 'locations' && <Geography data={summary.geography} country={country} />}
+        {summary?.tab === 'products' && (
+          <Products period={period} updatedAt={summary.updatedAt} scopeFilters={scopeFilters} />
+        )}
+        {summary?.tab === 'journeys' && (
+          <>
+            <JourneyBreakdowns summary={summary} />
             <Journeys transitions={summary.transitions} journeys={summary.journeys} />
-            <Products period={period} updatedAt={summary.updatedAt} />
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

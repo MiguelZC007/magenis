@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { createApp } from '../apps/api/dist/bootstrap.js';
 import { DATABASE } from '../apps/api/dist/app.module.js';
-import { TokenService } from '../apps/api/dist/modules/auth/adapters/out/token-service.js';
+import { createApp } from '../apps/api/dist/bootstrap.js';
 import { PrismaAnalytics } from '../apps/api/dist/modules/analytics/adapters/out/prisma-analytics.js';
+import { TokenService } from '../apps/api/dist/modules/auth/adapters/out/token-service.js';
 
 test('statistics preserves visitor identity, orders journeys, excludes reloads and protects aggregate results', async () => {
   assert.ok(
@@ -44,6 +44,18 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
     await call('GET', summaryPath, undefined, {}, 401);
     await call('GET', summaryPath, undefined, headers.CUSTOMER, 403);
     await call('GET', summaryPath + '?period=90d', undefined, headers.ADMIN, 400);
+    await call('GET', summaryPath + '?period=custom', undefined, headers.ADMIN, 400);
+    await call('GET', summaryPath + '?traffic=invalid', undefined, headers.ADMIN, 400);
+    await call('GET', summaryPath + '?country=Argentina', undefined, headers.ADMIN, 400);
+    await call('GET', summaryPath + '?tab=invalid', undefined, headers.ADMIN, 400);
+    await call('POST', '/admin/analytics/device', { excluded: true }, headers.CUSTOMER, 403);
+    await call(
+      'POST',
+      '/admin/analytics/review',
+      { day: '2026-12-11', decision: 'external' },
+      {},
+      401,
+    );
     async function read(period = 'today') {
       return (
         await call('GET', summaryPath + '?period=' + period, undefined, headers.ADMIN)
@@ -64,12 +76,20 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
     const tabId = randomUUID();
     const agent = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14) Mobile' };
     const viewPath = '/analytics/views';
-    const first = await call(
-      'POST',
-      viewPath,
-      { id: randomUUID(), tabId, page: 'catalog', reload: false },
-      agent,
-    );
+    const previousTrust = process.env.ANALYTICS_TRUST_PROXY;
+    let first;
+    try {
+      process.env.ANALYTICS_TRUST_PROXY = '1';
+      first = await call(
+        'POST',
+        viewPath,
+        { id: randomUUID(), tabId, page: 'catalog', reload: false, source: 'instagram' },
+        { ...agent, 'x-forwarded-for': '190.129.0.1, 200.1.113.1' },
+      );
+    } finally {
+      if (previousTrust === undefined) delete process.env.ANALYTICS_TRUST_PROXY;
+      else process.env.ANALYTICS_TRUST_PROXY = previousTrust;
+    }
     assert.match(first.headers['set-cookie'], /HttpOnly/);
     const cookie = first.headers['set-cookie'].split(';')[0];
     const visitorId = cookie.split('=')[1];
@@ -95,8 +115,54 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
     assert.equal(await db.analyticsView.count({ where: { visitorId } }), 4);
     const after = await read();
     assert.equal(after.visitors, before.visitors + 1);
+    assert.equal(after.geography.total, after.visitors);
+    assert.equal(after.geography.abroad, before.geography.abroad + 1);
+    const argentina = await read('today&country=AR');
+    assert.equal(
+      argentina.geography.cities.some(({ city }) => city === 'Buenos Aires'),
+      true,
+    );
+    assert.equal(argentina.products.find((item) => item.id === productId).views, 2);
+    assert.equal(JSON.stringify(argentina).includes('200.1.113.1'), false);
+    const panels = {
+      overview: ['days', 'hours', 'sessions'],
+      traffic: ['devices', 'sources', 'traffic'],
+      locations: ['geography'],
+      products: [],
+      journeys: ['pages', 'funnel', 'journeys', 'transitions'],
+    };
+    for (const [tab, fields] of Object.entries(panels)) {
+      const panel = await read(`today&country=AR&tab=${tab}`);
+      assert.equal(panel.tab, tab);
+      assert.ok(panel.countries.includes('AR'));
+      assert.equal('products' in panel, false);
+      for (const field of Object.values(panels).flat()) {
+        if (fields.includes(field)) assert.deepEqual(panel[field], argentina[field]);
+        else assert.equal(field in panel, false, `${field} should not be in ${tab}`);
+      }
+    }
+    for (const country of ['BO', 'unknown']) {
+      const local = await read(`today&country=${country}`);
+      assert.equal(
+        local.products.some((item) => item.id === productId),
+        false,
+      );
+    }
     assert.equal(after.devices.mobile, before.devices.mobile + 1);
     assert.equal(after.active, before.active + 1);
+    assert.equal(after.sources.instagram, before.sources.instagram + 1);
+    assert.equal(after.views, before.views + 4);
+    assert.equal(after.sessions, before.sessions + 1);
+    assert.equal(after.funnel.cart, before.funnel.cart + 1);
+    await call(
+      'POST',
+      viewPath,
+      { id: randomUUID(), tabId, page: 'quotation', reload: false },
+      phone,
+    );
+    const submitted = await read();
+    assert.equal(submitted.funnel.quotation, before.funnel.quotation + 1);
+    assert.equal(submitted.views, after.views);
     assert.equal(after.products.find(({ id }) => id === productId).views, 2);
     assert.equal(after.products.find(({ id }) => id === productId).visitors, 1);
     function edge(report, source, destination) {
@@ -130,6 +196,40 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
     );
     assert.equal(edge(await read(), 'category', 'cart'), edge(before, 'category', 'cart'));
 
+    const marked = await call('POST', '/admin/analytics/device', { excluded: true }, headers.ADMIN);
+    const testingCookie = marked.headers['set-cookie'].split(';')[0];
+    await call(
+      'POST',
+      '/analytics/activity',
+      { tabId },
+      { ...phone, cookie: `${cookie}; ${testingCookie}` },
+    );
+    assert.equal((await read()).visitors, before.visitors);
+    assert.equal((await read()).geography.abroad, before.geography.abroad);
+    assert.equal(
+      (await read('today&traffic=internal')).products.find((p) => p.id === productId).views,
+      2,
+    );
+    assert.equal(
+      (await read()).products.some((p) => p.id === productId),
+      false,
+    );
+    const bot = await call(
+      'POST',
+      viewPath,
+      { ...product, id: randomUUID() },
+      { 'user-agent': 'Googlebot/2.1' },
+    );
+    ids.push(bot.headers['set-cookie'].split(';')[0].split('=')[1]);
+    assert.equal(
+      (await read('today&traffic=bot')).products.find((p) => p.id === productId).views,
+      1,
+    );
+    assert.equal(
+      (await read('today&traffic=all')).products.find((p) => p.id === productId).visitors,
+      2,
+    );
+
     // 04:00 UTC is midnight in Bolivia.
     const store = new PrismaAnalytics(db);
     const secondVisitor = randomUUID();
@@ -145,11 +245,17 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
         now,
         day,
         device: 'tablet',
+        traffic: 'external',
+        location: { country: day === '2099-01-01' ? 'AR' : 'BO', region: null, city: null },
         journeyTimeout: new Date(now.getTime() - 30 * 60_000),
       });
     }
     const report = await store.report({
       from: '2099-01-01',
+      to: '2099-01-02',
+      traffic: 'clean',
+      oldestDay: '2098-01-03',
+      previousFrom: '2098-12-30',
       today: '2099-01-02',
       now: new Date('2099-01-02T04:00:02Z'),
       activeSince: new Date('2099-01-02T03:55:02Z'),
@@ -161,6 +267,82 @@ test('statistics preserves visitor identity, orders journeys, excludes reloads a
     assert.equal(report.visitors, 1);
     assert.equal(report.active, 1);
     assert.equal(report.devices.tablet, 1);
+    assert.deepEqual(report.geography, {
+      total: 1,
+      abroad: 1,
+      countries: [
+        { country: 'AR', visitors: 1 },
+        { country: 'BO', visitors: 1 },
+      ],
+      cities: [{ country: 'BO', region: null, city: null, visitors: 1 }],
+    });
+
+    // Reproduce isolated visitors at regular intervals plus three unrelated, unclassified visits.
+    const day = '2099-01-03';
+    const sample = Array.from({ length: 56 }, (_, i) => ({
+      visitorId: randomUUID(),
+      day: new Date(day),
+      device: i < 49 ? 'unknown' : 'desktop',
+      country: i === 0 || i === 53 ? 'AR' : i === 54 ? 'BO' : null,
+      lastSeen: new Date(
+        Date.parse(`${day}T07:20:00Z`) +
+          (i < 53 ? Math.floor(i / 2) * 195_000 + i * 10 : (i - 49) * 3_600_000),
+      ),
+    }));
+    ids.push(...sample.map((v) => v.visitorId));
+    await db.analyticsVisitorDay.createMany({ data: sample });
+    await db.analyticsView.createMany({
+      data: sample.map(({ visitorId, lastSeen }) => ({
+        id: randomUUID(),
+        visitorId,
+        journeyId: randomUUID(),
+        viewedAt: lastSeen,
+        page: 'product',
+        productId,
+        reload: false,
+      })),
+    });
+    const window = {
+      from: day,
+      to: day,
+      today: day,
+      previousFrom: '2099-01-02',
+      oldestDay: '2098-01-04',
+      now: new Date('2099-01-04T03:00:00Z'),
+      activeSince: new Date('2099-01-04T02:55:00Z'),
+      traffic: 'clean',
+    };
+    const clean = await store.report(window);
+    const trafficPanel = await store.panel({ ...window, from: '2099-01-02' }, 'traffic');
+    assert.deepEqual(trafficPanel.flaggedDays, [{ date: day, flagged: 53 }]);
+    assert.deepEqual(clean.days, [{ date: day, visitors: 3, excluded: 53, flagged: 53 }]);
+    assert.equal(clean.traffic.suspicious, 53);
+    assert.equal(clean.traffic.unknown, 3);
+    assert.equal(clean.pattern.review, 'auto');
+    assert.equal(clean.products[0].visitors, 3);
+    assert.equal(
+      clean.hours.reduce((sum, h) => sum + h.excluded, 0),
+      53,
+    );
+    assert.equal(clean.previousVisitors, 1);
+    const abroad = await store.report({ ...window, country: 'abroad' });
+    assert.equal(abroad.visitors, 1);
+    assert.equal(abroad.traffic.suspicious, 1);
+    assert.equal(abroad.pattern, null);
+    assert.equal(abroad.products[0].visitors, 1);
+    assert.equal(abroad.previousVisitors, 0);
+    assert.equal(abroad.geography.total, 3);
+    assert.equal((await store.report({ ...window, country: 'unknown' })).visitors, 1);
+    const suspicious = await store.report({ ...window, traffic: 'suspicious' });
+    assert.equal(suspicious.views, 53);
+    assert.equal(suspicious.products[0].visitors, 53);
+    assert.equal(await store.review(day, 'external'), 53);
+    assert.equal((await store.report(window)).visitors, 56);
+    assert.equal(await store.review(day, 'internal'), 53);
+    assert.equal((await store.report(window)).traffic.internal, 53);
+    assert.equal(await store.review(day, 'auto'), 53);
+    assert.deepEqual((await store.report(window)).days, clean.days);
+    assert.equal((await store.report({ ...window, traffic: 'all' })).visitors, 56);
   } finally {
     await db.analyticsView.deleteMany({ where: { visitorId: { in: ids } } });
     await db.analyticsVisitorDay.deleteMany({ where: { visitorId: { in: ids } } });

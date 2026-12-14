@@ -1,41 +1,133 @@
 import { randomUUID } from 'node:crypto';
 import type {
-  AnalyticsDevice,
   AnalyticsPage,
+  AnalyticsPanelData,
   AnalyticsSummary,
+  AnalyticsTab,
+  AnalyticsTrafficData,
   RankedProduct,
+  TrafficReview,
 } from '@magenis/api-contract';
+import { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
+import { adminPage, pageOffset } from '../../../shared/admin-pagination.js';
 import type {
   Activity,
   AnalyticsStore,
-  ReportWindow,
   RankingQuery,
+  ReportWindow,
 } from '../../application/ports/analytics-store.js';
+import { classifiedDays, filteredTraffic, reportQuery } from './traffic-query.js';
 
-import { Prisma } from '../../../../generated/prisma/client.js';
-import { adminPage, pageOffset } from '../../../shared/admin-pagination.js';
-
-function rankingRows(from: Date, to: Date, q?: string, category?: string) {
+function rankingRows(q?: string, category?: string) {
   const term = q?.trim().replaceAll(/[!%_]/g, '!$&');
   const search = term ? Prisma.sql`AND p.name ILIKE ${'%' + term + '%'} ESCAPE '!'` : Prisma.empty;
   const classification = category ? Prisma.sql`AND p."categoryId" = ${category}` : Prisma.empty;
   return Prisma.sql`
     SELECT p.id, p.name, c.name AS category, CASE WHEN p.active THEN p.slug END AS slug,
       COUNT(DISTINCT view."visitorId")::int AS visitors, COUNT(*)::int AS views
-    FROM "AnalyticsView" view JOIN "Product" p ON p.id = view."productId"
+    FROM filtered view JOIN "Product" p ON p.id = view."productId"
     JOIN "Category" c ON c.id = p."categoryId"
-    WHERE view."viewedAt" BETWEEN ${from} AND ${to} ${search} ${classification}
+    WHERE view.page = 'product' ${search} ${classification}
     GROUP BY p.id, c.name
   `;
 }
 
 type JourneyRow = { pages: [AnalyticsPage, AnalyticsPage, AnalyticsPage?]; count: number };
+type Overview = Pick<
+  AnalyticsSummary,
+  'active' | 'visitors' | 'views' | 'sessions' | 'averageSeconds' | 'days' | 'funnel' | 'pattern'
+> & {
+  previous: number;
+  previousViews: number;
+  previousSessions: number;
+  paths: JourneyRow[] | null;
+  devices: Partial<AnalyticsSummary['devices']> | null;
+  sources: Partial<AnalyticsSummary['sources']> | null;
+  traffic: Partial<AnalyticsSummary['traffic']> | null;
+  pages: AnalyticsSummary['pages'] | null;
+  hours: AnalyticsSummary['hours'] | null;
+  geography: AnalyticsSummary['geography'];
+  countries: string[];
+  flaggedDays?: AnalyticsTrafficData['flaggedDays'] | null;
+};
+
+function overviewData(window: ReportWindow, row: Overview, measuredSince: string) {
+  const measuredDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(
+    new Date(measuredSince),
+  );
+  const comparable = window.previousFrom >= window.oldestDay && window.previousFrom >= measuredDay;
+  return {
+    active: row.active,
+    visitors: row.visitors,
+    views: row.views,
+    sessions: row.sessions,
+    averageSeconds: row.averageSeconds,
+    previousVisitors: comparable ? row.previous : null,
+    previousViews: comparable ? row.previousViews : null,
+    previousSessions: comparable ? row.previousSessions : null,
+    hours: row.hours ?? [],
+    // Reviews always affect the whole day's pattern, never a geographic subset.
+    pattern: window.country ? null : row.pattern,
+    days: row.days.map(({ date, visitors, excluded, flagged }) => ({
+      date,
+      excluded,
+      flagged: window.country ? 0 : flagged,
+      visitors: date < measuredDay ? null : visitors,
+    })),
+  };
+}
+
+function trafficData(row: Overview) {
+  return {
+    traffic: { external: 0, unknown: 0, internal: 0, suspicious: 0, bot: 0, ...row.traffic },
+    sources: {
+      direct: 0,
+      google: 0,
+      instagram: 0,
+      facebook: 0,
+      whatsapp: 0,
+      other: 0,
+      unknown: 0,
+      ...row.sources,
+    },
+    devices: { mobile: 0, desktop: 0, tablet: 0, unknown: 0, ...row.devices },
+  };
+}
+
+function journeyData(row: Overview) {
+  const paths = row.paths ?? [];
+  return {
+    pages: row.pages ?? [],
+    funnel: row.funnel,
+    transitions: paths.flatMap(({ pages: [from, to, third], count }) =>
+      third ? [] : [{ from, to, count }],
+    ),
+    journeys: paths.slice(0, 10).map(({ pages: [from, to, third], count }) => ({
+      pages: third ? [from, to, third] : [from, to],
+      count,
+    })),
+  };
+}
+
+function reportDates({ today, oldestDay, now }: ReportWindow) {
+  return { today, oldestDay, updatedAt: now.toISOString() };
+}
 
 export class PrismaAnalytics implements AnalyticsStore {
   constructor(private readonly db: Database) {}
 
-  async record({ visitorId, tabId, device, now, day, journeyTimeout, view }: Activity) {
+  async record({
+    visitorId,
+    tabId,
+    device,
+    now,
+    day,
+    journeyTimeout,
+    view,
+    traffic,
+    location,
+  }: Activity) {
     await this.db.$transaction(async (tx) => {
       const [tab] = await tx.$queryRaw<{ journeyId: string }[]>`
         INSERT INTO "AnalyticsTab" ("visitorId", "tabId", "journeyId", "lastSeen")
@@ -47,11 +139,20 @@ export class PrismaAnalytics implements AnalyticsStore {
         RETURNING "journeyId"
       `;
       await tx.$executeRaw`
-        INSERT INTO "AnalyticsVisitorDay" ("day", "visitorId", "device", "lastSeen")
-        VALUES (${day}::date, ${visitorId}::uuid, ${device}, ${now})
+        INSERT INTO "AnalyticsVisitorDay" AS d ("day", "visitorId", "device", "lastSeen", traffic, source, country, region, city)
+        VALUES (${day}::date, ${visitorId}::uuid, ${device}, ${now}, ${traffic}, ${view?.source ?? (view ? 'direct' : 'unknown')},
+          ${location?.country ?? null}, ${location?.region ?? null}, ${location?.city ?? null})
         ON CONFLICT ("day", "visitorId") DO UPDATE SET
-          "device" = EXCLUDED."device", "lastSeen" = EXCLUDED."lastSeen"
-        WHERE "AnalyticsVisitorDay"."lastSeen" <= EXCLUDED."lastSeen"
+          "device" = EXCLUDED."device", "lastSeen" = GREATEST(d."lastSeen", EXCLUDED."lastSeen"),
+          source = CASE WHEN d.source='unknown' THEN EXCLUDED.source ELSE d.source END,
+          country = COALESCE(d.country, EXCLUDED.country),
+          region = CASE WHEN d.country IS NULL THEN EXCLUDED.region ELSE d.region END,
+          city = CASE WHEN d.country IS NULL THEN EXCLUDED.city ELSE d.city END,
+          traffic = CASE
+            WHEN 'internal' IN (d.traffic, EXCLUDED.traffic) THEN 'internal'
+            WHEN 'bot' IN (d.traffic, EXCLUDED.traffic) THEN 'bot'
+            WHEN 'suspicious' IN (d.traffic, EXCLUDED.traffic) THEN 'suspicious'
+            ELSE EXCLUDED.traffic END
       `;
       if (!view) return;
       if (
@@ -77,95 +178,85 @@ export class PrismaAnalytics implements AnalyticsStore {
     });
   }
 
-  async ranking({ from, now }: Pick<ReportWindow, 'from' | 'now'>, query: RankingQuery) {
-    const rows = rankingRows(new Date(from + 'T00:00:00-04:00'), now, query.q, query.category);
-    const [counts, items] = await this.db.$transaction(
-      [
-        this.db.$queryRaw<[{ total: number }]>`SELECT COUNT(*)::int AS total FROM (${rows}) ranked`,
-        this.db.$queryRaw<RankedProduct[]>`
-        SELECT * FROM (${rows}) ranked ORDER BY visitors DESC, views DESC, name, id
+  async review(day: string, decision: TrafficReview) {
+    return this.db.$executeRaw`
+      WITH ${classifiedDays(day, day)}
+      UPDATE "AnalyticsVisitorDay" d SET review = ${decision === 'auto' ? null : decision}
+      FROM classified c WHERE d.day=c.day AND d."visitorId"=c."visitorId" AND c.pattern
+    `;
+  }
+
+  async ranking(window: ReportWindow, query: RankingQuery) {
+    const [result] = await this.db.$queryRaw<[{ total: number; items: RankedProduct[] | null }]>`
+      WITH ${filteredTraffic(window)}, ranked AS (${rankingRows(query.q, query.category)}),
+      portion AS (
+        SELECT * FROM ranked ORDER BY visitors DESC, views DESC, name, id
         LIMIT ${query.pageSize} OFFSET ${pageOffset(query)}
-      `,
+      )
+      SELECT (SELECT COUNT(*)::int FROM ranked) AS total, (SELECT json_agg(portion) FROM portion) AS items
+    `;
+    return adminPage(query, result.total, result.items ?? []);
+  }
+
+  private async readOverview(window: ReportWindow, tab?: 'overview') {
+    const [settings, [row]] = await this.db.$transaction(
+      [
+        this.db.analyticsSettings.findUniqueOrThrow({ where: { id: 1 } }),
+        this.db.$queryRaw<[Overview]>(reportQuery(window, tab)),
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    return adminPage(query, counts[0].total, items);
+    return { row, measuredSince: settings.startedAt.toISOString() };
+  }
+
+  async panel(window: ReportWindow, tab: AnalyticsTab): Promise<AnalyticsPanelData> {
+    const dates = reportDates(window);
+    if (tab === 'overview') {
+      const { row, measuredSince } = await this.readOverview(window, tab);
+      return {
+        tab,
+        ...dates,
+        countries: row.countries,
+        ...overviewData(window, row, measuredSince),
+      };
+    }
+    const [row] = await this.db.$queryRaw<[Overview]>(reportQuery(window, tab));
+    const common = { ...dates, countries: row.countries };
+    switch (tab) {
+      case 'traffic':
+        return {
+          tab,
+          ...common,
+          ...trafficData(row),
+          visitors: row.visitors,
+          pattern: window.country ? null : row.pattern,
+          from: window.from,
+          flaggedDays: row.flaggedDays ?? [],
+        };
+      case 'locations':
+        return { tab, ...common, geography: row.geography };
+      case 'journeys':
+        return { tab, ...common, views: row.views, ...journeyData(row) };
+      case 'products':
+        return { tab, ...common };
+    }
   }
 
   async report(
-    { from, today, now, activeSince }: ReportWindow,
+    window: ReportWindow,
     includeProducts = true,
-  ): Promise<AnalyticsSummary> {
-    const start = new Date(from + 'T00:00:00-04:00');
-    const [settings, active, daily, devices, paths] = await this.db.$transaction(
-      [
-        this.db.analyticsSettings.findUniqueOrThrow({ where: { id: 1 } }),
-        this.db.$queryRaw<[{ count: number }]>`
-        SELECT COUNT(DISTINCT "visitorId")::int AS count FROM "AnalyticsVisitorDay"
-        WHERE "lastSeen" BETWEEN ${activeSince} AND ${now}
-      `,
-        this.db.$queryRaw<{ date: string; visitors: number }[]>`
-        SELECT days.day::date::text AS date, COUNT(visits."visitorId")::int AS visitors
-        FROM generate_series(${from}::date::timestamp, ${today}::date::timestamp, interval '1 day') AS days(day)
-        LEFT JOIN "AnalyticsVisitorDay" visits ON visits.day = days.day::date
-        GROUP BY days.day ORDER BY days.day
-      `,
-        this.db.$queryRaw<{ device: AnalyticsDevice; count: number }[]>`
-        SELECT device, COUNT(*)::int AS count FROM (
-          SELECT DISTINCT ON ("visitorId") device FROM "AnalyticsVisitorDay"
-          WHERE day BETWEEN ${from}::date AND ${today}::date
-          ORDER BY "visitorId", day DESC
-        ) latest GROUP BY device
-      `,
-        this.db.$queryRaw<JourneyRow[]>`
-        WITH numbered AS (
-          SELECT *, ROW_NUMBER() OVER (PARTITION BY "journeyId" ORDER BY "viewedAt", id) AS position
-          FROM "AnalyticsView" WHERE "viewedAt" BETWEEN ${start} AND ${now}
-        ), steps AS (
-          SELECT page, LEAD(page) OVER w AS next, LEAD(page, 2) OVER w AS third
-          FROM numbered WHERE NOT reload OR position = 1
-          WINDOW w AS (PARTITION BY "journeyId" ORDER BY position)
-        ), paths AS (
-          SELECT ARRAY[page, next] AS pages FROM steps WHERE next IS NOT NULL
-          UNION ALL
-          SELECT ARRAY[page, next, third] AS pages FROM steps WHERE third IS NOT NULL
-        )
-        SELECT pages, COUNT(*)::int AS count FROM paths GROUP BY pages
-        ORDER BY count DESC, cardinality(pages) DESC, pages
-      `,
-      ],
-      { isolationLevel: 'RepeatableRead' },
-    );
-    const measuredSince = settings.startedAt.toISOString();
-    const measuredDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(
-      settings.startedAt,
-    );
+  ): Promise<Omit<AnalyticsSummary, 'excludedDevice'>> {
+    const { row, measuredSince } = await this.readOverview(window);
     return {
-      active: active[0].count,
-      visitors: devices.reduce((total, row) => total + row.count, 0),
+      ...reportDates(window),
+      ...overviewData(window, row, measuredSince),
+      ...trafficData(row),
+      ...journeyData(row),
+      geography: row.geography,
       measuredSince,
-      updatedAt: now.toISOString(),
-      days: daily.map(({ date, visitors }) => ({
-        date,
-        visitors: date < measuredDay ? null : visitors,
-      })),
-      devices: {
-        mobile: 0,
-        desktop: 0,
-        tablet: 0,
-        unknown: 0,
-        ...Object.fromEntries(devices.map(({ device, count }) => [device, count])),
-      },
       products: includeProducts
-        ? (await this.ranking({ from, now }, { page: 1, pageSize: 10 })).items
+        ? (await this.ranking(window, { page: 1, pageSize: 10 })).items
         : [],
-      transitions: paths.flatMap(({ pages: [from, to, third], count }) =>
-        third ? [] : [{ from, to, count }],
-      ),
-      journeys: paths.slice(0, 10).map(({ pages: [from, to, third], count }) => ({
-        pages: third ? [from, to, third] : [from, to],
-        count,
-      })),
     };
   }
 

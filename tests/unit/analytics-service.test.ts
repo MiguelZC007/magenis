@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnalyticsService } from '../../apps/api/src/modules/analytics/application/analytics-service.js';
 import { AnalyticsRetention } from '../../apps/api/src/modules/analytics/adapters/in/analytics-retention.js';
+import { AnalyticsService } from '../../apps/api/src/modules/analytics/application/analytics-service.js';
 
 function setup() {
   const store = {
     record: vi.fn().mockResolvedValue(undefined),
     report: vi.fn(),
+    panel: vi.fn(),
+    review: vi.fn(),
     ranking: vi.fn(),
     purge: vi.fn().mockResolvedValue(undefined),
   };
@@ -15,6 +17,43 @@ function setup() {
 afterEach(() => vi.useRealTimers());
 
 describe('analytics time windows and retention', () => {
+  it.each([
+    ['Googlebot/2.1', false, 'bot'],
+    ['Mozilla/5.0 HeadlessChrome/150', false, 'suspicious'],
+    ['Mozilla/5.0 HeadlessChrome/150', true, 'internal'],
+    ['Mozilla/5.0', false, 'external'],
+    ['', false, 'unknown'],
+  ] as const)(
+    'handles traffic from %s with internal marker %s',
+    async (agent, internal, traffic) => {
+      const { service, store } = setup();
+      await service.record('browser', 'tab', agent, undefined, internal);
+      expect(store.record).toHaveBeenCalledWith(expect.objectContaining({ traffic }));
+    },
+  );
+
+  it('compares equal-length local periods and rejects dates outside the retained year', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2028-02-29T16:30:00Z'));
+    const { service, store } = setup();
+    service.summary('custom', false, { from: '2028-02-28', to: '2028-02-29', traffic: 'internal' });
+    expect(store.report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        oldestDay: '2027-03-01',
+        previousFrom: '2028-02-26',
+        traffic: 'internal',
+      }),
+      false,
+    );
+    for (const [from, to] of [
+      ['2027-02-28', '2027-03-01'],
+      ['2028-02-29', '2028-03-01'],
+      ['2028-02-29', '2028-02-28'],
+    ]) {
+      expect(() => service.summary('custom', false, { from, to })).toThrow('INVALID_INPUT');
+    }
+  });
+
   it.each([
     ['Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Mobile', 'tablet'],
     ['Mozilla/5.0 (Linux; Android 14) Mobile', 'mobile'],
@@ -68,7 +107,7 @@ describe('analytics time windows and retention', () => {
     retention.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(store.purge).toHaveBeenCalledExactlyOnceWith(
-      '2026-10-30',
+      '2025-11-29',
       new Date('2026-11-28T04:30:01Z'),
     );
     retention.onModuleDestroy();

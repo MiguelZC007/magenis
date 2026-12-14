@@ -1,21 +1,31 @@
 import {
+  type AnalyticsPage,
+  type AnalyticsPeriod,
+  type AnalyticsSource,
+  type AnalyticsTab,
+  analyticsPages,
+  analyticsPeriods,
+  analyticsSources,
+  analyticsTabs,
+  type TrafficFilter,
+  type TrafficReview,
+  trafficFilters,
+  trafficReviews,
+} from '@magenis/api-contract';
+import {
   IsBoolean,
+  IsDateString,
   IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
-import {
-  analyticsPages,
-  analyticsPeriods,
-  type AnalyticsPage,
-  type AnalyticsPeriod,
-} from '@magenis/api-contract';
 
-import { AdminListQuery } from '../../../../administrators/adapters/in/http/admin-list-query.dto.js';
+import { CommerceDatesQuery } from '../../../../administrators/adapters/in/http/admin-list-query.dto.js';
 
 export class ActivityBody {
   @IsUUID('4')
@@ -23,6 +33,10 @@ export class ActivityBody {
 }
 
 export class PageViewBody extends ActivityBody {
+  @IsOptional()
+  @IsIn(analyticsSources)
+  source?: AnalyticsSource;
+
   @IsUUID('4')
   id!: string;
 
@@ -39,21 +53,46 @@ export class PageViewBody extends ActivityBody {
   reload!: boolean;
 }
 
-export class AnalyticsQuery {
+class AnalyticsRange extends CommerceDatesQuery {
+  @IsOptional()
+  @Matches(/^(?:[A-Z]{2}|abroad|unknown)$/)
+  country?: string;
+
+  @IsIn(analyticsPeriods)
+  period: AnalyticsPeriod = 'today';
+
+  @IsOptional()
+  @IsIn(trafficFilters)
+  traffic?: TrafficFilter;
+}
+
+export class AnalyticsQuery extends AnalyticsRange {
+  @IsOptional()
+  @IsIn(analyticsTabs)
+  tab?: AnalyticsTab;
+
   @IsOptional()
   @IsIn(['yes', 'no'])
   includeProducts?: 'yes' | 'no';
-
-  @IsIn(analyticsPeriods)
-  period: AnalyticsPeriod = 'today';
 }
 
-export class AnalyticsRankingQuery extends AdminListQuery {
-  @IsIn(analyticsPeriods)
-  period: AnalyticsPeriod = 'today';
-
+export class AnalyticsRankingQuery extends AnalyticsRange {
   @IsOptional()
   @IsString()
   @MaxLength(128)
   category?: string;
+}
+
+export class DeviceBody {
+  @IsBoolean()
+  excluded!: boolean;
+}
+
+export class ReviewBody {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  day!: string;
+
+  @IsIn(trafficReviews)
+  decision!: TrafficReview;
 }

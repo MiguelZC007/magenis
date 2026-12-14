@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { API_ENDPOINTS, API_PREFIX, endpointPath } from '@magenis/api-contract';
 
 // Keep the browser on the storefront origin and resolve the backend at runtime.
@@ -19,6 +20,11 @@ async function forward(request: Request) {
   ) {
     const agent = request.headers.get('user-agent');
     if (agent) headers.set('user-agent', agent);
+    // Traefik appends its peer. Never relay a client-supplied chain of addresses.
+    const peer = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+    if (process.env.ANALYTICS_TRUST_PROXY === '1' && peer && isIP(peer)) {
+      headers.set('x-forwarded-for', peer);
+    }
   }
   try {
     const init: RequestInit & { duplex?: 'half' } = {
@@ -43,4 +49,5 @@ async function forward(request: Request) {
     return Response.json({ code: 'INTERNAL_ERROR' }, { status: 502 });
   }
 }
+
 export { forward as GET, forward as POST };
