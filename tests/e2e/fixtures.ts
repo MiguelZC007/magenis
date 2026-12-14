@@ -50,6 +50,7 @@ async function deleteScenario(db: Database, key: string, lotIds: string[]) {
     await tx.stockLot.deleteMany({ where: lots });
     await tx.stockAdjustment.deleteMany({ where: { product: products } });
     await tx.product.deleteMany({ where: products });
+    await tx.discount.deleteMany({ where: { name } });
     await tx.subcategory.deleteMany({ where: { name } });
     await tx.category.deleteMany({ where: { name } });
   });

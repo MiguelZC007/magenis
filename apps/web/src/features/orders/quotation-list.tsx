@@ -51,7 +51,9 @@ function OrderCard({ order, date }: Readonly<{ order: QuoteView; date: Intl.Date
             <div>
               <strong>{line.name}</strong>
               <div>
-                {line.quantity} × {money(line.price, locale)}
+                {line.quantity} ×{' '}
+                {line.originalPrice && <del>{money(line.originalPrice, locale)} </del>}
+                {money(line.price, locale)}
               </div>
             </div>
           </li>

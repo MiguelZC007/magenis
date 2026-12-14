@@ -433,6 +433,47 @@ select {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.money del {
+  display: block;
+  font-size: 0.8em;
+  line-height: 1.2;
+  font-weight: 400;
+  color: var(--brand-muted);
+}
+.money:has(del) {
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+.offer-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  color: var(--brand-dark);
+  background: var(--brand-pink);
+  border-radius: 5px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.product-media .offer-tag {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  border-radius: 0 6px 6px 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.catalog-selects .offers-filter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.offers-filter input {
+  accent-color: var(--brand-purple);
+  width: 18px;
+  height: 18px;
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

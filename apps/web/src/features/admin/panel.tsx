@@ -343,7 +343,17 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
     administrators: t('auth.email'),
     sales: t('adminUi.items'),
   };
-  const amount = (row: AdminRow) => (row.amount === undefined ? '—' : money(row.amount, locale));
+  const amount = (row: AdminRow) => {
+    if (row.amount === undefined) return '—';
+    if (row.offerPrice !== undefined)
+      return (
+        <span className="money">
+          <del>{money(row.amount, locale)}</del>
+          {money(row.offerPrice, locale)}
+        </span>
+      );
+    return money(row.amount, locale);
+  };
   const status = (row: AdminRow) =>
     row.state ? (
       <AdminStatus tone={statusTone(row.state)}>

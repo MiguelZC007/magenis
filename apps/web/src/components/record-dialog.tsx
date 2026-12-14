@@ -12,6 +12,10 @@ import { type ReactNode, useId, useState } from 'react';
 import { StoreIcon } from './store-icon';
 
 const paths = {
+  assign: 'M3 3h9l10 10-9 9L3 12z M7 7h.5 M10 13h6 M13 10v6',
+  remove: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
+  pause: 'M8 5v14M16 5v14',
+  resume: 'M6 4v16l13-8z',
   view: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   edit: 'm4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
   adjust: 'M3 7h18M3 17h18M8 4v6M16 14v6',

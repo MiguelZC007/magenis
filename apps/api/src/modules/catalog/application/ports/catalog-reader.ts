@@ -1,9 +1,9 @@
 import type {
-  Product,
-  ProductDetail,
+  CatalogSort,
   Category,
   CategoryPreview,
-  CatalogSort,
+  Product,
+  ProductDetail,
   ProductPage,
 } from '@magenis/api-contract';
 export abstract class CatalogReader {
@@ -13,6 +13,7 @@ export abstract class CatalogReader {
     sort?: CatalogSort,
     page?: number,
     pageSize?: number,
+    offers?: boolean,
   ): Promise<ProductPage>;
   abstract productIndex(): Promise<Pick<Product, 'slug'>[]>;
   abstract detail(slug: string): Promise<ProductDetail>;

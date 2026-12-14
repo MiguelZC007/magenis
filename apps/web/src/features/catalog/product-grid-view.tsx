@@ -1,7 +1,7 @@
 import type { Product, ProductState } from '@magenis/api-contract';
 import { AddProduct } from '@/features/cart/add-product';
 import { Link } from '@/i18n/navigation';
-import { money } from '@/lib/money';
+import { discountLabel, money } from '@/lib/money';
 import { ProductCard } from './product-card';
 
 export function ProductGridView({
@@ -25,6 +25,7 @@ export function ProductGridView({
           name={product.name}
           images={product.images}
           sold={product.state === 'SOLD'}
+          offer={product.discount && discountLabel(product.discount, locale)}
           eager={!related && index === 0}
           sizes={
             related
@@ -40,7 +41,12 @@ export function ProductGridView({
             <Heading>{product.name}</Heading>
           </Link>
           <div className="product-purchase">
-            <span className="money">{money(product.price, locale)}</span>
+            <span className="money">
+              {product.originalPrice !== undefined && (
+                <del>{money(product.originalPrice, locale)}</del>
+              )}
+              {money(product.price, locale)}
+            </span>
             <AddProduct
               iconOnly
               product={{

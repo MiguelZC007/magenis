@@ -41,6 +41,9 @@ function CartItem({ line, busy, edit }: Readonly<{ line: CartLine; busy: boolean
           <div>
             {t('unitPrice')}:{' '}
             {line.issue === 'PRICE_CHANGED' && <del>{money(line.expectedPrice, locale)} </del>}
+            {line.issue !== 'PRICE_CHANGED' && line.originalPrice !== undefined && (
+              <del>{money(line.originalPrice, locale)} </del>
+            )}
             <strong>{money(line.price, locale)}</strong>
           </div>
         )}
@@ -171,6 +174,15 @@ export function CartPage() {
       setBusy(false);
     }
   }
+  const savings =
+    review?.lines.reduce(
+      (sum, line) =>
+        sum +
+        (line.originalPrice && line.subtotal
+          ? line.originalPrice * line.quantity - line.subtotal
+          : 0),
+      0,
+    ) ?? 0;
   return (
     <section className="shopping cart-page">
       <ShoppingHeader title={t('title')} browse={!!review?.lines.length} />
@@ -207,6 +219,9 @@ export function CartPage() {
                 </li>
               ))}
             </ul>
+            {savings > 0 && (
+              <span className="offer-tag">{t('savings', { amount: money(savings, locale) })}</span>
+            )}
             <p>{t('note')}</p>
             <div className="cart-submit">
               {!review.canSubmit && <strong className="error">{t('issues')}</strong>}

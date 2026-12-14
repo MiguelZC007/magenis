@@ -70,7 +70,17 @@ export default async function ProductPage({ params }: Props) {
         <article>
           <span>{p.category.name}</span>
           <h1>{p.name}</h1>
-          <strong className="money">{money(p.price, locale)}</strong>
+          <strong className="money">
+            {p.originalPrice !== undefined && <del>{money(p.originalPrice, locale)}</del>}
+            {money(p.price, locale)}
+          </strong>
+          {p.originalPrice !== undefined && (
+            <p>
+              <span className="offer-tag">
+                {t('savings', { amount: money(p.originalPrice - p.price, locale) })}
+              </span>
+            </p>
+          )}
           <p>{p.description}</p>
           <p>
             {t('availability')}: {states(p.state)}

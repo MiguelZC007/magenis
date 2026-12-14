@@ -27,7 +27,8 @@ export function Receipt({
     : t((history ? order.status : order.state) === 'CANCELLED' ? 'receipt.void' : 'receipt.thanks');
   const lines =
     order.manualSale?.lines ??
-    order.lines?.map(({ name, productId, quantity, price }) => ({
+    order.lines?.map(({ name, productId, quantity, price, originalPrice }) => ({
+      originalPrice,
       productId,
       name,
       quantity,
@@ -58,7 +59,9 @@ export function Receipt({
             <div>
               <strong>{line.name}</strong>
               <div>
-                {line.quantity} × {money(line.unitPrice, locale)}
+                {line.quantity} ×{' '}
+                {line.originalPrice && <del>{money(line.originalPrice, locale)} </del>}
+                {money(line.unitPrice, locale)}
                 {!!line.discountAmount && ` − ${money(line.discountAmount, locale)}`}
               </div>
             </div>

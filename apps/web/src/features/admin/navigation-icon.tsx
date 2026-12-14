@@ -6,6 +6,7 @@ const paths = {
   categories: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   subcategories: 'M3 3h6v6H3z M14 11h7v4h-7z M14 18h7v4h-7z M6 9v11h8 M6 13h8',
   products: 'm12 2 9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
+  discounts: 'M3 3h9l10 10-9 9L3 12z M9 7.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z',
   customers:
     'M15 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M4 20v-1a7 7 0 0 1 14 0v1 M17 5a3.5 3.5 0 0 1 0 6.5 M19 14a5 5 0 0 1 3 5',
   administrators: 'm12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z m-4 10 3 3 5-6',

@@ -3,6 +3,7 @@ import type { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { BusinessError } from '../../../shared/business-error.js';
 import type { CatalogReader } from '../../application/ports/catalog-reader.js';
+import { currentPrice } from '../../domain/pricing.js';
 import { publicProduct } from '../../domain/product.js';
 
 export const categoryFields = { id: true, slug: true, name: true } as const;
@@ -10,8 +11,54 @@ const alphabetical = [
   { name: 'asc' },
   { id: 'asc' },
 ] satisfies Prisma.ProductOrderByWithRelationInput[];
-const withCategory = { category: { select: categoryFields } };
+const withCategory = { category: { select: categoryFields }, discount: true } as const;
 const inStock = { gt: 0 };
+
+function running(now: Date) {
+  return {
+    active: true,
+    AND: [
+      { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+      { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+    ],
+  };
+}
+
+async function readGroup(
+  tx: Prisma.TransactionClient,
+  where: Prisma.ProductWhereInput,
+  sort: CatalogSort,
+  skip: number,
+  take: number,
+  now: number,
+) {
+  if (sort === 'name')
+    return tx.product.findMany({ where, skip, take, include: withCategory, orderBy: alphabetical });
+  const direction = sort === 'price-asc' ? 1 : -1;
+  if (!(await tx.product.count({ where: { ...where, discount: running(new Date(now)) } }))) {
+    return tx.product.findMany({
+      where,
+      skip,
+      take,
+      include: withCategory,
+      orderBy: [{ price: direction === 1 ? 'asc' : 'desc' }, ...alphabetical],
+    });
+  }
+  // Ordenar los precios vigentes antes de paginar; cargar las fichas solo para la página pedida.
+  const prices = await tx.product.findMany({
+    where,
+    select: { id: true, price: true, discount: true },
+    orderBy: alphabetical,
+  });
+  const ids = prices
+    .map((p) => ({ id: p.id, price: currentPrice(p, now).price }))
+    .sort((a, b) => direction * (a.price - b.price))
+    .slice(skip, skip + take)
+    .map((p) => p.id);
+  const rows = await tx.product.findMany({ where: { id: { in: ids } }, include: withCategory });
+  const lookup = new Map(rows.map((row) => [row.id, row]));
+  return ids.map((id) => lookup.get(id)!);
+}
 
 export class PrismaCatalog implements CatalogReader {
   constructor(private readonly db: Database) {}
@@ -21,16 +68,15 @@ export class PrismaCatalog implements CatalogReader {
     sort: CatalogSort = 'name',
     page = 1,
     pageSize = 20,
+    offers = false,
   ) {
+    const now = Date.now();
     const where = {
       active: true,
+      ...(offers && { discount: running(new Date(now)) }),
       ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
       ...(category ? { category: { slug: category } } : {}),
     };
-    const orderBy: Prisma.ProductOrderByWithRelationInput[] =
-      sort === 'name'
-        ? alphabetical
-        : [{ price: sort === 'price-asc' ? 'asc' : 'desc' }, ...alphabetical];
     const offset = (page - 1) * pageSize;
     // Una página puede cruzar el límite entre disponibles y vendidos. Leer ambos
     // grupos en la misma instantánea evita duplicados si cambia el stock.
@@ -39,13 +85,7 @@ export class PrismaCatalog implements CatalogReader {
         const available = await tx.product.count({ where: { ...where, stock: inStock } });
         const sold = await tx.product.count({ where: { ...where, stock: 0 } });
         const read = (stock: number | typeof inStock, skip: number, take: number) =>
-          tx.product.findMany({
-            where: { ...where, stock },
-            skip,
-            take,
-            include: withCategory,
-            orderBy,
-          });
+          readGroup(tx, { ...where, stock }, sort, skip, take, now);
         const rows = offset < available ? await read(inStock, offset, pageSize) : [];
         const soldOffset = Math.max(0, offset - available);
         if (rows.length < pageSize && soldOffset < sold) {
@@ -56,7 +96,7 @@ export class PrismaCatalog implements CatalogReader {
       { isolationLevel: 'RepeatableRead' },
     );
     return {
-      items: rows.map(publicProduct),
+      items: rows.map((row) => publicProduct(row, now)),
       total,
       page,
       pageSize,
@@ -71,9 +111,10 @@ export class PrismaCatalog implements CatalogReader {
     });
   }
   async detail(slug: string) {
+    const now = Date.now();
     const row = await this.db.product.findFirst({
       where: { slug, active: true },
-      include: { category: { select: categoryFields }, subcategories: { select: { id: true } } },
+      include: { ...withCategory, subcategories: { select: { id: true } } },
     });
     if (!row) throw new BusinessError('NOT_FOUND', 404);
 
@@ -99,10 +140,10 @@ export class PrismaCatalog implements CatalogReader {
           orderBy: alphabetical,
           take: limit - related.length,
         });
-        related.push(...matches.map(publicProduct));
+        related.push(...matches.map((match) => publicProduct(match, now)));
       }
     }
-    return { ...publicProduct(row), related };
+    return { ...publicProduct(row, now), related };
   }
   categories() {
     return this.db.category.findMany({

@@ -13,10 +13,11 @@ type Props = Readonly<{
   sizes: string;
   eager: boolean;
   sold?: boolean;
+  offer?: string;
   children: ReactNode;
 }>;
 
-export function ProductCard({ name, href, images, sizes, eager, sold, children }: Props) {
+export function ProductCard({ name, href, images, sizes, eager, sold, offer, children }: Props) {
   const t = useTranslations('catalog');
   const [current, setCurrent] = useState(0);
   const [next, setNext] = useState<number | null>(null);
@@ -98,6 +99,7 @@ export function ProductCard({ name, href, images, sizes, eager, sold, children }
           })}
         </Link>
         {sold && <SoldRibbon redundant />}
+        {offer && <span className="offer-tag">−{offer}</span>}
         {multiple && (
           <>
             <button

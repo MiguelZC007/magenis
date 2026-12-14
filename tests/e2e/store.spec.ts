@@ -92,8 +92,9 @@ test('Administrador: inicia sesión y navega por el panel en inglés desde escri
   await test.step('El administrador contrae el menú y conserva los accesos por icono', async () => {
     await sidebar.getByRole('button', { name: 'Close menu' }).click();
     await expect(sidebar.getByRole('button', { name: 'Open menu' })).toBeVisible();
-    await expect(sections.getByRole('link')).toHaveCount(13);
-    await expect(sections.locator('svg')).toHaveCount(13);
+    await expect(sections.getByRole('link')).toHaveCount(14);
+    await expect(sections.locator('svg')).toHaveCount(14);
+    await expect(sections.getByRole('link', { name: 'Discounts', exact: true })).toBeVisible();
     await expect(sections.getByRole('link', { name: 'Checkout', exact: true })).toBeVisible();
     await expect(sections.getByRole('link', { name: 'Lots', exact: true })).toBeVisible();
     await expect(sections.getByRole('link', { name: 'Reports', exact: true })).toBeVisible();

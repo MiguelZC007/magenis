@@ -1,8 +1,8 @@
 'use client';
 
+import { type AdminRow, API_ENDPOINTS } from '@magenis/api-contract';
 import Button from '@mui/material/Button';
 import { useLocale, useTranslations } from 'next-intl';
-import { API_ENDPOINTS, type AdminRow } from '@magenis/api-contract';
 import { money } from '@/lib/money';
 import { AdminListStatus, AdminPageControls, useAdminPage } from './admin-list';
 
@@ -10,6 +10,7 @@ export interface CashierProduct {
   id: string;
   name: string;
   price: number;
+  originalPrice?: number;
   stock: number;
 }
 
@@ -37,19 +38,29 @@ export function CashierCatalog({ onAdd }: Readonly<{ onAdd: (product: CashierPro
           {!!list.data?.items.length && (
             <ul className="cashier-results">
               {list.data.items.map(
-                ({ id, name, amount, stock }) =>
+                ({ id, name, amount, stock, offerPrice }) =>
                   amount !== undefined &&
                   stock !== undefined && (
                     <li key={id}>
                       <div>
                         <strong>{name}</strong>
                         <span>
-                          {money(amount, locale)} · {t('cart.stock', { count: stock })}
+                          {offerPrice !== undefined && <del>{money(amount, locale)} </del>}
+                          {money(offerPrice ?? amount, locale)} ·{' '}
+                          {t('cart.stock', { count: stock })}
                         </span>
                       </div>
                       <Button
                         aria-label={t('checkout.addProduct', { name })}
-                        onClick={() => onAdd({ id, name, price: amount, stock })}
+                        onClick={() =>
+                          onAdd({
+                            id,
+                            name,
+                            price: offerPrice ?? amount,
+                            stock,
+                            ...(offerPrice !== undefined && { originalPrice: amount }),
+                          })
+                        }
                       >
                         {t('checkout.add')}
                       </Button>

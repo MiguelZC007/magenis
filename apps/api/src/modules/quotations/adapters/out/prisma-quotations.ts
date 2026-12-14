@@ -24,13 +24,16 @@ type HistoryLine = Record['lines'][number] & {
   product?: Prisma.ProductGetPayload<{ select: typeof preview }>;
 };
 function view(row: Record, admin = false): QuoteView {
-  const lines = row.lines.map(({ productId, name, price, quantity, product }: HistoryLine) => ({
-    name,
-    price,
-    quantity,
-    ...(admin && { productId }),
-    ...(product?.active && { image: product.image, slug: product.slug }),
-  }));
+  const lines = row.lines.map(
+    ({ productId, name, price, originalPrice, quantity, product }: HistoryLine) => ({
+      name,
+      price,
+      ...(originalPrice != null && { originalPrice }),
+      quantity,
+      ...(admin && { productId }),
+      ...(product?.active && { image: product.image, slug: product.slug }),
+    }),
+  );
   const manualSale =
     row.source === 'MANUAL_SALE' && row.sale
       ? manualSaleDetails(row.lines, row.sale.discountAmount)
@@ -48,7 +51,7 @@ function view(row: Record, admin = false): QuoteView {
 async function price(tx: Prisma.TransactionClient, items: Selection[]) {
   const products = await tx.product.findMany({
     where: { id: { in: items.map((item) => item.productId) } },
-    select: { id: true, name: true, stock: true, price: true, ...preview },
+    select: { id: true, name: true, stock: true, price: true, discount: true, ...preview },
   });
   return reviewCart(items, products);
 }
@@ -108,11 +111,12 @@ export class PrismaQuotations implements QuotationStore {
       if (found) return view(found);
       const cart = await price(tx, items);
       if (!cart.canSubmit) throw new BusinessError('CART_CHANGED');
-      const lines = cart.lines.map(({ productId, name, quantity, price }) => ({
+      const lines = cart.lines.map(({ productId, name, quantity, price, originalPrice }) => ({
         productId,
         name,
         quantity,
         price,
+        originalPrice,
       }));
       return view(
         await tx.quotation.create({

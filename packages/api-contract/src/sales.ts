@@ -23,6 +23,7 @@ export interface SaleDiscount {
 }
 
 export interface SaleLineInput {
+  originalPrice?: number;
   productId: string;
   quantity: number;
   unitPrice: number;
@@ -51,7 +52,13 @@ export interface ManualSaleResult extends SaleAmounts {
 }
 
 export interface ManualSaleDetails extends SaleAmounts {
-  lines: (SaleAmounts & { productId: string; name: string; quantity: number; unitPrice: number })[];
+  lines: (SaleAmounts & {
+    productId: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    originalPrice?: number;
+  })[];
 }
 
 export function saleAmounts(subtotal: number, discountAmount: number): SaleAmounts {
@@ -64,7 +71,7 @@ export function sumSaleAmounts(lines: readonly SaleAmounts[], saleDiscount: numb
   return saleAmounts(subtotal, lineDiscounts + saleDiscount);
 }
 
-function appliedDiscount(base: number, discount?: SaleDiscount) {
+export function appliedDiscount(base: number, discount?: SaleDiscount) {
   if (!discount) return 0;
   const { kind, value } = discount;
   if (!Number.isInteger(value) || value < 0) return null;

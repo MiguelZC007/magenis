@@ -105,15 +105,19 @@ export function Cashier() {
   const [error, setError] = useState<unknown>();
 
   const items = lines.map((line) => ({
+    originalPrice: line.product.originalPrice,
     productId: line.product.id,
     quantity: Number(line.quantity),
     unitPrice: hundredths(line.unitPrice),
-    discount: mode === 'PRODUCT' ? discountInput(line.discount) : undefined,
+    discount:
+      mode === 'PRODUCT' && !line.product.originalPrice ? discountInput(line.discount) : undefined,
   }));
   const discount = mode === 'SALE' ? discountInput(saleDiscount) : undefined;
   const hasDiscount = Boolean(discount || items.some((line) => line.discount));
-  const pricing = priceSale({ items, discount });
-  const canSubmit = customer && pricing && lines.every(validQuantity);
+  const hasOffers = lines.some((line) => line.product.originalPrice);
+  const incompatible = hasOffers && !!discount;
+  const pricing = priceSale({ items, discount: hasOffers ? undefined : discount });
+  const canSubmit = customer && pricing && lines.every(validQuantity) && !incompatible;
   const confirmLabel = attempt ? 'checkout.retryConfirm' : 'checkout.confirm';
 
   function add(product: CashierProduct) {
@@ -123,7 +127,7 @@ export function Cashier() {
           if (line.product.id !== product.id) return line;
           const count = Number(line.quantity) || 0;
           const quantity = count < product.stock ? String(count + 1) : line.quantity;
-          return { ...line, product, quantity };
+          return { ...line, product: { ...line.product, stock: product.stock }, quantity };
         });
       }
       return [
@@ -291,6 +295,7 @@ export function Cashier() {
                         <label>
                           {t('checkout.unitPrice')}
                           <input
+                            readOnly={!!line.product.originalPrice}
                             inputMode="decimal"
                             maxLength={12}
                             value={line.unitPrice}
@@ -299,7 +304,10 @@ export function Cashier() {
                             onChange={(event) => edit(id, { unitPrice: event.target.value })}
                           />
                         </label>
-                        {mode === 'PRODUCT' && (
+                        {line.product.originalPrice && (
+                          <del>{money(line.product.originalPrice, locale)}</del>
+                        )}
+                        {mode === 'PRODUCT' && !line.product.originalPrice && (
                           <DiscountEditor
                             label={t('checkout.lineDiscount', { name })}
                             visibleLabel={t('checkout.discount')}
@@ -337,10 +345,18 @@ export function Cashier() {
                 >
                   <option value="NONE">{t('checkout.noDiscount')}</option>
                   <option value="PRODUCT">{t('checkout.perProduct')}</option>
-                  <option value="SALE">{t('checkout.wholeSale')}</option>
+                  <option value="SALE" disabled={hasOffers}>
+                    {t('checkout.wholeSale')}
+                  </option>
                 </select>
               </label>
-              {mode === 'SALE' && (
+              {hasOffers && <p>{t('discounts.noStack')}</p>}
+              {incompatible && (
+                <p role="alert" className="error">
+                  {t('discounts.clearSale')}
+                </p>
+              )}
+              {mode === 'SALE' && !hasOffers && (
                 <DiscountEditor
                   label={t('checkout.saleDiscount')}
                   value={saleDiscount}

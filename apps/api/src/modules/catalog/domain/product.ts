@@ -1,6 +1,7 @@
-import type { Product, Category } from '@magenis/api-contract';
+import type { Category, Product } from '@magenis/api-contract';
+import { type CatalogPrice, currentPrice } from './pricing.js';
 
-export interface ProductRecord {
+export interface ProductRecord extends CatalogPrice {
   id: string;
   slug: string;
   name: string;
@@ -8,13 +9,12 @@ export interface ProductRecord {
   image: string;
   additionalImages: string[];
   category: Category;
-  price: number;
   stock: number;
   active: boolean;
   inQuotation: boolean;
 }
-export function publicProduct(row: ProductRecord): Product {
-  const { id, slug, name, description, image, category, price, stock } = row;
+export function publicProduct(row: ProductRecord, now = Date.now()): Product {
+  const { id, slug, name, description, image, category, stock } = row;
   let state: Product['state'] = 'AVAILABLE';
   if (stock === 0) state = 'SOLD';
   else if (row.inQuotation) state = 'IN_QUOTATION';
@@ -26,7 +26,7 @@ export function publicProduct(row: ProductRecord): Product {
     image,
     images: [image, ...row.additionalImages],
     category,
-    price,
+    ...currentPrice(row, now),
     stock,
     state,
     canAdd: row.active && stock > 0,

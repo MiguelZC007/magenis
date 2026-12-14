@@ -11,7 +11,7 @@ export const panelSections = [
 export type Section = (typeof panelSections)[number];
 export const adminGroups = [
   { name: 'operation', sections: ['checkout', 'quotations', 'sales'] },
-  { name: 'catalog', sections: ['products', 'categories', 'subcategories'] },
+  { name: 'catalog', sections: ['products', 'discounts', 'categories', 'subcategories'] },
   { name: 'stock', sections: ['inventory', 'lots'] },
   { name: 'management', sections: ['customers', 'administrators'] },
   { name: 'analysis', sections: ['reports', 'statistics'] },

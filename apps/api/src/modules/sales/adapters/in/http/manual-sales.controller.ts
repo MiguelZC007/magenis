@@ -1,4 +1,11 @@
-import { OptionalStockOrigins } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
+import {
+  API_ENDPOINTS,
+  MAX_SALE_AMOUNT,
+  type ManualSaleRequest,
+  SALE_DISCOUNT_KINDS,
+  type SaleDiscount,
+  type SaleLineInput,
+} from '@magenis/api-contract';
 import { Body, Controller, Inject } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
@@ -14,15 +21,8 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import {
-  API_ENDPOINTS,
-  MAX_SALE_AMOUNT,
-  SALE_DISCOUNT_KINDS,
-  type ManualSaleRequest,
-  type SaleDiscount,
-  type SaleLineInput,
-} from '@magenis/api-contract';
 import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
+import { OptionalStockOrigins } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
 import { ManualSales } from '../../../application/ports/manual-sales.js';
 
 class DiscountDto implements SaleDiscount {
@@ -39,6 +39,11 @@ class Discountable extends OptionalStockOrigins {
 }
 
 class SaleLineDto extends Discountable implements SaleLineInput {
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SALE_AMOUNT)
+  originalPrice?: number;
   @IsUUID() productId!: string;
   @IsInt() @Min(1) @Max(MAX_SALE_AMOUNT) quantity!: number;
   @IsInt() @Min(0) @Max(MAX_SALE_AMOUNT) unitPrice!: number;

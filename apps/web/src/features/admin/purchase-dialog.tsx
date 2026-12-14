@@ -26,6 +26,8 @@ export function PurchaseDialog({
   close,
   submit,
   destructive,
+  wide,
+  disabled,
   children,
 }: Readonly<{
   title: string;
@@ -33,6 +35,8 @@ export function PurchaseDialog({
   close: () => void;
   submit: (data: FormData) => Promise<unknown>;
   destructive?: boolean;
+  wide?: boolean;
+  disabled?: boolean;
   children: ReactNode;
 }>) {
   const [busy, setBusy] = useState(false);
@@ -60,6 +64,8 @@ export function PurchaseDialog({
       submit={save}
       busy={busy}
       destructive={destructive}
+      wide={wide}
+      disabled={disabled}
     >
       {children}
       {!!error && <Feedback error={error} />}

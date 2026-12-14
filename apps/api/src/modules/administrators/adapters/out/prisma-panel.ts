@@ -14,6 +14,7 @@ import {
 import type { CatalogListQuery, PanelReader } from '../../application/ports/panel-reader.js';
 
 const productInclude = {
+  discount: true,
   category: { select: categoryFields },
   subcategories: { select: { id: true } },
 } as const;
@@ -25,11 +26,13 @@ const saleInclude = {
 } as const;
 
 function productRow(row: Prisma.ProductGetPayload<{ include: typeof productInclude }>): AdminRow {
+  const product = publicProduct(row);
   return {
     id: row.id,
     name: row.name,
     detail: row.category.name,
     amount: row.price,
+    ...(product.discount && { offerPrice: product.price }),
     cost: row.cost,
     image: row.image,
     additionalImages: row.additionalImages,
@@ -39,7 +42,7 @@ function productRow(row: Prisma.ProductGetPayload<{ include: typeof productInclu
     linkedIds: row.subcategories.map((sub) => sub.id),
     description: row.description,
     stock: row.stock,
-    state: publicProduct(row).state,
+    state: product.state,
   };
 }
 function categoryRow(
@@ -97,11 +100,12 @@ function saleRow({
     ...(manualSale
       ? { manualSale }
       : {
-          lines: quotation.lines.map(({ productId, name, quantity, price }) => ({
+          lines: quotation.lines.map(({ productId, name, quantity, price, originalPrice }) => ({
             productId,
             name,
             quantity,
             price,
+            ...(originalPrice != null && { originalPrice }),
           })),
         }),
   };

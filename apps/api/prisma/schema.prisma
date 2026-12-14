@@ -65,6 +65,18 @@ model Subcategory {
   products   Product[]
 }
 
+model Discount {
+  id        String           @id @default(uuid())
+  name      String
+  kind      SaleDiscountKind
+  value     Int
+  active    Boolean          @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  revision  Int              @default(1)
+  products  Product[]
+}
+
 model Product {
   id            String            @id @default(uuid())
   slug          String            @unique
@@ -75,6 +87,8 @@ model Product {
   categoryId    String
   category      Category          @relation(fields: [categoryId], references: [id])
   subcategories Subcategory[]
+  discountId    String?
+  discount      Discount?         @relation(fields: [discountId], references: [id], onDelete: SetNull)
   price         Int
   cost          Int
   stock         Int               @default(1)
@@ -84,6 +98,8 @@ model Product {
   active        Boolean           @default(true)
   inQuotation   Boolean           @default(false)
   lines         QuoteLine[]
+
+  @@index([discountId])
 }
 
 model Quotation {
@@ -106,6 +122,7 @@ model QuoteLine {
   name           String
   quantity       Int
   price          Int
+  originalPrice  Int?
   discountKind   SaleDiscountKind?
   discountValue  Int?
   discountAmount Int               @default(0)
