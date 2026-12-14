@@ -1,21 +1,21 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '../../apps/api/src/generated/prisma/client';
 import { serialTransaction } from '../../apps/api/src/infrastructure/database/transaction';
+import { PrismaAdministrators } from '../../apps/api/src/modules/administrators/adapters/out/prisma-administrators';
+import { PrismaPanel } from '../../apps/api/src/modules/administrators/adapters/out/prisma-panel';
+import { PrismaIdentityStore } from '../../apps/api/src/modules/auth/adapters/out/prisma-identity-store';
+import { TokenService } from '../../apps/api/src/modules/auth/adapters/out/token-service';
 import { PrismaCatalog } from '../../apps/api/src/modules/catalog/adapters/out/prisma-catalog';
 import { PrismaCatalogEditor } from '../../apps/api/src/modules/catalog/adapters/out/prisma-catalog-editor';
-import { PrismaIdentityStore } from '../../apps/api/src/modules/auth/adapters/out/prisma-identity-store';
 import { PrismaCustomers } from '../../apps/api/src/modules/customers/adapters/out/prisma-customers';
-import { PrismaAdministrators } from '../../apps/api/src/modules/administrators/adapters/out/prisma-administrators';
 import {
-  PrismaStock,
   moveUnits,
+  PrismaStock,
 } from '../../apps/api/src/modules/inventory/adapters/out/prisma-stock';
-import { PrismaPanel } from '../../apps/api/src/modules/administrators/adapters/out/prisma-panel';
-import { PrismaQuotations } from '../../apps/api/src/modules/quotations/adapters/out/prisma-quotations';
 import { PrismaApproval } from '../../apps/api/src/modules/quotations/adapters/out/prisma-approval';
-import { PrismaSales } from '../../apps/api/src/modules/sales/adapters/out/prisma-sales';
-import { TokenService } from '../../apps/api/src/modules/auth/adapters/out/token-service';
+import { PrismaQuotations } from '../../apps/api/src/modules/quotations/adapters/out/prisma-quotations';
 import { QuotationService } from '../../apps/api/src/modules/quotations/application/quotation-service';
+import { PrismaSales } from '../../apps/api/src/modules/sales/adapters/out/prisma-sales';
 
 const product = {
   id: 'p',
@@ -70,12 +70,14 @@ describe('catalog reads', () => {
     db.product.findMany.mockResolvedValue([product]);
     const catalog = new PrismaCatalog(db as never);
     for (const sort of ['name', 'price-asc', 'price-desc'] as const) {
+      db.product.count.mockResolvedValueOnce(1);
       const result = await catalog.list('p', 'c', sort);
       expect(result.items[0]).not.toHaveProperty('cost');
       expect(db.product.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
           where: {
             active: true,
+            stock: { gt: 0 },
             name: { contains: 'p', mode: 'insensitive' },
             category: { slug: 'c' },
           },
@@ -346,11 +348,28 @@ describe('inventory', () => {
 describe('commercial history and panels', () => {
   const quote = {
     id: 'q',
+    createdAt: new Date('2026-11-27T10:00:00Z'),
     status: 'PENDING',
     customer: { name: 'Ana' },
     lines: [{ productId: 'p', name: 'P', quantity: 1, price: 100 }],
     sale: null,
   };
+  it('adds only public previews to historical names and prices in customer orders', async () => {
+    const { db } = fixture();
+    const store = new PrismaQuotations(db as never);
+    const current = { ...product, name: 'New name', price: 900 };
+    const lines = [
+      { ...quote.lines[0], product: current },
+      { ...quote.lines[0], name: 'Archived', product: { ...current, active: false } },
+    ];
+    db.quotation.findMany.mockResolvedValue([{ ...quote, lines }]);
+    const [order] = await store.list('a');
+    expect(order?.createdAt).toBe('2026-11-27T10:00:00.000Z');
+    expect(order?.lines).toEqual([
+      { name: 'P', quantity: 1, price: 100, image: product.image, slug: product.slug },
+      { name: 'Archived', quantity: 1, price: 100 },
+    ]);
+  });
   it('retains agreed prices and reuses a submitted quotation', async () => {
     const { db } = fixture();
     const store = new PrismaQuotations(db as never);

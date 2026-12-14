@@ -1,11 +1,12 @@
-import { priceSale, type ManualSaleRequest, type SaleDiscount } from '@magenis/api-contract';
+import { type ManualSaleRequest, priceSale, type SaleDiscount } from '@magenis/api-contract';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
+import { currentPrice } from '../../../catalog/domain/pricing.js';
+import { sameOrigins, takeStock } from '../../../inventory/adapters/out/stock-origins.js';
 import { BusinessError } from '../../../shared/business-error.js';
 import { inSequence } from '../../../shared/in-sequence.js';
 import type { ManualSales } from '../../application/ports/manual-sales.js';
-import { sameOrigins, takeStock } from '../../../inventory/adapters/out/stock-origins.js';
 import { manualSaleDetails } from './manual-sale-details.js';
 
 const include = {
@@ -38,6 +39,7 @@ function replay(sale: RecordedSale, request: ManualSaleRequest) {
       return (
         item?.quantity === line.quantity &&
         item.unitPrice === line.price &&
+        item.originalPrice === (line.originalPrice ?? undefined) &&
         sameDiscount(line, item.discount) &&
         sameOrigins(
           sale.stockSources
@@ -73,10 +75,20 @@ export class PrismaManualSales implements ManualSales {
         if (!customer) throw new BusinessError('NOT_FOUND', 404);
         const products = await tx.product.findMany({
           where: { id: { in: items.map((line) => line.productId) }, active: true },
-          select: { id: true, name: true },
+          select: { id: true, name: true, price: true, discount: true },
         });
         if (products.length !== items.length) throw new BusinessError('UNAVAILABLE');
-        const names = new Map(products.map(({ id, name }) => [id, name]));
+        const byId = new Map(products.map((product) => [product.id, product]));
+        const now = Date.now();
+        for (const item of items) {
+          const current = currentPrice(byId.get(item.productId)!, now);
+          if (
+            item.originalPrice !== current.originalPrice ||
+            (current.discount && (discount || item.discount || item.unitPrice !== current.price))
+          ) {
+            throw new BusinessError('OFFER_CHANGED');
+          }
+        }
         const lines = pricing.lines.toSorted((a, b) => a.productId.localeCompare(b.productId));
         const sources: Prisma.SaleStockAllocationCreateManySaleInput[] = [];
         await inSequence(lines, async ({ productId, quantity, origins }) => {
@@ -98,9 +110,10 @@ export class PrismaManualSales implements ManualSales {
                 lines: {
                   create: lines.map((line) => ({
                     productId: line.productId,
-                    name: names.get(line.productId)!,
+                    name: byId.get(line.productId)!.name,
                     quantity: line.quantity,
                     price: line.unitPrice,
+                    originalPrice: line.originalPrice,
                     ...discountFields(line.discount, line.discountAmount),
                   })),
                 },

@@ -14,6 +14,12 @@ export const API_ENDPOINTS = {
     me: route('GET', '/auth/me'),
   },
   catalog: {
+    discounts: {
+      list: route('GET', '/admin/discounts'),
+      save: route('POST', '/admin/discounts'),
+      assign: route('POST', '/admin/discounts/assign'),
+      remove: route('POST', '/admin/discounts/remove'),
+    },
     products: {
       list: route('GET', '/products'),
       index: route('GET', '/catalog/product-index'),

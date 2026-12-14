@@ -115,6 +115,9 @@ Los identificadores son estables. En la versión 0.15 se retiran RF-24, RF-25 y 
 | RN-05 | Confirmado | El subtotal de cada producto es su precio público en Bs multiplicado por la cantidad seleccionada. El total del carrito suma esos subtotales. |
 | RN-06 | Confirmado | Un cambio de precio rige para las nuevas operaciones. Las ventas o cotizaciones anteriores conservan el precio acordado. Si se guardaron a Bs 20 y el precio vigente cambia a Bs 25, esos registros quedan a Bs 20 y una nueva venta al precio vigente toma Bs 25. La venta por conversión conserva el precio cotizado, incluido el aceptado por el cliente al finalizar el carrito. |
 | RN-07 | Confirmado | El stock es una cantidad entera no negativa. Vender una unidad de una publicación con stock mayor a 1 reduce la cantidad sin marcarla Vendido. El estado pasa a Vendido al llegar a cero por venta o ajuste. Al reponer unidades desde cero pasa a Disponible. |
+| RN-08 | Confirmado | Un descuento puede asignarse a varios productos. Cada producto solo puede pertenecer a un descuento, aun si está inactivo, programado o vencido. Para cambiarlo de promoción hay que quitarlo de la anterior o eliminarla. |
+| RN-09 | Confirmado | El catálogo muestra el precio original tachado junto al precio rebajado de los productos en oferta. |
+| RN-10 | Propuesto | Una promoción activa se aplica desde el inicio inclusive hasta el fin exclusivo (hora de Bolivia); ambos límites son opcionales. El porcentaje o monto fijo por unidad debe dejar un precio positivo menor que el original. El catálogo ordena por el precio final. El carrito y la caja aplican ese importe sin acumular descuentos; los comprobantes conservan los precios acordados. |
 
 ## 5. Restricciones y requisitos técnicos
 

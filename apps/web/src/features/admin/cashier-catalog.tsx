@@ -1,66 +1,62 @@
 'use client';
 
-import Button from '@mui/material/Button';
+import { type AdminRow, API_ENDPOINTS } from '@magenis/api-contract';
 import { useLocale, useTranslations } from 'next-intl';
-import { API_ENDPOINTS, type AdminRow } from '@magenis/api-contract';
 import { money } from '@/lib/money';
-import { AdminListStatus, AdminPageControls, useAdminPage } from './admin-list';
+import { CashierSearch } from './cashier-search';
 
 export interface CashierProduct {
   id: string;
   name: string;
   price: number;
+  originalPrice?: number;
   stock: number;
 }
 
-export function CashierCatalog({ onAdd }: Readonly<{ onAdd: (product: CashierProduct) => void }>) {
+function productOption({
+  id,
+  name,
+  amount,
+  offerPrice,
+  stock,
+}: AdminRow): CashierProduct | undefined {
+  if (amount === undefined || stock === undefined) return;
+  return {
+    id,
+    name,
+    price: offerPrice ?? amount,
+    stock,
+    ...(offerPrice !== undefined && { originalPrice: amount }),
+  };
+}
+
+export function CashierCatalog({
+  onAdd,
+  disabled,
+}: Readonly<{ onAdd: (product: CashierProduct) => void; disabled: boolean }>) {
   const t = useTranslations();
   const locale = useLocale();
-  const list = useAdminPage<AdminRow>(API_ENDPOINTS.catalog.products.page, {
-    initialFilters: { state: 'active', stock: 'yes' },
-  });
-
   return (
-    <div className="cashier-catalog">
-      <label>
-        {t('catalog.search')}
-        <input
-          type="search"
-          maxLength={200}
-          value={list.filters.q ?? ''}
-          onChange={(event) => list.setFilter('q', event.target.value)}
-        />
-      </label>
-      {!!list.filters.q?.trim() && (
+    <CashierSearch
+      endpoint={API_ENDPOINTS.catalog.products.page}
+      initialFilters={{ state: 'active', stock: 'yes' }}
+      label={t('catalog.search')}
+      empty={t('catalog.empty')}
+      disabled={disabled}
+      onSelect={onAdd}
+      toOption={productOption}
+      render={({ name, price, originalPrice, stock }) => (
         <>
-          <AdminListStatus {...list} empty={t('catalog.empty')} />
-          {!!list.data?.items.length && (
-            <ul className="cashier-results">
-              {list.data.items.map(
-                ({ id, name, amount, stock }) =>
-                  amount !== undefined &&
-                  stock !== undefined && (
-                    <li key={id}>
-                      <div>
-                        <strong>{name}</strong>
-                        <span>
-                          {money(amount, locale)} · {t('cart.stock', { count: stock })}
-                        </span>
-                      </div>
-                      <Button
-                        aria-label={t('checkout.addProduct', { name })}
-                        onClick={() => onAdd({ id, name, price: amount, stock })}
-                      >
-                        {t('checkout.add')}
-                      </Button>
-                    </li>
-                  ),
-              )}
-            </ul>
-          )}
-          {list.data && list.data.total > list.pageSize && <AdminPageControls {...list} />}
+          <div>
+            <strong>{name}</strong>
+            <small>{t('cart.stock', { count: stock })}</small>
+          </div>
+          <strong>
+            {originalPrice !== undefined && <del>{money(originalPrice, locale)}</del>}
+            {money(price, locale)}
+          </strong>
         </>
       )}
-    </div>
+    />
   );
 }

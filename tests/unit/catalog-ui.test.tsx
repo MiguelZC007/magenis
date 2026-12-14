@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import './web-setup';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import { ProductGallery } from '../../apps/web/src/features/catalog/product-gallery';
-import { ProductCard } from '../../apps/web/src/features/catalog/product-card';
-import { CategoryFilters } from '../../apps/web/src/features/catalog/category-filters';
-import { CategoryHero } from '../../apps/web/src/features/catalog/category-hero';
+import { describe, expect, it, vi } from 'vitest';
 import { Feedback } from '../../apps/web/src/components/feedback';
+import { LanguageSwitch } from '../../apps/web/src/components/language-switch';
 import { StoreIcon } from '../../apps/web/src/components/store-icon';
 import { NavigationIcon } from '../../apps/web/src/features/admin/navigation-icon';
-import { LanguageSwitch } from '../../apps/web/src/components/language-switch';
+import { CategoryFilters } from '../../apps/web/src/features/catalog/category-filters';
+import { CategoryHero } from '../../apps/web/src/features/catalog/category-hero';
+import { ProductCard } from '../../apps/web/src/features/catalog/product-card';
+import { ProductGallery } from '../../apps/web/src/features/catalog/product-gallery';
 import { ApiError } from '../../apps/web/src/lib/api/request';
 import { routing } from './web-setup';
 
@@ -124,16 +124,18 @@ describe('filters and category previews', () => {
       name: 'C' + i,
       slug: 'c' + i,
       href: '/categories/c' + i,
-      products: [{ name: 'Product ' + i, slug: 'p' + i, image: '/cover.jpg' }],
+      products: [{ name: 'Product ' + i, slug: 'p' + i, image: '/cover.jpg', stock: i }],
     }));
     const { container } = render(
       <CategoryHero categories={categories} selected="c0" title="Catalog" />,
     );
+    expect(screen.getByText('Vendido')).toBeTruthy();
     fireEvent.animationEnd(container.querySelector('.hero-progress circle')!);
     await act(async () => {
       vi.advanceTimersByTime(160);
     });
     expect(container.querySelector('.hero-filter')?.textContent).toContain('C1');
+    expect(screen.queryByText('Vendido')).toBeNull();
     const category = container.querySelector('.hero-category')!;
     fireEvent.pointerEnter(category, { pointerType: 'mouse' });
     fireEvent.focus(category);

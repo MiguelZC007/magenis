@@ -13,6 +13,7 @@
     "test": "node scripts/test-cache.mjs contract",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report",
     "prepare:workspace": "pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/api generate",
     "test:integration": "node scripts/test-cache.mjs integration",
     "test:unit": "node scripts/test-cache.mjs unit",

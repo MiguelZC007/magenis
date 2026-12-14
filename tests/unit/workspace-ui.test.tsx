@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import './web-setup';
-import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AdminWorkspace } from '../../apps/web/src/features/admin/admin-workspace';
 import { routing } from './web-setup';
+
 const session = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock('@/lib/api/session', () => session);
 beforeEach(() => {
@@ -18,7 +19,7 @@ it('collapses to icons without losing the active section, then signs out', async
     </AdminWorkspace>,
   );
   const side = screen.getByRole('complementary');
-  expect(within(side).getByRole('link', { name: 'Productos' }).getAttribute('aria-current')).toBe(
+  expect(within(side).getByRole('link', { name: 'Inicio' }).getAttribute('aria-current')).toBe(
     'page',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar menú' }));

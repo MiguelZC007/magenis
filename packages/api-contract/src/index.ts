@@ -1,7 +1,9 @@
-import type { ManualSaleDetails } from './sales.js';
+import type { ManualSaleDetails, SaleDiscount } from './sales.js';
+
+export * from './discounts.js';
 export * from './endpoints.js';
-export * from './sales.js';
 export * from './purchases.js';
+export * from './sales.js';
 export type CatalogSort = 'name' | 'price-asc' | 'price-desc';
 export function parseCatalogSort(value: unknown): CatalogSort {
   return value === 'price-asc' || value === 'price-desc' ? value : 'name';
@@ -13,7 +15,7 @@ export interface Category {
   slug: string;
 }
 export interface CategoryPreview extends Category {
-  products: Pick<Product, 'slug' | 'name' | 'image'>[];
+  products: Pick<Product, 'slug' | 'name' | 'image' | 'stock'>[];
 }
 export interface Product {
   id: string;
@@ -24,6 +26,8 @@ export interface Product {
   images: string[];
   category: Category;
   price: number;
+  originalPrice?: number;
+  discount?: SaleDiscount;
   stock: number;
   state: ProductState;
   canAdd: boolean;
@@ -43,7 +47,12 @@ export interface Selection {
   quantity: number;
   expectedPrice: number;
 }
-export interface CartLine extends Selection {
+export interface ProductPreview {
+  originalPrice?: number;
+  image?: string;
+  slug?: string;
+}
+export interface CartLine extends Selection, ProductPreview {
   name: string;
   availableStock: number;
   price: number;
@@ -62,7 +71,7 @@ export interface QuoteView {
   customerName: string;
   createdAt?: string;
   total: number;
-  lines: { productId?: string; name: string; quantity: number; price: number }[];
+  lines: (ProductPreview & { productId?: string; name: string; quantity: number; price: number })[];
   manualSale?: ManualSaleDetails;
 }
 export interface Principal {
@@ -80,6 +89,7 @@ export interface AdminRow {
   name: string;
   detail?: string;
   amount?: number;
+  offerPrice?: number;
   stock?: number;
   state?: string;
   active?: boolean;
@@ -91,6 +101,7 @@ export interface AdminRow {
   description?: string;
   inQuotation?: boolean;
   manualSale?: ManualSaleDetails;
+  lines?: QuoteView['lines'];
 }
 export * from './analytics.js';
 

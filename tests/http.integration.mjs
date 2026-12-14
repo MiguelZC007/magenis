@@ -1,10 +1,11 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { createApp } from '../apps/api/dist/bootstrap.js';
+import { test } from 'node:test';
 import { DATABASE } from '../apps/api/dist/app.module.js';
+import { createApp } from '../apps/api/dist/bootstrap.js';
+
 const requireApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
 const { hash } = requireApi('argon2');
 const { S3Client, DeleteObjectCommand } = requireApi('@aws-sdk/client-s3');
@@ -70,6 +71,7 @@ test('HTTP authentication, permissions, catalog management and quotation lifecyc
     await call('GET', '/auth/me', undefined, 'invalid', 401);
     await call('GET', '/auth/me', undefined, undefined, 401);
     await call('GET', '/admin/products', undefined, customer, 403);
+    await call('GET', '/admin/discounts', undefined, customer, 403);
     const setCookie = registration.headers['set-cookie'];
     const cookie = (Array.isArray(setCookie) ? setCookie[0] : setCookie).split(';')[0];
     const renewed = await server.inject({
@@ -143,6 +145,32 @@ test('HTTP authentication, permissions, catalog management and quotation lifecyc
         201,
       )
     ).json();
+    const promotion = { name: key, kind: 'PERCENT', value: 2000, active: false };
+    await call('POST', '/admin/discounts', promotion, customer, 403);
+    await call('POST', '/admin/discounts', { ...promotion, value: 10000 }, admin, 400);
+    const { id } = (await call('POST', '/admin/discounts', promotion, admin, 201)).json();
+    const assignment = { id, revision: 1, productIds: [p.id] };
+    await call('POST', '/admin/discounts/assign', assignment, customer, 403);
+    await call(
+      'POST',
+      '/admin/discounts/assign',
+      { ...assignment, productIds: [p.id, p.id] },
+      admin,
+      400,
+    );
+    await call('POST', '/admin/discounts/assign', assignment, admin, 201);
+    const selected = (await call('GET', '/admin/discounts', undefined, admin))
+      .json()
+      .find((row) => row.id === id);
+    assert.deepEqual(selected.productIds, [p.id]);
+    await call(
+      'POST',
+      '/admin/discounts/remove',
+      { id, revision: selected.revision },
+      customer,
+      403,
+    );
+    await call('POST', '/admin/discounts/remove', { id, revision: selected.revision }, admin, 201);
     const photo = await server.inject({ method: 'GET', url: image });
     assert.equal(photo.statusCode, 200);
     assert.equal(photo.headers['content-type'], 'image/jpeg');
@@ -220,6 +248,7 @@ test('HTTP authentication, permissions, catalog management and quotation lifecyc
     await db.quotation.deleteMany({ where: { customerId: { in: accounts } } });
     await db.stockAdjustment.deleteMany({ where: { product: { categoryId: { in: categories } } } });
     await db.product.deleteMany({ where: { categoryId: { in: categories } } });
+    await db.discount.deleteMany({ where: { name: key } });
     await db.subcategory.deleteMany({ where: { name: key } });
     await db.category.deleteMany({ where: { id: { in: categories } } });
     await db.refreshSession.deleteMany({ where: { accountId: { in: accounts } } });

@@ -1,12 +1,8 @@
 'use client';
 
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import { useTranslations } from 'next-intl';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { AdminDialog } from './admin-ui';
 
 export function bolivianToday() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -29,15 +25,20 @@ export function PurchaseDialog({
   action,
   close,
   submit,
+  destructive,
+  wide,
+  disabled,
   children,
 }: Readonly<{
   title: string;
   action: string;
   close: () => void;
   submit: (data: FormData) => Promise<unknown>;
+  destructive?: boolean;
+  wide?: boolean;
+  disabled?: boolean;
   children: ReactNode;
 }>) {
-  const t = useTranslations();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
 
@@ -56,28 +57,18 @@ export function PurchaseDialog({
   }
 
   return (
-    <Dialog
-      open
-      fullWidth
-      maxWidth="sm"
-      onClose={busy ? undefined : close}
-      aria-labelledby="purchase-dialog"
+    <AdminDialog
+      title={title}
+      action={action}
+      close={close}
+      submit={save}
+      busy={busy}
+      destructive={destructive}
+      wide={wide}
+      disabled={disabled}
     >
-      <DialogTitle id="purchase-dialog">{title}</DialogTitle>
-      <DialogContent>
-        <form className="form" onSubmit={save} aria-busy={busy}>
-          {children}
-          {!!error && <Feedback error={error} />}
-          <div className="actions">
-            <Button disabled={busy} onClick={close}>
-              {t('editor.close')}
-            </Button>
-            <Button disabled={busy} type="submit" variant="contained">
-              {action}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      {children}
+      {!!error && <Feedback error={error} />}
+    </AdminDialog>
   );
 }

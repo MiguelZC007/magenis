@@ -1,9 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
-import { API_ENDPOINTS, endpointPath } from '../../packages/api-contract/src/index';
-import { connectDatabase, type Database } from '../../apps/api/src/infrastructure/database/client';
+import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import type { Product } from '../../apps/api/src/generated/prisma/client';
+import { connectDatabase, type Database } from '../../apps/api/src/infrastructure/database/client';
+import { API_ENDPOINTS, endpointPath } from '../../packages/api-contract/src/index';
 import { testDatabaseUrl } from './environment';
 
 const requireApi = createRequire(new URL('../../apps/api/package.json', import.meta.url));
@@ -14,10 +14,10 @@ type Actors = {
   customer(credentials: Credentials): Promise<Page>;
 };
 
-type ProductOptions = Partial<Pick<Product, 'categoryId' | 'price' | 'cost' | 'stock'>>;
+type ProductOptions = Partial<Pick<Product, 'price' | 'cost' | 'stock' | 'additionalImages'>>;
 type Scenario = {
   key: string;
-  product(label: string, options?: ProductOptions): Promise<Product>;
+  product(options?: ProductOptions): Promise<Product>;
   customer(label: string): Promise<Credentials & { id: string; name: string }>;
   lot(
     productId: string,
@@ -25,6 +25,7 @@ type Scenario = {
     purchaseDate: Date,
   ): Promise<{ id: string; number: number }>;
   trackUploads(page: Page): void;
+  trackLot(id: string): void;
 };
 
 async function deleteScenario(db: Database, key: string, lotIds: string[]) {
@@ -49,6 +50,7 @@ async function deleteScenario(db: Database, key: string, lotIds: string[]) {
     await tx.stockLot.deleteMany({ where: lots });
     await tx.stockAdjustment.deleteMany({ where: { product: products } });
     await tx.product.deleteMany({ where: products });
+    await tx.discount.deleteMany({ where: { name } });
     await tx.subcategory.deleteMany({ where: { name } });
     await tx.category.deleteMany({ where: { name } });
   });
@@ -75,7 +77,13 @@ async function deleteUploads(db: Database, keys: string[]) {
   }
 }
 
-export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page; data: Scenario }>({
+export const test = base.extend<{
+  db: Database;
+  actors: Actors;
+  adminPage: Page;
+  clothes: Product[];
+  data: Scenario;
+}>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture parameter.
   db: async ({}, use) => {
     const db = connectDatabase(testDatabaseUrl());
@@ -124,8 +132,18 @@ export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page;
     await use(await actors.admin());
   },
 
-  data: async ({ db, request }, use) => {
+  clothes: async ({ db }, use) => {
+    const products = await db.product.findMany({
+      where: { active: true, category: { slug: 'ropa' } },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    if (products.length < 2) throw Error('La semilla necesita al menos dos productos de Ropa.');
+    await use(products);
+  },
+
+  data: async ({ db, request, clothes }, use) => {
     const key = 'pw-' + randomUUID().slice(0, 8);
+    let productIndex = 0;
     const lotIds: string[] = [];
     const uploads: Promise<string | Error | undefined>[] = [];
     let uploadError: Error | undefined;
@@ -135,20 +153,21 @@ export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page;
     try {
       await use({
         key,
-        async product(label, options = {}) {
-          const categoryId =
-            options.categoryId ??
-            (await db.category.findUniqueOrThrow({ where: { name: 'Ropa' } })).id;
+        // Las ventas y los ajustes modifican copias, nunca el producto de la semilla.
+        async product(options = {}) {
+          const source = clothes[productIndex++]!;
           return db.product.create({
             data: {
               slug: key + '-' + randomUUID().slice(0, 8),
-              name: key + ' ' + label,
-              image: '/samples/coat.jpg',
-              price: 5_000,
-              cost: 2_000,
-              stock: 5,
+              name: key + ' ' + source.name,
+              categoryId: source.categoryId,
+              description: source.description,
+              image: source.image,
+              additionalImages: source.additionalImages,
+              price: source.price,
+              cost: source.cost,
+              stock: source.stock,
               ...options,
-              categoryId,
             },
           });
         },
@@ -179,6 +198,9 @@ export const test = base.extend<{ db: Database; actors: Actors; adminPage: Page;
             },
             select: { id: true, number: true },
           });
+        },
+        trackLot(id) {
+          lotIds.push(id);
         },
         trackUploads(page) {
           page.on('response', (response) => {

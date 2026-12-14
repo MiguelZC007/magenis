@@ -4,6 +4,7 @@
     ".": {
       "entry": [
         "playwright.config.ts",
+        "tests/e2e/snapshot-api.mjs",
         "tests/*.integration.mjs",
         "tests/e2e/**/*.{spec,test}.{js,jsx,ts,tsx,cjs,mjs,cts,mts}"
       ],

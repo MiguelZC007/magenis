@@ -1,6 +1,7 @@
 import '@fontsource-variable/dm-sans';
 import '@fontsource/instrument-serif/400.css';
 import './store.css';
+import './receipt.css';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';

@@ -1,90 +1,139 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Button from '@mui/material/Button';
-import { useTranslations } from 'next-intl';
 import type { AdminPage, CatalogOptions, Endpoint } from '@magenis/api-contract';
 import { API_ENDPOINTS } from '@magenis/api-contract';
+import Button from '@mui/material/Button';
+import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useEffect, useId, useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { TableAction } from '@/components/record-dialog';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
 
 const sizes = [10, 25, 50];
 
+type ListOptions = {
+  searchOnly?: boolean;
+  period?: string;
+  updatedAt?: string;
+  initialFilters?: Record<string, string>;
+  route?: {
+    filters: Record<string, string>;
+    apply: (filters: Record<string, string>) => void;
+  };
+};
+
+const noFilters: Record<string, string> = {};
+
+export function useAdminQuery(names: readonly string[], defaults = noFilters) {
+  const params = useSearchParams();
+  const filters = Object.fromEntries(
+    names.map((name) => [name, params.get(name) ?? defaults[name] ?? '']),
+  );
+  return {
+    filters,
+    apply(next: Record<string, string>) {
+      const url = new URL(window.location.href);
+      for (const name of names) {
+        const value = next[name] ?? '';
+        if (value === (defaults[name] ?? '')) url.searchParams.delete(name);
+        else url.searchParams.set(name, value);
+      }
+      if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+    },
+  };
+}
+
+export function useRouteAdminPage<T>(
+  endpoint: Endpoint,
+  names: readonly string[],
+  options: Omit<ListOptions, 'route'> = {},
+) {
+  const route = useAdminQuery(names, options.initialFilters);
+  return useAdminPage<T>(endpoint, { ...options, route });
+}
+
 export function useAdminPage<T>(
   endpoint: Endpoint,
   {
     period,
     updatedAt,
-    initialFilters = {},
-  }: Readonly<{
-    period?: string;
-    updatedAt?: string;
-    initialFilters?: Record<string, string>;
-  }> = {},
+    initialFilters = noFilters,
+    route,
+    searchOnly = false,
+  }: Readonly<ListOptions> = {},
 ) {
-  const [filters, setFilters] = useState(initialFilters);
-  const [position, setPosition] = useState({ page: 1, period });
+  const [localFilters, setLocalFilters] = useState(initialFilters);
+  const filters = route?.filters ?? localFilters;
+  const applyFilters = route?.apply ?? setLocalFilters;
+  const query = new URLSearchParams(
+    Object.entries(filters).filter(([, value]) => value.trim() !== ''),
+  );
+  if (period) query.set('period', period);
+  const scope = query.toString();
+  const enabled = !searchOnly || query.has('q');
+  const [position, setPosition] = useState({ page: 1, scope });
   const [pageSize, setPageSize] = useState(sizes[0]!);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: AdminPage<T>; error?: unknown }>();
-  if (position.period !== period) setPosition({ page: 1, period });
-  const page = position.period === period ? position.page : 1;
-  const key = JSON.stringify({
-    endpoint: endpoint.path,
-    filters,
-    page,
-    pageSize,
-    revision,
-    period,
-    updatedAt,
-  });
+  const page = position.scope === scope ? position.page : 1;
+  const key = JSON.stringify([endpoint.path, scope, page, pageSize, revision, updatedAt]);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      const query = Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value.trim() !== ''),
-      );
-      if (period) query.period = period;
-      authenticated<AdminPage<T>>(endpoint, {
-        query: { ...query, page: String(page), pageSize: String(pageSize) },
-        signal: controller.signal,
-      })
-        .then((data) => {
-          if (controller.signal.aborted) return;
-          const last = Math.max(1, Math.ceil(data.total / pageSize));
-          if (page > last) setPosition({ page: last, period });
-          else setResult({ key, data });
+    const timer = window.setTimeout(
+      () => {
+        const query = Object.fromEntries(new URLSearchParams(scope));
+        authenticated<AdminPage<T>>(endpoint, {
+          query: { ...query, page: String(page), pageSize: String(pageSize) },
+          signal: controller.signal,
         })
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) setResult({ key, error });
-        });
-    }, 180);
+          .then((data) => {
+            if (controller.signal.aborted) return;
+            const last = Math.max(1, Math.ceil(data.total / pageSize));
+            if (page > last) setPosition({ page: last, scope });
+            else setResult({ key, data });
+          })
+          .catch((error: unknown) => {
+            if (!controller.signal.aborted) setResult({ key, error });
+          });
+      },
+      searchOnly ? 300 : 180,
+    );
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [endpoint, filters, key, page, pageSize, period]);
+  }, [enabled, endpoint, key, page, pageSize, scope, searchOnly]);
 
   const current = result?.key === key ? result : undefined;
   return {
     filters,
+    hasFilters: Object.keys(filters).some(
+      (name) => (filters[name] ?? '') !== (initialFilters[name] ?? ''),
+    ),
     data: current?.data,
     error: current?.error,
     page,
     pageSize,
     setFilter(name: string, value: string) {
-      setFilters((previous) => ({ ...previous, [name]: value }));
-      setPosition({ page: 1, period });
+      if (searchOnly && filters[name] !== value) setResult(undefined);
+      applyFilters({ ...filters, [name]: value });
+      setPosition({ page: 1, scope });
+    },
+    resetFilters() {
+      applyFilters(initialFilters);
+      setPosition({ page: 1, scope });
     },
     setPage(next: number) {
-      setPosition({ page: next, period });
+      setPosition({ page: next, scope });
     },
     setPageSize(size: number) {
       setPageSize(size);
-      setPosition({ page: 1, period });
+      setPosition({ page: 1, scope });
     },
     refresh() {
       setRevision((value) => value + 1);
@@ -123,49 +172,100 @@ type Filter = {
   options?: { value: string; label: string }[];
 };
 
+type PageState = ReturnType<typeof useAdminPage<unknown>>;
+
+function AdminFilterField({
+  name,
+  label,
+  type,
+  options,
+  value,
+  setFilter,
+}: Filter & { value: string; setFilter: PageState['setFilter'] }) {
+  const t = useTranslations('adminTable');
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Both branches render a native control inside its label.
+    <label>
+      {label}
+      {options ? (
+        <select value={value} onChange={(event) => setFilter(name, event.target.value)}>
+          <option value="">{t('all')}</option>
+          {options.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          type={type}
+          maxLength={type === 'search' ? 200 : undefined}
+          value={value}
+          onChange={(event) => setFilter(name, event.target.value)}
+        />
+      )}
+    </label>
+  );
+}
+
 export function AdminFilters({
   fields,
   filters,
   setFilter,
-}: Readonly<{
-  fields: Filter[];
-  filters: Record<string, string>;
-  setFilter: (key: string, value: string) => void;
-}>) {
-  const t = useTranslations('adminTable');
+  hasFilters,
+  resetFilters,
+}: Readonly<{ fields: Filter[] }> &
+  Pick<PageState, 'filters' | 'setFilter' | 'hasFilters' | 'resetFilters'>) {
+  const t = useTranslations();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const primary = fields.filter((field) => field.type === 'search');
+  const secondary = fields.filter((field) => field.type !== 'search');
+  const active = secondary.filter(({ name }) => filters[name]).length;
+  const renderField = (field: Filter) => (
+    <AdminFilterField
+      key={field.name}
+      {...field}
+      value={filters[field.name] ?? ''}
+      setFilter={setFilter}
+    />
+  );
   return (
     <div className="admin-filters">
-      {fields.map(({ name, label, type, options }) => (
-        // biome-ignore lint/a11y/noLabelWithoutControl: Both branches render a native control inside its label.
-        <label key={name}>
-          {label}
-          {options ? (
-            <select
-              value={filters[name] ?? ''}
-              onChange={(event) => setFilter(name, event.target.value)}
+      {primary.map(renderField)}
+      {secondary.length > 0 && (
+        <>
+          {primary.length > 0 && (
+            <Button
+              type="button"
+              variant="outlined"
+              className="admin-filter-toggle"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen(!open)}
             >
-              <option value="">{t('all')}</option>
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type={type}
-              maxLength={type === 'search' ? 200 : undefined}
-              value={filters[name] ?? ''}
-              onChange={(event) => setFilter(name, event.target.value)}
-            />
+              {t('adminUi.filters')}
+              {active > 0 && ' (' + active + ')'}
+            </Button>
           )}
-        </label>
-      ))}
+          <div
+            className="admin-secondary-filters"
+            id={id}
+            data-collapsible={primary.length > 0}
+            data-open={open}
+          >
+            {secondary.map(renderField)}
+          </div>
+        </>
+      )}
+      {hasFilters && (
+        <Button type="button" onClick={resetFilters}>
+          {t('adminUi.clearFilters')}
+        </Button>
+      )}
     </div>
   );
 }
-
-type PageState = ReturnType<typeof useAdminPage<unknown>>;
 
 export function AdminPageControls({
   data,
@@ -196,12 +296,20 @@ export function AdminPageControls({
           })}
         </output>
       )}
-      <Button disabled={page === 1 || !data} onClick={() => setPage(page - 1)}>
-        {t('previous')}
-      </Button>
-      <Button disabled={!data?.hasMore} onClick={() => setPage(page + 1)}>
-        {t('next')}
-      </Button>
+      <div className="record-actions">
+        <TableAction
+          icon="previous"
+          label={t('previous')}
+          disabled={page === 1 || !data}
+          onClick={() => setPage(page - 1)}
+        />
+        <TableAction
+          icon="next"
+          label={t('next')}
+          disabled={!data?.hasMore}
+          onClick={() => setPage(page + 1)}
+        />
+      </div>
     </div>
   );
 }
@@ -210,7 +318,9 @@ export function AdminListStatus({
   data,
   error,
   empty,
-}: Readonly<{ data?: AdminPage<unknown>; error?: unknown; empty?: string }>) {
+  hasFilters,
+  refresh,
+}: Readonly<{ empty?: string }> & Pick<PageState, 'data' | 'error' | 'hasFilters' | 'refresh'>) {
   const t = useTranslations();
   if (error instanceof ApiError && error.status === 401)
     return (
@@ -218,8 +328,23 @@ export function AdminListStatus({
         {t('auth.adminSignIn')}
       </Link>
     );
-  if (error) return <Feedback error={error} />;
-  if (!data) return <p>{t('common.loading')}</p>;
-  if (data.items.length === 0) return <p>{empty ?? t('panel.empty')}</p>;
+  if (error) return <AdminLoadError error={error} retry={refresh} />;
+  if (!data) return <output className="admin-list-message">{t('common.loading')}</output>;
+  if (data.items.length === 0)
+    return (
+      <output className="admin-list-message">
+        {empty ?? (hasFilters ? t('adminUi.noMatches') : t('panel.empty'))}
+      </output>
+    );
   return null;
+}
+
+export function AdminLoadError({ error, retry }: Readonly<{ error: unknown; retry: () => void }>) {
+  const t = useTranslations('common');
+  return (
+    <div className="admin-load-error">
+      <Feedback error={error} />
+      <Button onClick={retry}>{t('retry')}</Button>
+    </div>
+  );
 }

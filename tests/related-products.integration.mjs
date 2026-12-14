@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { connectDatabase } from '../apps/api/dist/infrastructure/database/client.js';
 import { PrismaCatalog } from '../apps/api/dist/modules/catalog/adapters/out/prisma-catalog.js';
 
-test('related products prioritize shared subcategories and fill four slots with visible products of the same category', async () => {
+test('related products prioritize stock, then shared subcategories and the same category', async () => {
   if (!process.env.TEST_DATABASE_URL || process.env.TEST_DATABASE_URL === process.env.DATABASE_URL)
     throw Error('Set TEST_DATABASE_URL to a separate migrated test database.');
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -39,16 +39,30 @@ test('related products prioritize shared subcategories and fill four slots with 
     await product('hidden', local.id, true, { active: false });
     await product('A', local.id);
     await product('B', local.id);
-    await product('C', local.id);
+    const third = await product('C', local.id);
     await product('Z-cross', other.id, true, { stock: 0 });
     await product('Y-both', local.id, true);
     const { related } = await catalog.detail(current.slug);
     assert.deepEqual(
       related.map(({ name }) => name),
-      ['Y-both', 'Z-cross', 'A', 'B'],
+      ['Y-both', 'A', 'B', 'C'],
     );
-    assert.equal(related[1].state, 'SOLD');
     assert.ok(related.every((entry) => !('cost' in entry)));
+    await db.product.update({ where: { id: third.id }, data: { stock: 0 } });
+    const fallback = (await catalog.detail(current.slug)).related;
+    assert.deepEqual(
+      fallback.map(({ name }) => name),
+      ['Y-both', 'A', 'B', 'Z-cross'],
+    );
+    assert.equal(fallback[3].state, 'SOLD');
+    const preview = (await catalog.categoryPreviews()).find(({ id }) => id === other.id);
+    assert.deepEqual(
+      preview.products.map(({ name, stock }) => [name, stock]),
+      [
+        ['unrelated', 1],
+        ['Z-cross', 0],
+      ],
+    );
   } finally {
     await db.product.deleteMany({ where: { slug: { startsWith: key } } });
     await db.subcategory.deleteMany({ where: { name: key } });

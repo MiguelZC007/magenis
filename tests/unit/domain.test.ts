@@ -1,13 +1,21 @@
-import { describe, it, expect, vi } from 'vitest';
-import { reviewCart } from '../../apps/api/src/modules/cart/domain/review-cart';
-import { AuthService } from '../../apps/api/src/modules/auth/application/auth-service';
-import { ApproveQuotation } from '../../apps/api/src/modules/quotations/application/use-cases/approve-quotation';
-import { publicProduct } from '../../apps/api/src/modules/catalog/domain/product';
-import { endpointPath, API_ENDPOINTS, parseCatalogSort } from '../../packages/api-contract/src';
-import { serialTransaction } from '../../apps/api/src/infrastructure/database/transaction';
+import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '../../apps/api/src/generated/prisma/client';
+import { serialTransaction } from '../../apps/api/src/infrastructure/database/transaction';
+import { AuthService } from '../../apps/api/src/modules/auth/application/auth-service';
+import { reviewCart } from '../../apps/api/src/modules/cart/domain/review-cart';
+import { publicProduct } from '../../apps/api/src/modules/catalog/domain/product';
+import { ApproveQuotation } from '../../apps/api/src/modules/quotations/application/use-cases/approve-quotation';
+import { API_ENDPOINTS, endpointPath, parseCatalogSort } from '../../packages/api-contract/src';
 
-const product = { id: 'p', name: 'Product', price: 100, stock: 2, active: true };
+const product = {
+  id: 'p',
+  name: 'Product',
+  price: 100,
+  stock: 2,
+  active: true,
+  image: '/cover.jpg',
+  slug: 'product',
+};
 const selection = { productId: 'p', quantity: 1, expectedPrice: 100 };
 describe('cart review', () => {
   it('prices valid lines and never exposes purchase costs', () => {
@@ -18,6 +26,8 @@ describe('cart review', () => {
           price: 100,
           availableStock: 2,
           name: 'Product',
+          image: '/cover.jpg',
+          slug: 'product',
           subtotal: 100,
           issue: null,
         },
@@ -37,6 +47,10 @@ describe('cart review', () => {
     expect(review.lines[0]?.issue).toBe(issue);
     expect(review.total).toBe(total);
     expect(review.canSubmit).toBe(false);
+    if (!products[0]?.active) {
+      expect(review.lines[0]).not.toHaveProperty('image');
+      expect(review.lines[0]).not.toHaveProperty('slug');
+    }
   });
   it('rejects excessive quantities, duplicate products and empty carts', () => {
     expect(reviewCart([{ ...selection, quantity: 3 }], [product]).lines[0]?.issue).toBe(

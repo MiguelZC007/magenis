@@ -40,6 +40,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async (route: Endpoint, options: RequestOptions) => {
       if (route === API_ENDPOINTS.customers.lookup) return network.lookup(options.query);
+      if (route === API_ENDPOINTS.customers.page) return page([{ ...buyer, detail: buyer.phone }]);
       if (route === API_ENDPOINTS.customers.create) return network.customer(options.body);
       if (route === API_ENDPOINTS.inventory.sources)
         return [{ lotId: null, lotNumber: null, quantity: product.stock }];
@@ -52,6 +53,11 @@ const button = (name: string) => screen.getByRole('button', { name });
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
 const submit = (name: string) => fireEvent.submit(button(name).closest('form')!);
+const customerSearch = 'Buscar cliente por nombre o celular';
+async function addProduct(name: string) {
+  fill('Buscar un producto', name);
+  fireEvent.click(await screen.findByRole('option', { name: new RegExp(name) }));
+}
 
 it('preserves the pending request across an uncertain result and releases it after a stock rejection', async () => {
   network.sale
@@ -59,14 +65,16 @@ it('preserves the pending request across an uncertain result and releases it aft
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ id: 'sale', subtotal: 4_000, discountAmount: 500, total: 3_500 });
   render(<CheckoutPage />);
-  fill('Número de celular', '71234567');
-  submit('Buscar cliente');
-  await screen.findByText('Ana');
-  fill('Buscar un producto', 'abrigo');
-  fireEvent.click(await screen.findByRole('button', { name: 'Agregar Abrigo' }));
-  fireEvent.click(button('Agregar Bolso'));
-  fireEvent.click(button('Agregar Abrigo'));
-  fireEvent.click(button('Agregar Abrigo'));
+  fill(customerSearch, 'Ana');
+  fireEvent.click(await screen.findByRole('option', { name: /Ana.*71234567/ }));
+  expect(network.authenticated).toHaveBeenCalledWith(API_ENDPOINTS.customers.page, {
+    query: { state: 'active', q: 'Ana', page: '1', pageSize: '10' },
+    signal: expect.any(AbortSignal),
+  });
+  await addProduct('Abrigo');
+  await addProduct('Bolso');
+  await addProduct('Abrigo');
+  await addProduct('Abrigo');
   const quantity = screen.getByLabelText('Cantidad de Abrigo') as HTMLInputElement;
   expect(quantity.value).toBe('2');
   fireEvent.click(button('Quitar Bolso'));
@@ -101,30 +109,22 @@ it('preserves the pending request across an uncertain result and releases it aft
   expect(screen.getByText('Busca y agrega un producto para empezar.')).toBeTruthy();
 });
 
-it('selects the existing account when the phone was registered while the form was open', async () => {
-  network.lookup
-    .mockRejectedValueOnce(new ApiError('INVALID_PHONE', 400))
-    .mockResolvedValueOnce({ customer: null })
-    .mockResolvedValueOnce({ customer: buyer });
+it('offers the existing account when the phone was registered while the modal was open', async () => {
   network.customer
     .mockRejectedValueOnce(new ApiError('INVALID_INPUT', 400))
     .mockRejectedValueOnce(new ApiError('ALREADY_EXISTS', 409));
   render(<CheckoutPage />);
-  fill('Número de celular', '1');
-  submit('Buscar cliente');
-  expect((await screen.findByRole('alert')).textContent).toBe('Ingresa un celular válido.');
-  fill('Número de celular', ' 71234567 ');
-  submit('Buscar cliente');
-  const status = await screen.findByRole('status');
-  expect(status.textContent).toBe(
-    'No encontramos una cuenta con ese celular. Puedes crearla aquí.',
-  );
-  expect(status.tagName).toBe('OUTPUT');
+  fill(customerSearch, ' 71234567 ');
+  fireEvent.click(button('Nuevo cliente'));
+  expect(within(screen.getByRole('dialog')).getByDisplayValue('71234567')).toBeTruthy();
   fill('Nombre', ' Nueva cuenta ');
   fill('Contraseña', ' clave-prueba ');
   submit('Crear cliente');
   await screen.findByRole('alert');
   submit('Crear cliente');
+  await screen.findByRole('button', { name: 'Usar cliente existente' });
+  expect(network.lookup).toHaveBeenCalledWith({ phone: '71234567' });
+  submit('Usar cliente existente');
   await screen.findByText('Ana');
   expect(network.customer).toHaveBeenCalledWith({
     phone: '71234567',
@@ -132,7 +132,48 @@ it('selects the existing account when the phone was registered while the form wa
     password: ' clave-prueba ',
   });
   fireEvent.click(button('Cambiar cliente'));
-  expect(screen.getByLabelText('Número de celular')).toBeTruthy();
+  expect(screen.getByLabelText(customerSearch)).toBeTruthy();
+});
+
+it('prefills the name and keeps the discounted cart when cancelling and creating a customer', async () => {
+  network.customer.mockResolvedValue(buyer);
+  render(<CheckoutPage />);
+  await addProduct('Abrigo');
+  fill('Aplicar descuento', 'SALE');
+  fill('Descuento sobre el total', '5');
+  fill(customerSearch, buyer.name);
+  fireEvent.click(button('Nuevo cliente'));
+  expect(within(screen.getByRole('dialog')).getByDisplayValue(buyer.name)).toBeTruthy();
+  fireEvent.click(button('Cancelar'));
+  expect(screen.getByText('Bs 15,00')).toBeTruthy();
+  fireEvent.click(button('Nuevo cliente'));
+  fill('Número de celular', buyer.phone);
+  fill('Contraseña', 'clave-de-prueba');
+  fireEvent.click(button('Mostrar contraseña'));
+  expect(screen.getByLabelText('Contraseña').getAttribute('type')).toBe('text');
+  fireEvent.click(button('Ocultar contraseña'));
+  expect(screen.getByLabelText('Contraseña').getAttribute('type')).toBe('password');
+  submit('Crear cliente');
+  await screen.findByText(buyer.phone);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('Bs 15,00')).toBeTruthy();
+  expect(button('Confirmar venta').hasAttribute('disabled')).toBe(false);
+});
+
+it('retries the server search and applies the returned offer without filtering by name locally', async () => {
+  network.authenticated
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page([{ ...product, offerPrice: 1500 }]));
+  render(<CheckoutPage />);
+  fill('Buscar un producto', 'ropa');
+  fireEvent.click(await screen.findByRole('option', { name: /Volver a intentar/ }));
+  const option = await screen.findByRole('option', { name: /Abrigo/ });
+  expect(option.textContent).toContain('Bs 15,00');
+  fireEvent.click(option);
+  const price = screen.getByLabelText('Precio unitario de Abrigo (Bs)') as HTMLInputElement;
+  expect(price.value).toBe('15,00');
+  expect(price.readOnly).toBe(true);
+  expect(network.authenticated).toHaveBeenCalledTimes(2);
 });
 
 it('paginates matching products with stock and clears stale results when the search changes', async () => {
@@ -144,17 +185,20 @@ it('paginates matching products with stock and clears stale results when the sea
   });
   render(<CheckoutPage />);
   fill('Buscar un producto', 'ropa');
-  await screen.findByRole('button', { name: 'Agregar Abrigo' });
-  fireEvent.click(button('Siguiente'));
-  await screen.findByRole('button', { name: 'Agregar Bolso' });
-  expect(screen.queryByRole('button', { name: 'Agregar Sin precio' })).toBeNull();
+  await screen.findByRole('option', { name: /Abrigo/ });
+  expect(network.authenticated).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('option', { name: 'Siguiente' }));
+  await screen.findByRole('option', { name: /Bolso/ });
+  expect(screen.queryByRole('option', { name: /Sin precio/ })).toBeNull();
   expect(network.authenticated).toHaveBeenCalledWith(API_ENDPOINTS.catalog.products.page, {
     query: { state: 'active', stock: 'yes', q: 'ropa', page: '2', pageSize: '10' },
     signal: expect.any(AbortSignal),
   });
+  fireEvent.click(screen.getByRole('option', { name: 'Anterior' }));
+  await screen.findByRole('option', { name: /Abrigo/ });
   fill('Buscar un producto', 'otro término');
+  expect(screen.queryByRole('option', { name: /Abrigo/ })).toBeNull();
   await screen.findByText('No se encontraron productos.');
-  expect(screen.queryByRole('button', { name: 'Agregar Bolso' })).toBeNull();
 });
 
 it('renders the stored sale amounts in the admin and the customer order history', async () => {
@@ -192,7 +236,11 @@ it('renders the stored sale amounts in the admin and the customer order history'
             customerName: 'Ana',
             status: 'CANCELLED',
             total: 2_900,
-            lines: [],
+            lines: manualSale.lines.map(({ name, quantity, unitPrice }) => ({
+              name,
+              quantity,
+              price: unitPrice,
+            })),
             manualSale,
           },
         ],
@@ -201,17 +249,43 @@ it('renders the stored sale amounts in the admin and the customer order history'
   const adminRecord = await screen.findByRole('row', { name: /Ana/ });
   expect(screen.getByRole('columnheader', { name: 'Cliente' })).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: 'Total' })).toBeTruthy();
-  expect(within(adminRecord).getByRole('cell', { name: 'Ana' })).toBeTruthy();
+  expect(within(adminRecord).getByRole('rowheader', { name: 'Ana' })).toBeTruthy();
   expect(within(adminRecord).getByRole('cell', { name: 'Bs 29,00' })).toBeTruthy();
   expect(within(adminRecord).getByText('Completada')).toBeTruthy();
-  expect(within(adminRecord).getByText(/Abrigo · 1 × Bs 20,00 − Bs 1,00/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Nueva venta' }).getAttribute('href')).toBe(
     '/admin/checkout',
   );
+  fireEvent.click(within(adminRecord).getByRole('button', { name: 'Ver más' }));
+  const detail = within(screen.getByRole('dialog', { name: 'Venta · Ana' }));
+  expect(detail.getByText('Abrigo')).toBeTruthy();
+  expect(detail.getByText('1 × Bs 20,00 − Bs 1,00')).toBeTruthy();
+  expect(detail.getByText('Bs 19,00')).toBeTruthy();
   unmount();
   render(<QuotationList />);
   const order = await screen.findByRole('article');
-  await waitFor(() => expect(order.textContent).toContain('Bs 29,00 · Anulada'));
-  expect(within(order).getByText('Venta · order')).toBeTruthy();
-  expect(within(order).getByText(/Bolso · 1 × Bs 10,00 = Bs 10,00/)).toBeTruthy();
+  expect(within(order).getByText('Total Bs 29,00')).toBeTruthy();
+  expect(within(order).getByText('Anulada')).toBeTruthy();
+  fireEvent.click(within(order).getByRole('button', { name: 'Ver detalle' }));
+  const receipt = within(screen.getByRole('dialog', { name: 'Venta #ORDER' }));
+  expect(receipt.getByText('Esta venta fue anulada.')).toBeTruthy();
+  expect(receipt.getByText('Bolso')).toBeTruthy();
+  expect(receipt.getByText('1 × Bs 10,00')).toBeTruthy();
+  expect(receipt.getByText('Bs 29,00')).toBeTruthy();
+});
+
+it('keeps a single sale total next to the mobile confirmation', () => {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query) =>
+      ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as never,
+  );
+  render(<CheckoutPage />);
+  const summary = screen.getByRole('complementary', { name: 'Resumen de venta' });
+  expect(within(summary).getAllByText('Total', { exact: true })).toHaveLength(1);
+  const confirmation = within(summary).getByRole('button', { name: 'Confirmar venta' });
+  expect(confirmation.parentElement?.textContent).toContain('Bs 0,00');
 });

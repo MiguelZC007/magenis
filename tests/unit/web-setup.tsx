@@ -1,6 +1,6 @@
+import { cleanup } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
 import messages from '../../apps/web/messages/es.json';
 
 const routing = vi.hoisted(() => ({
@@ -45,9 +45,17 @@ vi.mock('@/i18n/navigation', () => ({
   usePathname: () => routing.pathname,
   redirect: vi.fn(),
 }));
+function subscribeToSearch(listener: () => void) {
+  window.addEventListener('popstate', listener);
+  return () => window.removeEventListener('popstate', listener);
+}
+const currentSearch = () => window.location.search;
 vi.mock('next/navigation', () => ({
   usePathname: () => routing.pathname,
-  useSearchParams: () => routing.params,
+  useSearchParams: () => {
+    const search = React.useSyncExternalStore(subscribeToSearch, currentSearch);
+    return search ? new URLSearchParams(search) : routing.params;
+  },
   notFound: () => {
     throw new Error('NOT_FOUND');
   },
@@ -60,7 +68,12 @@ vi.mock('next/image', () => ({
 vi.mock('@mui/material-nextjs/v16-appRouter', () => ({
   AppRouterCacheProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-beforeEach(() =>
+beforeEach(() => {
+  const replaceState = window.history.replaceState.bind(window.history);
+  vi.spyOn(window.history, 'replaceState').mockImplementation((...args) => {
+    replaceState(...args);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -73,8 +86,8 @@ beforeEach(() =>
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     })),
-  }),
-);
+  });
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -83,6 +96,7 @@ afterEach(() => {
   routing.pathname = '/products';
   routing.params = new URLSearchParams();
   serverLocale.value = 'es';
+  window.history.replaceState(null, '', '/');
   localStorage.clear();
 });
 

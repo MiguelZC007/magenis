@@ -1,28 +1,32 @@
 'use client';
-import { useState } from 'react';
-import Button from '@mui/material/Button';
-import { useLocale, useTranslations } from 'next-intl';
 import {
-  API_ENDPOINTS,
   type AdminRow,
+  API_ENDPOINTS,
   type ProductOrigins,
   type QuoteView,
 } from '@magenis/api-contract';
-import { authenticated } from '@/lib/api/session';
+import Button from '@mui/material/Button';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Feedback } from '@/components/feedback';
-import { SaleBreakdown } from '@/components/sale-breakdown';
+import { Receipt } from '@/components/receipt';
+import { TableAction } from '@/components/record-dialog';
 import { Link } from '@/i18n/navigation';
+import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
-import { Editor, editorAction } from './editor';
 import {
   AdminFilters,
   AdminListStatus,
+  AdminLoadError,
   AdminPageControls,
-  useAdminPage,
   useCatalogOptions,
+  useRouteAdminPage,
 } from './admin-list';
+import { AdminDialog, AdminHeading, AdminStatus, AdminTable } from './admin-ui';
+import { Editor, editorAction, editorTitle } from './editor';
+import { ProductDetails } from './record-details';
 import type { Section } from './sections';
-import { StockAllocationDialog, loadOriginChoices, type OriginChoice } from './stock-selection';
+import { loadOriginChoices, type OriginChoice, StockAllocationDialog } from './stock-selection';
 
 const lists = {
   categories: API_ENDPOINTS.catalog.categories.page,
@@ -42,9 +46,15 @@ export function AdminQuotations() {
   const t = useTranslations();
   const locale = useLocale();
   const date = dateFormatter(locale);
-  const list = useAdminPage<QuoteView>(API_ENDPOINTS.quotations.page);
+  const list = useRouteAdminPage<QuoteView>(API_ENDPOINTS.quotations.page, [
+    'q',
+    'status',
+    'from',
+    'to',
+  ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [rejecting, setRejecting] = useState<QuoteView>();
   const statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
   const [selection, setSelection] = useState<{ id: string; choices: OriginChoice[] }>();
   async function decide(
@@ -61,6 +71,7 @@ export function AdminQuotations() {
         body: lines ? { lines } : undefined,
       });
       list.refresh();
+      if (action === 'reject') setRejecting(undefined);
     } catch (cause) {
       setError(cause);
     } finally {
@@ -85,8 +96,30 @@ export function AdminQuotations() {
     }
   }
   return (
-    <section className="panel">
-      <h1>{t('panel.quotations')}</h1>
+    <section className="admin-page">
+      <AdminHeading title={t('panel.quotations')} />
+      {rejecting && (
+        <AdminDialog
+          title={t('panel.reject')}
+          action={t('panel.reject')}
+          close={() => {
+            setRejecting(undefined);
+            setError(undefined);
+          }}
+          submit={(event) => {
+            event.preventDefault();
+            void decide(rejecting.id, 'reject');
+          }}
+          destructive
+          busy={busy}
+        >
+          <strong>
+            {rejecting.customerName} · {money(rejecting.total, locale)}
+          </strong>
+          <p>{t('adminUi.rejectEffect')}</p>
+          {!!error && <Feedback error={error} />}
+        </AdminDialog>
+      )}
       {selection && (
         <StockAllocationDialog
           choices={selection.choices}
@@ -108,47 +141,70 @@ export function AdminQuotations() {
           { name: 'to', label: t('adminTable.to'), type: 'date' },
         ]}
       />
-      {!!error && <Feedback error={error} />}
+      {!!error && !rejecting && <Feedback error={error} />}
       <AdminListStatus {...list} />
       {!!list.data?.items.length && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('adminTable.customer')}</th>
-                <th scope="col">{t('panel.details')}</th>
-                <th scope="col">{t('adminTable.date')}</th>
-                <th scope="col">{t('panel.status')}</th>
-                <th scope="col">{t('adminTable.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.customerName}</td>
-                  <td>
-                    {row.lines.map((line) => line.quantity + ' × ' + line.name).join(', ')} ·{' '}
-                    {money(row.total, locale)}
-                  </td>
-                  <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>
-                  <td>{t('states.' + row.status)}</td>
-                  <td>
-                    {row.status === 'PENDING' && (
-                      <div className="actions">
-                        <Button variant="contained" disabled={busy} onClick={() => prepare(row)}>
-                          {t('panel.approve')}
-                        </Button>
-                        <Button disabled={busy} onClick={() => decide(row.id, 'reject')}>
-                          {t('panel.reject')}
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminTable
+          rows={list.data.items}
+          rowKey={({ id }) => id}
+          title={(row) => `${t('orders.quote')} · ${row.customerName}`}
+          receipt
+          details={(row) => (
+            <Receipt
+              order={row}
+              date={date}
+              status={
+                <AdminStatus tone={statusTone(row.status)}>{t('states.' + row.status)}</AdminStatus>
+              }
+            />
+          )}
+          actions={(row) =>
+            row.status === 'PENDING' && (
+              <>
+                <TableAction
+                  icon="approve"
+                  label={t('panel.approve')}
+                  disabled={busy}
+                  onClick={() => prepare(row)}
+                />
+                <TableAction
+                  icon="reject"
+                  label={t('panel.reject')}
+                  disabled={busy}
+                  onClick={() => {
+                    setError(undefined);
+                    setRejecting(row);
+                  }}
+                />
+              </>
+            )
+          }
+          columns={[
+            { heading: t('adminTable.customer'), renderCell: (row) => row.customerName },
+            {
+              heading: t('checkout.total'),
+              kind: 'number',
+              renderCell: (row) => money(row.total, locale),
+            },
+            {
+              heading: t('adminTable.date'),
+              renderCell: (row) => row.createdAt && date.format(new Date(row.createdAt)),
+            },
+            {
+              heading: t('panel.status'),
+              kind: 'status',
+              renderCell: (row) => (
+                <AdminStatus tone={statusTone(row.status)}>{t('states.' + row.status)}</AdminStatus>
+              ),
+            },
+            {
+              heading: t('adminUi.items'),
+              kind: 'detail',
+              renderCell: (row) =>
+                row.lines.map(({ quantity, name }) => quantity + ' × ' + name).join(', '),
+            },
+          ]}
+        />
       )}
       <AdminPageControls {...list} />
     </section>
@@ -163,12 +219,28 @@ export function Panel({ section }: Readonly<{ section: Section }>) {
   );
 }
 
+const recordFilters = {
+  categories: ['q', 'state', 'hasSubcategories'],
+  subcategories: ['q', 'state', 'category', 'general'],
+  products: ['q', 'state', 'category', 'subcategory', 'availability'],
+  inventory: ['q', 'category', 'stock'],
+  administrators: ['q', 'state'],
+  customers: ['q', 'state'],
+  sales: ['q', 'status', 'from', 'to'],
+} as const;
+
+function statusTone(state: string) {
+  if (['REJECTED', 'CANCELLED'].includes(state)) return 'negative';
+  if (['PENDING', 'IN_QUOTATION'].includes(state)) return 'attention';
+  if (['AVAILABLE', 'ACTIVE', 'APPROVED'].includes(state)) return 'positive';
+}
+
 function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'> }>) {
   const t = useTranslations();
   const locale = useLocale();
   const date = dateFormatter(locale);
   const isSales = section === 'sales';
-  const list = useAdminPage<AdminRow>(lists[section]);
+  const list = useRouteAdminPage<AdminRow>(lists[section], recordFilters[section]);
   const catalog = useCatalogOptions(['products', 'inventory', 'subcategories'].includes(section));
   const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null);
   const states = [
@@ -252,78 +324,150 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
     administrators: t('adminTable.administratorSearch'),
   };
   const label = searchLabels[section as keyof typeof searchLabels] ?? t('editor.filter');
+  const create = ['products', 'categories', 'subcategories', 'administrators'].includes(section);
+  const names = {
+    categories: t('adminUi.category'),
+    subcategories: t('adminUi.subcategory'),
+    products: t('adminUi.product'),
+    inventory: t('adminUi.product'),
+    customers: t('adminTable.customer'),
+    administrators: t('adminUi.administrator'),
+    sales: t('adminTable.customer'),
+  };
+  const detail = {
+    categories: t('panel.subcategories'),
+    subcategories: t('panel.categories'),
+    products: t('adminTable.category'),
+    inventory: t('adminTable.category'),
+    customers: t('adminUi.phone'),
+    administrators: t('auth.email'),
+    sales: t('adminUi.items'),
+  };
+  const amount = (row: AdminRow) => {
+    if (row.amount === undefined) return '—';
+    if (row.offerPrice !== undefined)
+      return (
+        <span className="money">
+          <del>{money(row.amount, locale)}</del>
+          {money(row.offerPrice, locale)}
+        </span>
+      );
+    return money(row.amount, locale);
+  };
+  const status = (row: AdminRow) =>
+    row.state ? (
+      <AdminStatus tone={statusTone(row.state)}>
+        {t(
+          row.manualSale && row.state === 'APPROVED' ? 'checkout.completed' : 'states.' + row.state,
+        )}
+      </AdminStatus>
+    ) : null;
+
   return (
-    <section className="panel">
-      <h1>{t('panel.' + section)}</h1>
-      <div className="admin-list-toolbar">
-        <AdminFilters
-          {...list}
-          fields={[{ name: 'q', label, type: 'search' }, ...fields[section]]}
-        />
-        {['products', 'categories', 'subcategories', 'administrators'].includes(section) && (
-          <Button variant="contained" onClick={() => setEditor({ row: null })}>
-            {t('editor.create')}
-          </Button>
-        )}
-        {isSales && (
-          <Button component={Link} href="/admin/checkout" variant="contained">
-            {t('checkout.newSale')}
-          </Button>
-        )}
-      </div>
-      {!!catalog.error && <Feedback error={catalog.error} />}
+    <section className="admin-page">
+      <AdminHeading
+        title={t('panel.' + section)}
+        action={
+          isSales ? (
+            <Button component={Link} href="/admin/checkout" variant="contained">
+              {t('checkout.newSale')}
+            </Button>
+          ) : (
+            create && (
+              <Button variant="contained" onClick={() => setEditor({ row: null })}>
+                {t(editorTitle(section, false))}
+              </Button>
+            )
+          )
+        }
+      />
+      <AdminFilters {...list} fields={[{ name: 'q', label, type: 'search' }, ...fields[section]]} />
+      {!!catalog.error && <AdminLoadError error={catalog.error} retry={catalog.refresh} />}
       <AdminListStatus {...list} />
       {!!list.data?.items.length && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t(isSales ? 'adminTable.customer' : 'panel.record')}</th>
-                {isSales && (
-                  <th scope="col" className="sales-total">
-                    {t('checkout.total')}
-                  </th>
-                )}
-                <th scope="col">{t('panel.details')}</th>
-                {isSales && <th scope="col">{t('adminTable.date')}</th>}
-                <th scope="col">{t('panel.status')}</th>
-                <th scope="col">{t('adminTable.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.items.map((row) => {
-                const amount = row.amount === undefined ? undefined : money(row.amount, locale);
-                return (
-                  <tr key={row.id}>
-                    <td>{row.name}</td>
-                    {isSales && <td className="money sales-total">{amount}</td>}
-                    <td>
-                      {row.detail} {!isSales && amount}{' '}
-                      {row.stock !== undefined && t('cart.stock', { count: row.stock })}
-                      {row.manualSale && <SaleBreakdown sale={row.manualSale} />}
-                    </td>
-                    {isSales && <td>{row.createdAt && date.format(new Date(row.createdAt))}</td>}
-                    <td>
-                      {row.state &&
-                        t(
-                          row.manualSale && row.state === 'APPROVED'
-                            ? 'checkout.completed'
-                            : 'states.' + row.state,
-                        )}
-                    </td>
-                    <td>
-                      {row.state !== 'CANCELLED' && (
-                        <Button onClick={() => setEditor({ row })}>
-                          {t(editorAction(section))}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <AdminTable
+          rows={list.data.items}
+          rowKey={({ id }) => id}
+          title={(row) => `${isSales ? t('orders.sale') : names[section]} · ${row.name}`}
+          receipt={isSales}
+          details={(row) => {
+            if (isSales) return <Receipt order={row} date={date} status={status(row)} />;
+            if (section === 'products' || section === 'inventory') {
+              return (
+                <ProductDetails
+                  row={row}
+                  subcategories={catalog.data.subcategories}
+                  inventory={section === 'inventory'}
+                />
+              );
+            }
+          }}
+          actions={(row) =>
+            row.state !== 'CANCELLED' && (
+              <TableAction
+                icon={isSales ? 'void' : section === 'inventory' ? 'adjust' : 'edit'}
+                label={t(editorAction(section))}
+                onClick={() => setEditor({ row })}
+              />
+            )
+          }
+          columns={[
+            { heading: names[section], renderCell: (row) => row.name },
+            ...(isSales
+              ? [
+                  { heading: t('checkout.total'), kind: 'number' as const, renderCell: amount },
+                  {
+                    heading: t('adminTable.date'),
+                    renderCell: (row: AdminRow) =>
+                      row.createdAt && date.format(new Date(row.createdAt)),
+                  },
+                ]
+              : []),
+            ...(section === 'inventory'
+              ? [
+                  {
+                    heading: t('adminTable.stock'),
+                    kind: 'number' as const,
+                    renderCell: (row: AdminRow) => row.stock ?? '—',
+                  },
+                ]
+              : []),
+            {
+              heading: detail[section],
+              kind: 'detail',
+              renderCell: (row) =>
+                row.detail || (section === 'subcategories' ? t('adminTable.general') : '—'),
+            },
+            ...(section === 'products'
+              ? [
+                  { heading: t('editor.price'), kind: 'number' as const, renderCell: amount },
+                  {
+                    heading: t('adminTable.stock'),
+                    kind: 'number' as const,
+                    renderCell: (row: AdminRow) => row.stock ?? '—',
+                  },
+                  {
+                    heading: t('adminTable.publication'),
+                    kind: 'status' as const,
+                    renderCell: (row: AdminRow) => (
+                      <AdminStatus tone={row.active ? 'positive' : undefined}>
+                        {t(row.active ? 'adminUi.published' : 'adminUi.unpublished')}
+                      </AdminStatus>
+                    ),
+                  },
+                ]
+              : []),
+            {
+              heading: t(
+                section === 'products' || section === 'inventory'
+                  ? 'adminTable.availability'
+                  : 'panel.status',
+              ),
+              kind: 'status',
+              renderCell: status,
+            },
+          ]}
+        />
       )}
       <AdminPageControls {...list} />
       {editor && (

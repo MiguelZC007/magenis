@@ -6,9 +6,11 @@ import { BusinessError } from '../../../shared/business-error.js';
 import type {
   CatalogEditor,
   CategoryCommand,
-  SubcategoryCommand,
   ProductCommand,
+  SubcategoryCommand,
 } from '../../application/ports/catalog-editor.js';
+import { validOffer } from '../../domain/pricing.js';
+
 const slug = (name: string) =>
   name
     .normalize('NFD')
@@ -75,8 +77,12 @@ export class PrismaCatalogEditor implements CatalogEditor {
   product(input: ProductCommand) {
     return serialTransaction(this.db, async (tx) => {
       const previous = input.id
-        ? await tx.product.findUniqueOrThrow({ where: { id: input.id } })
+        ? await tx.product.findUniqueOrThrow({
+            where: { id: input.id },
+            include: { discount: true },
+          })
         : null;
+      if (previous?.discount) validOffer(input.price, previous.discount);
       const stock = previous?.stock ?? input.initialStock ?? 1;
       if (input.active && (!previous || stock > 0 || !previous.active)) {
         const category = await tx.category.findFirst({

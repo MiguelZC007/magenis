@@ -1,16 +1,16 @@
-import { getLocale, getTranslations } from 'next-intl/server';
 import {
   API_ENDPOINTS,
-  parseCatalogSort,
-  type ProductPage,
   type CategoryPreview,
+  type ProductPage,
+  parseCatalogSort,
 } from '@magenis/api-contract';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { localizedPath } from '@/i18n/routing';
+import { request } from '@/lib/api/request';
 import { catalogHref } from './catalog-href';
 import { CategoryFilters } from './category-filters';
-import { InfiniteProducts } from './infinite-products';
 import { CategoryHero } from './category-hero';
-import { request } from '@/lib/api/request';
-import { localizedPath } from '@/i18n/routing';
+import { InfiniteProducts } from './infinite-products';
 
 export async function Catalog({
   search,
@@ -18,19 +18,21 @@ export async function Catalog({
   title,
   sort: requestedSort,
   page = '1',
+  offers = false,
 }: Readonly<{
   search: string;
   category: string;
   title?: string;
   sort?: string;
   page?: string;
+  offers?: boolean;
 }>) {
   const locale = await getLocale(),
     t = await getTranslations('catalog');
   const sort = parseCatalogSort(requestedSort);
   const [products, categories] = await Promise.all([
     request<ProductPage>(API_ENDPOINTS.catalog.products.list, {
-      query: { q: search, category, sort, page, pageSize: '20' },
+      query: { q: search, category, sort, page, pageSize: '20', ...(offers && { offers: '1' }) },
     }),
     request<CategoryPreview[]>(API_ENDPOINTS.catalog.categories.previews),
   ]);
@@ -44,7 +46,7 @@ export async function Catalog({
           .filter((item) => item.products.length > 0)
           .map((item) => ({
             ...item,
-            href: catalogHref(item.slug, search, sort),
+            href: catalogHref(item.slug, search, sort, 1, offers),
           }))}
       />
       <div className="catalog-results" id="catalog-results">
@@ -64,6 +66,7 @@ export async function Catalog({
             />
             {sort !== 'name' && <input type="hidden" name="sort" value={sort} />}
             {category && <input type="hidden" name="category" value={category} />}
+            {offers && <input type="hidden" name="offers" value="1" />}
             <button type="submit" aria-label={t('searchAction')} title={t('searchAction')}>
               <svg
                 aria-hidden="true"
@@ -80,6 +83,7 @@ export async function Catalog({
             </button>
           </form>
           <CategoryFilters
+            offers={offers}
             key={category}
             selected={category}
             search={search}
@@ -89,7 +93,8 @@ export async function Catalog({
         </aside>
         <div className="catalog-list">
           <InfiniteProducts
-            key={JSON.stringify([search, category, sort, page])}
+            key={JSON.stringify([search, category, sort, page, offers])}
+            offers={offers}
             initial={products}
             search={search}
             category={category}

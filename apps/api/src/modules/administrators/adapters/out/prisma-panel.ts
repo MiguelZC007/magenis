@@ -1,20 +1,20 @@
-import type { CatalogListQuery, PanelReader } from '../../application/ports/panel-reader.js';
 import type { AdminRow } from '@magenis/api-contract';
 import type { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
-import { publicProduct } from '../../../catalog/domain/product.js';
 import { categoryFields } from '../../../catalog/adapters/out/prisma-catalog.js';
+import { publicProduct } from '../../../catalog/domain/product.js';
 import { manualSaleDetails } from '../../../sales/adapters/out/manual-sale-details.js';
-
 import {
   adminPage,
+  type CommerceListQuery,
   commerceDates,
   nameSearch,
   pageOffset,
-  type CommerceListQuery,
 } from '../../../shared/admin-pagination.js';
+import type { CatalogListQuery, PanelReader } from '../../application/ports/panel-reader.js';
 
 const productInclude = {
+  discount: true,
   category: { select: categoryFields },
   subcategories: { select: { id: true } },
 } as const;
@@ -26,11 +26,13 @@ const saleInclude = {
 } as const;
 
 function productRow(row: Prisma.ProductGetPayload<{ include: typeof productInclude }>): AdminRow {
+  const product = publicProduct(row);
   return {
     id: row.id,
     name: row.name,
     detail: row.category.name,
     amount: row.price,
+    ...(product.discount && { offerPrice: product.price }),
     cost: row.cost,
     image: row.image,
     additionalImages: row.additionalImages,
@@ -40,7 +42,7 @@ function productRow(row: Prisma.ProductGetPayload<{ include: typeof productInclu
     linkedIds: row.subcategories.map((sub) => sub.id),
     description: row.description,
     stock: row.stock,
-    state: publicProduct(row).state,
+    state: product.state,
   };
 }
 function categoryRow(
@@ -95,7 +97,17 @@ function saleRow({
     amount:
       manualSale?.total ??
       quotation.lines.reduce((sum, line) => sum + line.quantity * line.price, 0),
-    ...(manualSale && { manualSale }),
+    ...(manualSale
+      ? { manualSale }
+      : {
+          lines: quotation.lines.map(({ productId, name, quantity, price, originalPrice }) => ({
+            productId,
+            name,
+            quantity,
+            price,
+            ...(originalPrice != null && { originalPrice }),
+          })),
+        }),
   };
 }
 
@@ -225,10 +237,16 @@ export class PrismaPanel implements PanelReader {
 
   async accountPage(role: 'CUSTOMER' | 'ADMIN', query: CatalogListQuery) {
     const term = nameSearch(query.q);
+    const phone = query.q?.replace(/[\s().-]/g, '');
     const where: Prisma.AccountWhereInput = {
       role,
       enabled: published(query.state),
-      OR: term ? [{ name: term }, role === 'ADMIN' ? { email: term } : { phone: term }] : undefined,
+      OR: term
+        ? [
+            { name: term },
+            role === 'ADMIN' ? { email: term } : { phone: nameSearch(phone) ?? term },
+          ]
+        : undefined,
     };
     const [total, rows] = await this.db.$transaction(
       [

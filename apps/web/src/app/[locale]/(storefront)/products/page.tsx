@@ -1,5 +1,5 @@
-import { TrackStorePage } from '@/features/analytics/track-store-page';
 import { getTranslations } from 'next-intl/server';
+import { TrackStorePage } from '@/features/analytics/track-store-page';
 import { Catalog } from '@/features/catalog/catalog';
 import { languageAlternates, paginatedPath } from '@/lib/seo';
 export async function generateMetadata({
@@ -18,13 +18,25 @@ export async function generateMetadata({
 export default async function Products({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; category?: string; sort?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    sort?: string;
+    page?: string;
+    offers?: string;
+  }>;
 }>) {
-  const { q, category, sort, page } = await searchParams;
+  const { q, category, sort, page, offers } = await searchParams;
   return (
     <>
       <TrackStorePage page="catalog" />
-      <Catalog page={page} sort={sort} search={q ?? ''} category={category ?? ''} />
+      <Catalog
+        offers={offers === '1'}
+        page={page}
+        sort={sort}
+        search={q ?? ''}
+        category={category ?? ''}
+      />
     </>
   );
 }

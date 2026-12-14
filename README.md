@@ -84,7 +84,10 @@ Las pruebas de contrato, unitarias y de integración guardan resultados correcto
 
 ### Playwright manual
 
-Con PostgreSQL y MinIO locales activos, configura `TEST_DATABASE_URL` en `.env`. El administrador de pruebas usa `TEST_ADMIN_PASSWORD` o, si falta, `SEED_ADMIN_PASSWORD`. Playwright migra y prepara la base de pruebas y arranca la web en el puerto 3411 y la API en el 4311.
+Playwright arranca la web en el puerto 3411 y la API en el 4311. El administrador de pruebas usa `TEST_ADMIN_PASSWORD` o, si falta, `SEED_ADMIN_PASSWORD`. La fuente de datos se elige al iniciar la sesión de Playwright:
+
+- **Con `.e2e-seed/` local:** se restaura la misma copia de `snapshot.json` y `media/` en contenedores temporales de PostgreSQL (`postgres:18.6`, puerto 54321) y MinIO (imagen local `docker-personal-minio`, puerto 9012). Se necesita Docker. La copia contiene datos comerciales y clientes ficticios; queda fuera de Git y de las imágenes de despliegue. No se regenera al ejecutar pruebas ni se consulta desarrollo. Para repetir desde el estado inicial en modo UI, cierra y vuelve a abrir Playwright.
+- **Sin esa carpeta o en CI:** se usa la semilla de muestra. Configura `TEST_DATABASE_URL` en `.env` con una base separada y ten PostgreSQL y MinIO activos.
 
 ```bash
 pnpm build
@@ -93,7 +96,7 @@ pnpm test:e2e
 pnpm test:e2e:ui
 ```
 
-Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2E. Usa `pnpm test:e2e` para ejecutar solo esa suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Desde la terminal puedes abrir el último informe con `pnpm exec playwright show-report`. Las capturas y trazas de fallos quedan en `test-results/`.
+Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2E. Usa `pnpm test:e2e` para ejecutar solo esa suite en la terminal o `pnpm test:e2e:ui` para seleccionar y depurar escenarios desde Playwright. Para repetir un flujo, usa `pnpm test:e2e tests/e2e/inventory.spec.ts --repeat-each=3`. Abre el último informe con `pnpm test:e2e:report`. Las capturas y trazas de fallos quedan en `test-results/`.
 
 | Área                           | Flujos verificados                                                                                                  | Archivo en `tests/e2e`                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
