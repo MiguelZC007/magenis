@@ -17,6 +17,7 @@ const sizes = [10, 25, 50];
 type ListOptions = {
   searchOnly?: boolean;
   period?: string;
+  scopeFilters?: Record<string, string>;
   updatedAt?: string;
   initialFilters?: Record<string, string>;
   route?: {
@@ -59,6 +60,7 @@ export function useAdminPage<T>(
   endpoint: Endpoint,
   {
     period,
+    scopeFilters,
     updatedAt,
     initialFilters = noFilters,
     route,
@@ -72,6 +74,9 @@ export function useAdminPage<T>(
     Object.entries(filters).filter(([, value]) => value.trim() !== ''),
   );
   if (period) query.set('period', period);
+  for (const [key, value] of Object.entries(scopeFilters ?? {})) {
+    if (value) query.set(key, value);
+  }
   const scope = query.toString();
   const enabled = !searchOnly || query.has('q');
   const [position, setPosition] = useState({ page: 1, scope });

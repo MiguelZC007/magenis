@@ -1,10 +1,11 @@
+import { API_ENDPOINTS, API_PREFIX, type Principal } from '@magenis/api-contract';
 import { Body, Controller, Inject, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { API_ENDPOINTS, API_PREFIX, type Principal } from '@magenis/api-contract';
-import { HttpEndpoint, CurrentUser } from '../../../../../infrastructure/http/endpoint.js';
+import { CurrentUser, HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
 import { AuthService } from '../../../application/auth-service.js';
 import { TokenService } from '../../out/token-service.js';
 import { AdminCredentials, CustomerCredentials, Registration } from './auth.dto.js';
+
 const routes = API_ENDPOINTS.auth;
 const COOKIE = 'magenis_refresh';
 const cookieOptions = {
@@ -13,6 +14,7 @@ const cookieOptions = {
   path: API_PREFIX + '/auth',
   secure: process.env.NODE_ENV === 'production',
 };
+const activityCookie = { ...cookieOptions, path: API_PREFIX + '/analytics' };
 @Controller()
 export class AuthController {
   constructor(
@@ -24,6 +26,11 @@ export class AuthController {
     { refreshToken, ...result }: Awaited<ReturnType<TokenService['issue']>>,
   ) {
     reply.setCookie(COOKIE, refreshToken, { ...cookieOptions, maxAge: 14 * 86400 });
+    if (result.user.role === 'ADMIN') {
+      reply.setCookie('magenis_admin_activity', '1', { ...activityCookie, maxAge: 14 * 86400 });
+    } else {
+      reply.clearCookie('magenis_admin_activity', activityCookie);
+    }
     return result;
   }
   @HttpEndpoint(routes.register, 'PUBLIC')
@@ -60,6 +67,7 @@ export class AuthController {
   async signOut(@Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     await this.tokens.revoke(req.cookies[COOKIE] ?? '');
     reply.clearCookie(COOKIE, cookieOptions);
+    reply.clearCookie('magenis_admin_activity', activityCookie);
     return { ok: true };
   }
 }

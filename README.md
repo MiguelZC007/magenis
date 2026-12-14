@@ -106,7 +106,20 @@ Con esos prerrequisitos listos, `pnpm quality:full` ejecuta también la suite E2
 | Catálogo del panel             | Filtros, categorías y subcategorías, publicación y retiro de productos con fotos en MinIO                           | `store.spec.ts`, `catalog-admin.spec.ts`                     |
 | Caja y ventas                  | Registro de ventas con cliente, precio y descuentos, vista móvil, reparto por lote y anulación                      | `cashier.spec.ts`, `inventory.spec.ts`                       |
 | Compras, inventario y reportes | Recepción de lotes, movimientos de stock, recuperación de inversión y gastos filtrados por fecha                    | `purchases.spec.ts`, `inventory.spec.ts`, `expenses.spec.ts` |
-| Estadísticas                   | Recorrido de un visitante visible en el panel                                                                       | `statistics.spec.ts`                                         |
+| Estadísticas                   | Recorridos, filtros, exclusión de pruebas y revisión reversible de un pico de tráfico                               | `statistics.spec.ts`                                         |
+
+## Cómo interpretar las estadísticas
+
+En **Estadísticas** hay cinco pestañas: **Resumen**, **Tráfico**, **Ubicaciones**, **Productos** y **Recorridos**. Al cambiar de pestaña se mantienen el período, el día seleccionado, el tipo de tráfico y el país. Puedes guardar la URL para volver a la misma vista. En celulares, desliza la barra de pestañas para ver las demás.
+
+En **Resumen → 30 días**, las barras moradas muestran los navegadores del filtro y las rayas muestran los que quedaron fuera. Selecciona un día para consultar las horas en Bolivia y revisar los grupos repetitivos. Usa **Todo el tráfico** para contrastar el total original. Las clasificaciones manuales se aplican solo a las visitas del patrón de ese día y se pueden revertir con **Automática**.
+
+- **Depurado** incluye los registros históricos sin clasificar. Una cookie identifica un navegador, no a una persona: otro perfil, el modo privado o borrar las cookies pueden generar otro visitante.
+- **País → Fuera de Bolivia** muestra la actividad de navegadores con ubicación conocida en otros países. Para ver solo uno, elige su nombre. El mapa y los porcentajes mantienen la referencia mundial del período y tipo de tráfico. Un mismo navegador puede figurar en distintos países en días diferentes, pero cuenta una sola vez en el total mundial y una sola vez en el total del exterior.
+- La primera ubicación disponible de cada día se estima en el servidor con [DB-IP City Lite](https://db-ip.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Estadísticas guarda país, región y ciudad cuando están disponibles, sin guardar la IP ni enviarla a servicios de geolocalización. La red móvil o una VPN pueden dar otra ubicación. Las visitas sin datos, incluidas las históricas y las de localhost, no cuentan como extranjeras. Las ciudades corresponden al último día incluido de cada navegador. Mapa simplificado a partir de [Natural Earth](https://www.naturalearthdata.com/).
+- Para hacer pruebas, entra a la tienda con sesión administrativa o pulsa **Excluir este dispositivo** antes de cerrar sesión. Esta última opción marca solo el navegador actual durante un año, salvo que quites la exclusión o borres la cookie. La clasificación interna se aplica al día completo en que se registra actividad de prueba.
+- **Sospechoso** indica señales de automatización, no una identidad confirmada. Además de las herramientas automatizadas, se buscan grupos de al menos 12 navegadores de una sola vista sin actividad posterior, con mayoría de dispositivos desconocidos e intervalos repetitivos. Una vista aislada por sí sola no se descarta.
+- La procedencia muestra el primer canal registrado en el último día incluido de cada navegador. Solo se conserva el canal, no la URL de referencia. La duración media usa las sesiones con más de una marca de tiempo. El embudo cuenta pasos en orden dentro de la misma sesión; las cotizaciones anteriores a esta medición no se pueden reconstruir.
 
 ## Medios de muestra
 

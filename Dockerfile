@@ -32,6 +32,8 @@ RUN pnpm --filter @magenis/api-contract build && pnpm --filter @magenis/web buil
 
 FROM runtime AS api
 ENV NODE_ENV=production
+# Only the internal web gateway and Traefik reach this container.
+ENV ANALYTICS_TRUST_PROXY=1
 ENV API_PORT=4310
 WORKDIR /app
 COPY --from=api-build --chown=node:node /out/api ./
@@ -42,6 +44,7 @@ CMD ["node", "dist/main.js"]
 
 FROM runtime AS web
 ENV NODE_ENV=production
+ENV ANALYTICS_TRUST_PROXY=1
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000

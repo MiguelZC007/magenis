@@ -237,6 +237,12 @@ model AnalyticsVisitorDay {
   visitorId String   @db.Uuid
   device    String
   lastSeen  DateTime @db.Timestamptz(3)
+  traffic   String   @default("unknown")
+  source    String   @default("unknown")
+  review    String?
+  country   String?  @db.VarChar(2)
+  region    String?
+  city      String?
 
   @@id([day, visitorId])
   @@index([lastSeen])

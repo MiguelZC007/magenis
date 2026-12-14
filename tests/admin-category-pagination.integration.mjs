@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
-import { createApp } from '../apps/api/dist/bootstrap.js';
 import { DATABASE } from '../apps/api/dist/app.module.js';
+import { createApp } from '../apps/api/dist/bootstrap.js';
 import { TokenService } from '../apps/api/dist/modules/auth/adapters/out/token-service.js';
 
 before(() => {
@@ -85,6 +85,7 @@ test('administrative catalog, accounts, commerce and statistical ranking use fil
   let admin;
   let customer;
   let category;
+  const visitorId = randomUUID();
   try {
     await app.init();
     const server = app.getHttpAdapter().getInstance();
@@ -233,8 +234,18 @@ test('administrative catalog, accounts, commerce and statistical ranking use fil
     await page('sales/page', { status: 'PENDING' }, 400);
     await page('quotations/page', { from: '2026-02-30' }, 400);
 
-    const visitorId = randomUUID();
     const journeyId = randomUUID();
+    const viewedAt = new Date();
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(viewedAt);
+    await db.analyticsVisitorDay.create({
+      data: {
+        day: new Date(day),
+        visitorId,
+        device: 'desktop',
+        traffic: 'internal',
+        lastSeen: viewedAt,
+      },
+    });
     await db.analyticsView.createMany({
       data: products.map(({ id }) => ({
         id: randomUUID(),
@@ -243,23 +254,33 @@ test('administrative catalog, accounts, commerce and statistical ranking use fil
         page: 'product',
         productId: id,
         reload: false,
-        viewedAt: new Date(),
+        viewedAt,
       })),
     });
-    const ranking = await page('analytics/products', { category: category.id, page: '2' });
+    assert.equal((await page('analytics/products', { category: category.id })).total, 0);
+    const ranking = await page('analytics/products', {
+      category: category.id,
+      page: '2',
+      traffic: 'internal',
+    });
     assert.equal(ranking.total, 23);
     assert.deepEqual(
       ranking.items.map(({ id }) => id),
       products.slice(10, 20).map(({ id }) => id),
     );
     assert.equal(
-      (await page('analytics/products', { q: key + '00', period: '7d' })).items[0].slug,
+      (await page('analytics/products', { q: key + '00', period: '7d', traffic: 'all' })).items[0]
+        .slug,
       null,
     );
-    assert.equal((await page('analytics/products', { q: key + 'missing' })).total, 0);
+    assert.equal(
+      (await page('analytics/products', { q: key + 'missing', traffic: 'all' })).total,
+      0,
+    );
     assert.equal((await page('analytics/summary', { includeProducts: 'no' })).products.length, 0);
     await page('analytics/products', { period: 'invalid' }, 400);
   } finally {
+    await db.analyticsVisitorDay.deleteMany({ where: { visitorId } });
     if (customer) {
       const where = { quotation: { customerId: customer.id } };
       await db.sale.deleteMany({ where });

@@ -16,6 +16,12 @@ En el servidor, `/opt/magenis/compose.yaml` corresponde a `deploy/compose.yaml`.
 
 La configuración de PostgreSQL y MinIO permanece en `/opt/magenis-infra`, con datos persistentes y puertos publicados únicamente en loopback. La API utiliza la base `magenis`, el usuario `magenis_app` y un usuario S3 limitado al bucket privado `magenis-monorepo`. Los contenedores de la aplicación utilizan las redes externas `magenis` y `traefik-public`; no publican puertos adicionales.
 
+### Ubicación de visitas
+
+Las imágenes de producción activan `ANALYTICS_TRUST_PROXY=1` para la topología Traefik → web → API y Traefik → API. Traefik debe añadir el origen de la conexión al final de `X-Forwarded-For`. Solo se reenvía esa última dirección para vistas y actividad. Si se exponen los puertos directamente, configura `ANALYTICS_TRUST_PROXY=0` en ambos servicios. El desarrollo local ignora estas cabeceras por defecto.
+
+La API carga en memoria una copia local de DB-IP City Lite (~120 MiB descomprimida). Para actualizar los datos, cambia la versión de `dbip-city-lite` en la API y el lockfile, verifica las pruebas de geolocalización y reconstruye la imagen. La consulta no necesita una clave ni una conexión a DB-IP.
+
 ## Actualización y recuperación
 
 Antes de actualizar, guarda un respaldo de la base y el valor anterior de `RELEASE`. No ejecutes la semilla de demostración en producción.

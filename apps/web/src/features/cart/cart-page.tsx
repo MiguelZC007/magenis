@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { Feedback } from '@/components/feedback';
 import { EmptyShopping, ShoppingHeader, ShoppingPhoto, unitCount } from '@/components/shopping';
 import { StoreIcon } from '@/components/store-icon';
+import { trackQuotation } from '@/features/analytics/track-store-page';
 import { useRouter } from '@/i18n/navigation';
 import { ApiError, request } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
@@ -161,6 +162,7 @@ export function CartPage() {
     try {
       const cart = loadCart();
       await authenticated(API_ENDPOINTS.quotations.submit, { body: cart });
+      trackQuotation();
       if (loadCart().requestId === cart.requestId) saveCart([]);
       router.push('/my-orders');
     } catch (e) {
