@@ -1,20 +1,25 @@
 // @vitest-environment jsdom
 import './web-setup';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { routing } from './web-setup';
-import { ApiError } from '../../apps/web/src/lib/api/request';
-import { API_ENDPOINTS } from '../../packages/api-contract/src';
+import MyOrders, {
+  metadata as ordersMetadata,
+} from '../../apps/web/src/app/[locale]/(storefront)/(account)/my-orders/page';
+import Cart, {
+  metadata as cartMetadata,
+} from '../../apps/web/src/app/[locale]/(storefront)/cart/page';
+import { AdminAccess } from '../../apps/web/src/features/admin/admin-access';
+import { Editor } from '../../apps/web/src/features/admin/editor';
+import { AdminQuotations, Panel } from '../../apps/web/src/features/admin/panel';
+import { AuthForm } from '../../apps/web/src/features/auth/auth-form';
 import { AddProduct } from '../../apps/web/src/features/cart/add-product';
 import { CartPage } from '../../apps/web/src/features/cart/cart-page';
-import { saveCart, loadCart } from '../../apps/web/src/features/cart/selection';
-import { AdminQuotations } from '../../apps/web/src/features/admin/panel';
+import { loadCart, saveCart } from '../../apps/web/src/features/cart/selection';
 import { QuotationList } from '../../apps/web/src/features/orders/quotation-list';
-import { AuthForm } from '../../apps/web/src/features/auth/auth-form';
-import { Editor } from '../../apps/web/src/features/admin/editor';
-import { Panel } from '../../apps/web/src/features/admin/panel';
-import { AdminAccess } from '../../apps/web/src/features/admin/admin-access';
+import { ApiError } from '../../apps/web/src/lib/api/request';
+import { API_ENDPOINTS } from '../../packages/api-contract/src';
+import { routing } from './web-setup';
 
 const network = vi.hoisted(() => ({ request: vi.fn(), authenticated: vi.fn(), remember: vi.fn() }));
 vi.mock('@/lib/api/request', async (original) => ({
@@ -87,10 +92,57 @@ describe('adding products', () => {
   });
 });
 describe('cart management', () => {
+  it('mantiene el carrito y el historial fuera del índice de buscadores', () => {
+    for (const metadata of [cartMetadata, ordersMetadata]) {
+      expect(metadata.robots).toEqual({ index: false, follow: false });
+    }
+  });
+  it('recalcula el ahorro al cambiar cantidades y excluye la prenda retirada', async () => {
+    const missing = { productId: crypto.randomUUID(), quantity: 1, expectedPrice: 500 };
+    saveCart([{ productId: product.id, quantity: 1, expectedPrice: 100 }, missing]);
+    network.request.mockImplementation(async (_, { body: { items } }) => {
+      const quantity = items[0].quantity;
+      return {
+        lines: [
+          {
+            ...line,
+            slug: 'abrigo',
+            image: '/coat.jpg',
+            originalPrice: 150,
+            quantity,
+            subtotal: 100 * quantity,
+          },
+          { ...missing, availableStock: 0, name: '', issue: 'UNAVAILABLE', subtotal: 0 },
+        ],
+        total: 100 * quantity,
+        canSubmit: false,
+      };
+    });
+    render(<CartPage />);
+    await screen.findByText('Fuera del total');
+    expect(screen.getByRole('link', { name: product.name }).getAttribute('href')).toBe(
+      '/products/abrigo',
+    );
+    expect(screen.getByRole('button', { name: 'Enviar cotización' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Aumentar cantidad de Product$/ }));
+    await screen.findByText('Ahorras Bs 1,00');
+    expect(loadCart().items[1]).toEqual(missing);
+    fireEvent.click(screen.getByRole('button', { name: /Reducir cantidad de Product$/ }));
+    await screen.findByText('Ahorras Bs 0,50');
+    const input = screen.getByRole('spinbutton', { name: /· Product$/ });
+    input.focus();
+    fireEvent.change(input, { target: { value: '2' } });
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    expect(loadCart().items[0]?.quantity).toBe(1);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(loadCart().items[0]?.quantity).toBe(2));
+  });
   it('handles loading and an empty cart', async () => {
     network.request.mockResolvedValue({ lines: [], total: 0, canSubmit: false });
-    render(<CartPage />);
-    await screen.findByRole('link', { name: 'Inicio' });
+    render(<Cart />);
+    await screen.findByRole('link', { name: 'Explorar productos' });
     expect(screen.queryByRole('button', { name: 'Enviar cotización' })).toBeNull();
   });
   it('requires acknowledgment of changed prices, validates quantities and removes items', async () => {
@@ -114,9 +166,11 @@ describe('cart management', () => {
     fireEvent.change(quantity, { target: { value: '1' } });
     fireEvent.blur(quantity);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Quitar' }).hasAttribute('disabled')).toBe(false),
+      expect(screen.getByRole('button', { name: 'Quitar Product' }).hasAttribute('disabled')).toBe(
+        false,
+      ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Product' }));
     await waitFor(() => expect(loadCart().items).toEqual([]));
   });
   it('clears after submission, preserves a concurrently changed cart and routes to orders', async () => {
@@ -157,11 +211,71 @@ describe('cart management', () => {
   });
 });
 describe('orders', () => {
+  it('separa las ventas completadas de las cotizaciones y permite imprimir el comprobante', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const item = {
+      ...line,
+      originalPrice: 150,
+      image: '/coat.jpg',
+      slug: 'abrigo',
+      unitPrice: 100,
+      discountAmount: 10,
+      total: 90,
+    };
+    network.authenticated.mockResolvedValue([
+      quote,
+      {
+        ...quote,
+        id: 'venta',
+        createdAt: '2026-02-04T12:00:00Z',
+        status: 'APPROVED',
+        total: 90,
+        lines: [item],
+        manualSale: { lines: [item], subtotal: 100, discountAmount: 10, total: 90 },
+      },
+    ]);
+    render(<QuotationList />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Completadas' }));
+    expect(screen.queryByText('Cotización #Q')).toBeNull();
+    expect(screen.getByText('Venta #VENTA')).toBeTruthy();
+    expect(screen.getByText(/−Bs 0,10/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('¡Gracias por tu compra!')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Imprimir' }));
+    expect(print).toHaveBeenCalledOnce();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+  it('distingue el historial vacío del acceso como administrador y los fallos de conexión', async () => {
+    network.authenticated
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new ApiError('FORBIDDEN', 403))
+      .mockRejectedValueOnce(new Error('offline'));
+    const first = render(<MyOrders />);
+    await screen.findByText('Todavía no tienes pedidos.');
+    first.unmount();
+    const second = render(<QuotationList />);
+    expect(
+      (await screen.findByRole('link', { name: 'Volver al panel' })).getAttribute('href'),
+    ).toBe('/admin');
+    expect(screen.getByRole('link', { name: 'Ingresar como cliente' }).getAttribute('href')).toBe(
+      '/sign-in',
+    );
+    second.unmount();
+    render(<QuotationList />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
   it('shows customer history and links to login when signed out', async () => {
     network.authenticated.mockResolvedValue([quote]);
     const { unmount } = render(<QuotationList />);
-    await screen.findByText(/Cotización · q/);
-    expect(screen.queryByRole('button')).toBeNull();
+    await screen.findByRole('heading', { name: 'Cotización #Q' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }));
+    const receipt = within(screen.getByRole('dialog', { name: 'Cotización #Q' }));
+    expect(receipt.getByText('Tu cotización está pendiente de aprobación.')).toBeTruthy();
+    expect(receipt.getByRole('button', { name: 'Imprimir' })).toBeTruthy();
     unmount();
     network.authenticated.mockRejectedValue(new ApiError('UNAUTHORIZED', 401));
     render(<QuotationList />);
@@ -177,14 +291,28 @@ describe('orders', () => {
       }),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Rechazar cotización' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Rechazar cotización' }),
+    );
     await waitFor(() =>
       expect(network.authenticated).toHaveBeenCalledWith(API_ENDPOINTS.quotations.reject, {
         params: { quotationId: 'q' },
       }),
     );
+    fireEvent.click(await screen.findByRole('button', { name: 'Rechazar cotización' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      network.authenticated.mock.calls.filter(
+        ([endpoint]) => endpoint === API_ENDPOINTS.quotations.reject,
+      ),
+    ).toHaveLength(1);
     const reject = await screen.findByRole('button', { name: 'Rechazar cotización' });
     network.authenticated.mockRejectedValue(new Error('offline'));
     fireEvent.click(reject);
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Rechazar cotización' }),
+    );
     await screen.findByRole('alert');
   });
   it('handles empty histories and load failures', async () => {
@@ -233,6 +361,19 @@ describe('authentication form', () => {
   });
 });
 describe('administrative access', () => {
+  it.each(['resolved', 'rejected'])(
+    'ignora una sesión tardía al salir del panel: %s',
+    async (result) => {
+      const pending = Promise.withResolvers<{ role: string }>();
+      network.authenticated.mockReturnValueOnce(pending.promise);
+      const view = render(<AdminAccess>Privado</AdminAccess>);
+      view.unmount();
+      if (result === 'resolved') pending.resolve({ role: 'CUSTOMER' });
+      else pending.reject(new ApiError('FORBIDDEN', 403));
+      await pending.promise.catch(() => undefined);
+      expect(routing.replace).not.toHaveBeenCalled();
+    },
+  );
   it('allows enabled admins and redirects customer sessions', async () => {
     network.authenticated.mockResolvedValue({ role: 'ADMIN' });
     const { unmount } = render(
@@ -286,6 +427,83 @@ describe('administrative editor and panels', () => {
   function fill(name: string, value: string) {
     fireEvent.change(document.querySelector('[name="' + name + '"]')!, { target: { value } });
   }
+  it('conserva las asociaciones inactivas del producto existente y oculta las ajenas', async () => {
+    const inactive = { id: 'other', name: 'Archivada', active: false };
+    network.authenticated.mockResolvedValue({
+      categories: [{ id: 'c', name: 'Ropa', active: false }, inactive],
+      subcategories: [{ id: 's', name: 'Invierno', active: false }, inactive],
+    });
+    const saved = vi.fn();
+    render(
+      <Editor
+        section="products"
+        row={{ ...row, stock: undefined }}
+        saved={saved}
+        close={vi.fn()}
+      />,
+    );
+    fireEvent.submit(document.querySelector('form')!);
+    expect(await screen.findByDisplayValue('Ropa')).toBeTruthy();
+    expect(screen.getByDisplayValue('Invierno')).toBeTruthy();
+    expect(screen.queryByText('Archivada')).toBeNull();
+    expect(screen.getByText('Unidades disponibles: 0')).toBeTruthy();
+    expect(network.authenticated).toHaveBeenCalledOnce();
+    fireEvent.submit(document.querySelector('form')!);
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(network.authenticated).toHaveBeenLastCalledWith(API_ENDPOINTS.catalog.products.save, {
+      body: expect.objectContaining({ categoryId: 'c', subcategoryIds: ['s'] }),
+    });
+  });
+  it('bloquea los ajustes sin orígenes y muestra el fallo de inventario', async () => {
+    network.authenticated.mockRejectedValueOnce(new Error('offline'));
+    render(<Editor section="inventory" row={row} saved={vi.fn()} close={vi.fn()} />);
+    await screen.findByRole('alert');
+    fill('quantity', '2');
+    expect(screen.getByRole('button', { name: 'Guardar' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.submit(document.querySelector('form')!);
+    expect(network.authenticated).toHaveBeenCalledOnce();
+  });
+  it('filtra prendas por subcategoría y recupera la oferta al limpiar el filtro', async () => {
+    network.authenticated.mockImplementation(async (endpoint, options) => {
+      if (endpoint === API_ENDPOINTS.catalog.options)
+        return {
+          categories: [{ id: 'c', name: 'Ropa' }],
+          subcategories: [{ id: 's', name: 'Verano' }],
+        };
+      if (options.query.subcategory) return testPage([]);
+      return testPage([{ ...row, active: false, stock: undefined, offerPrice: 80 }]);
+    });
+    render(<Panel section="products" />);
+    await screen.findByText('Despublicada');
+    expect(screen.getByText('Bs 1,00').tagName).toBe('DEL');
+    expect(screen.getByText('Bs 0,80')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    fireEvent.change(screen.getByLabelText('Subcategoría'), { target: { value: 's' } });
+    await screen.findByText('No hay resultados para estos filtros.');
+    expect(window.location.search).toBe('?subcategory=s');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    await screen.findByText('Despublicada');
+    expect(window.location.search).toBe('');
+  });
+  it('conserva el detalle de una venta anulada sin desglose ni importe', async () => {
+    network.authenticated.mockResolvedValue(
+      testPage([
+        {
+          id: 'a',
+          name: 'Ana',
+          createdAt: '2026-05-01T12:00:00Z',
+          state: 'CANCELLED',
+          detail: 'Abrigo × 2',
+        },
+      ]),
+    );
+    render(<Panel section="sales" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+    const detail = within(screen.getByRole('dialog'));
+    expect(detail.getByRole('listitem').textContent).toBe('Abrigo × 2');
+    expect(detail.getByText('Esta venta fue anulada.')).toBeTruthy();
+    expect(detail.getAllByText('—')).toHaveLength(3);
+  });
   it.each([
     'categories',
     'subcategories',
@@ -314,7 +532,8 @@ describe('administrative editor and panels', () => {
     if (section === 'products' || section === 'subcategories')
       await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1));
     if (section === 'inventory') {
-      fill('quantity', '-1');
+      fireEvent.change(screen.getByLabelText('Tipo de ajuste'), { target: { value: 'remove' } });
+      fill('quantity', '1');
       fill('reason', 'Adjustment');
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Guardar' }).hasAttribute('disabled')).toBe(
@@ -345,12 +564,22 @@ describe('administrative editor and panels', () => {
     await screen.findByRole('alert');
   });
   it('rejects a product without a cover', async () => {
+    vi.mocked(window.matchMedia).mockImplementation(
+      (query) =>
+        ({
+          matches: true,
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as never,
+    );
     network.authenticated.mockResolvedValue({
       categories: [{ id: 'c', name: 'C', active: true }],
       subcategories: [],
     });
     const saved = vi.fn();
     render(<Editor section="products" row={null} saved={saved} close={vi.fn()} />);
+    expect(screen.getByRole('dialog').classList.contains('MuiDialog-paperFullScreen')).toBe(true);
     fill('name', 'Product');
     await screen.findAllByRole('option', { name: 'C' });
     fill('category', 'c');
@@ -378,7 +607,7 @@ describe('administrative editor and panels', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear categoría' }));
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

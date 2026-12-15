@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { createApp } from '../apps/api/dist/bootstrap.js';
-import { DATABASE } from '../apps/api/dist/app.module.js';
-import { TokenService } from '../apps/api/dist/modules/auth/adapters/out/token-service.js';
+import { test } from 'bun:test';
+import { createApp } from '../apps/api/src/bootstrap.ts';
+import { DATABASE } from '../apps/api/src/app.module.ts';
+import { TokenService } from '../apps/api/src/modules/auth/adapters/out/token-service.ts';
 
 test('purchases track stock origins and reconcile investment, sold cost and expenses', async () => {
   assert.ok(

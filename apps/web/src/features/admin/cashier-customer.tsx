@@ -1,59 +1,42 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import Button from '@mui/material/Button';
-import { useTranslations } from 'next-intl';
 import { API_ENDPOINTS, type CreateSaleCustomer, type SaleCustomer } from '@magenis/api-contract';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import { useTranslations } from 'next-intl';
+import { type SubmitEvent, useState } from 'react';
 import { Feedback } from '@/components/feedback';
+import { StoreIcon } from '@/components/store-icon';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
+import { AdminDialog } from './admin-ui';
+import { CashierSearch } from './cashier-search';
+import { formValue } from './purchase-dialog';
 
-async function lookup(phone: string) {
-  const result = await authenticated<{ customer: SaleCustomer | null }>(
-    API_ENDPOINTS.customers.lookup,
-    {
-      query: { phone },
-    },
-  );
-  return result.customer;
-}
-
-export function CashierCustomer({
-  customer,
+function NewCustomer({
+  query,
+  close,
   onSelect,
-}: Readonly<{
-  customer: SaleCustomer | null;
-  onSelect: (customer: SaleCustomer | null) => void;
-}>) {
+}: Readonly<{ query: string; close: () => void; onSelect: (customer: SaleCustomer) => void }>) {
   const t = useTranslations();
-  const [phone, setPhone] = useState('');
-  const [missing, setMissing] = useState(false);
+  const isPhone = /^[+\d\s().-]+$/.test(query);
   const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [existing, setExisting] = useState<SaleCustomer | null>(null);
   const [error, setError] = useState<unknown>();
 
-  async function find(event: FormEvent<HTMLFormElement>) {
+  async function create(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
-    setMissing(false);
-    setError(undefined);
-    try {
-      const found = await lookup(phone.trim());
-      if (found) onSelect(found);
-      else setMissing(true);
-    } catch (cause) {
-      setError(cause);
-    } finally {
-      setBusy(false);
+    if (busy) return;
+    if (existing) {
+      onSelect(existing);
+      return;
     }
-  }
-
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
     const form = new FormData(event.currentTarget);
     const body: CreateSaleCustomer = {
-      phone: phone.trim(),
-      name: String(form.get('name') ?? ''),
-      password: String(form.get('password') ?? ''),
+      phone: formValue(form, 'phone'),
+      name: formValue(form, 'name', false),
+      password: formValue(form, 'password', false),
     };
     setBusy(true);
     setError(undefined);
@@ -61,14 +44,16 @@ export function CashierCustomer({
       const created = await authenticated<SaleCustomer>(API_ENDPOINTS.customers.create, {
         body,
       }).catch(async (cause: unknown) => {
-        if (cause instanceof ApiError && cause.code === 'ALREADY_EXISTS') {
-          const existing = await lookup(body.phone);
-          if (existing) return existing;
-        }
-        throw cause;
+        if (!(cause instanceof ApiError && cause.code === 'ALREADY_EXISTS')) throw cause;
+        const { customer } = await authenticated<{ customer: SaleCustomer | null }>(
+          API_ENDPOINTS.customers.lookup,
+          { query: { phone: body.phone } },
+        );
+        if (!customer) throw cause;
+        setExisting(customer);
+        return null;
       });
-      onSelect(created);
-      setMissing(false);
+      if (created) onSelect(created);
     } catch (cause) {
       setError(cause);
     } finally {
@@ -77,66 +62,118 @@ export function CashierCustomer({
   }
 
   return (
-    <section className="cashier-customer" aria-labelledby="cashier-customer-title">
-      <h2 id="cashier-customer-title">{t('adminTable.customer')}</h2>
-      {customer ? (
-        <div className="cashier-customer-selected">
-          <div>
-            <strong>{customer.name}</strong> <span>{customer.phone}</span>
-          </div>
-          <Button onClick={() => onSelect(null)}>{t('checkout.changeCustomer')}</Button>
-        </div>
+    <AdminDialog
+      title={t('checkout.newCustomer')}
+      action={t(existing ? 'checkout.useCustomer' : 'checkout.createCustomer')}
+      submit={create}
+      close={close}
+      busy={busy}
+    >
+      {existing ? (
+        <output>
+          {t('checkout.existingCustomer', { name: existing.name, phone: existing.phone })}
+        </output>
       ) : (
         <>
-          <form className="cashier-inline-form" onSubmit={find}>
+          <label>
+            {t('auth.name')}
+            <input
+              name="name"
+              defaultValue={isPhone ? '' : query}
+              maxLength={100}
+              required
+              disabled={busy}
+            />
+          </label>
+          <label>
+            {t('auth.phone')}
+            <input
+              name="phone"
+              type="tel"
+              defaultValue={isPhone ? query : ''}
+              maxLength={32}
+              required
+              disabled={busy}
+            />
+          </label>
+          <div className="cashier-password">
             <label>
-              {t('auth.phone')}
+              {t('auth.password')}
               <input
-                type="tel"
-                autoComplete="off"
-                maxLength={32}
+                name="password"
+                type={visible ? 'text' : 'password'}
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
                 required
                 disabled={busy}
-                value={phone}
-                onChange={(event) => {
-                  setPhone(event.target.value);
-                  setMissing(false);
-                  setError(undefined);
-                }}
               />
             </label>
-            <Button type="submit" variant="outlined" disabled={busy}>
-              {t('checkout.findCustomer')}
-            </Button>
-          </form>
-          {missing && (
+            <IconButton
+              type="button"
+              aria-label={t(visible ? 'checkout.hidePassword' : 'checkout.showPassword')}
+              onClick={() => setVisible(!visible)}
+            >
+              <StoreIcon name={visible ? 'hide' : 'show'} />
+            </IconButton>
+          </div>
+        </>
+      )}
+      {!!error && <Feedback error={error} />}
+    </AdminDialog>
+  );
+}
+
+export function CashierCustomer({
+  customer,
+  onSelect,
+  disabled,
+}: Readonly<{
+  customer: SaleCustomer | null;
+  onSelect: (customer: SaleCustomer | null) => void;
+  disabled: boolean;
+}>) {
+  const t = useTranslations();
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <section className="cashier-customer" aria-label={t('adminTable.customer')}>
+      {customer ? (
+        <>
+          <div className="cashier-customer-selected">
+            <strong>{customer.name}</strong>
+            <span>{customer.phone}</span>
+          </div>
+          <Button disabled={disabled} onClick={() => onSelect(null)}>
+            {t('checkout.changeCustomer')}
+          </Button>
+        </>
+      ) : (
+        <CashierSearch<SaleCustomer>
+          endpoint={API_ENDPOINTS.customers.page}
+          initialFilters={{ state: 'active' }}
+          label={t('checkout.findCustomer')}
+          empty={t('checkout.customerMissing')}
+          disabled={disabled}
+          toOption={({ id, name, detail }) => (detail ? { id, name, phone: detail } : undefined)}
+          render={({ name, phone }) => (
             <>
-              <p role="status">{t('checkout.customerMissing')}</p>
-              <form className="cashier-inline-form" onSubmit={create}>
-                <label>
-                  {t('auth.name')}
-                  <input name="name" maxLength={100} required disabled={busy} />
-                </label>
-                <label>
-                  {t('auth.password')}
-                  <input
-                    name="password"
-                    type="password"
-                    autoComplete="new-password"
-                    minLength={8}
-                    maxLength={128}
-                    required
-                    disabled={busy}
-                  />
-                </label>
-                <Button type="submit" variant="outlined" disabled={busy}>
-                  {t('checkout.createCustomer')}
-                </Button>
-              </form>
+              <strong>{name}</strong>
+              <span>{phone}</span>
             </>
           )}
-          {!!error && <Feedback error={error} />}
-        </>
+          onSelect={onSelect}
+          onCreate={setDraft}
+        />
+      )}
+      {draft !== null && (
+        <NewCustomer
+          query={draft}
+          close={() => setDraft(null)}
+          onSelect={(created) => {
+            setDraft(null);
+            onSelect(created);
+          }}
+        />
       )}
     </section>
   );

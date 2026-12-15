@@ -51,7 +51,7 @@ export class PrismaStock implements StockAdjustments {
       } else {
         recordedOrigins = origins ?? [{ lotId: null, quantity }];
         const origin = recordedOrigins[0];
-        if (recordedOrigins.length !== 1 || !origin || origin.quantity !== quantity)
+        if (recordedOrigins.length !== 1 || origin?.quantity !== quantity)
           throw new BusinessError('STOCK_ORIGINS_CHANGED');
         await moveUnits(tx, productId, quantity);
         if (origin.lotId) await restockLot(tx, origin.lotId, productId, quantity);

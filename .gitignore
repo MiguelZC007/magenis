@@ -13,4 +13,7 @@ apps/api/src/generated/
 coverage/*
 coverage/
 .test-cache/
+.e2e-seed/
 .playwright-mcp/
+.envrc
+.atl/

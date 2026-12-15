@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import './web-setup';
-import React from 'react';
 import { act, render, waitFor } from '@testing-library/react';
+import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_ENDPOINTS } from '../../packages/api-contract/src';
 import { routing } from './web-setup';
@@ -33,6 +33,29 @@ afterEach(() => {
 });
 
 describe('storefront visit tracking', () => {
+  it.each([
+    ['?utm_source=ig', 'https://example.test/private', 'instagram'],
+    ['?utm_source=fb', '', 'facebook'],
+    ['?utm_source=wa', '', 'whatsapp'],
+    ['?utm_source=unrecognized', '', 'other'],
+    ['', 'https://www.google.com.bo/search?q=private', 'google'],
+    ['', 'https://l.facebook.com/', 'facebook'],
+    ['', 'https://instagram.com/', 'instagram'],
+    ['', 'https://wa.me/1234', 'whatsapp'],
+    ['', 'https://notgoogle.com/', 'other'],
+  ])('sends just the channel for %s from %s', async (query, referrer, source) => {
+    window.history.replaceState(null, '', `/products${query}`);
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+    const { TrackStorePage } = await import(
+      '../../apps/web/src/features/analytics/track-store-page'
+    );
+    render(<TrackStorePage page="catalog" />);
+    await waitFor(() => expect(tracker.request).toHaveBeenCalledTimes(1));
+    const { body } = tracker.request.mock.calls[0]![1];
+    expect(body.source).toBe(source);
+    expect(JSON.stringify(body)).not.toMatch(/https:|utm_source|private/);
+  });
+
   it('uses one tab across navigation and only tracks visible pages and restored history', async () => {
     vi.useFakeTimers();
     sessionStorage.setItem(tabKey, savedTab);
@@ -57,6 +80,7 @@ describe('storefront visit tracking', () => {
           id: expect.any(String),
           tabId: savedTab,
           page: 'catalog',
+          source: 'direct',
           productId: undefined,
           reload: true,
         },
@@ -83,6 +107,7 @@ describe('storefront visit tracking', () => {
           id: expect.any(String),
           tabId: savedTab,
           page: 'product',
+          source: 'direct',
           productId: 'lipstick',
           reload: false,
         },

@@ -154,11 +154,8 @@ function recordSale(
     origins.forEach((origin, originIndex) => {
       const share = shares[originIndex]!;
       const lot = origin.lotLine && lots.get(origin.lotLine.lotId);
-      const cost = lot
-        ? lot.sale(origin.quantity, share, inPeriod)
-        : origin.unitCost === null
-          ? null
-          : origin.unitCost * origin.quantity;
+      const directCost = origin.unitCost === null ? null : origin.unitCost * origin.quantity;
+      const cost = lot ? lot.sale(origin.quantity, share, inPeriod) : directCost;
       if (!inPeriod) return;
       if (lot) featuredLots.add(lot.lot.id);
       totals.sales += share;

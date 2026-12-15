@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
 import { API_ENDPOINTS, type CatalogSort, type ProductPage } from '@magenis/api-contract';
-import { request } from '@/lib/api/request';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { localizedPath } from '@/i18n/routing';
+import { request } from '@/lib/api/request';
 import { catalogHref } from './catalog-href';
 import { ProductGridView } from './product-grid-view';
 
@@ -13,11 +13,13 @@ export function InfiniteProducts({
   search,
   category,
   sort,
+  offers = false,
 }: Readonly<{
   initial: ProductPage;
   search: string;
   category: string;
   sort: CatalogSort;
+  offers?: boolean;
 }>) {
   const locale = useLocale();
   const t = useTranslations('catalog');
@@ -45,6 +47,7 @@ export function InfiniteProducts({
           q: search,
           category,
           sort,
+          ...(offers && { offers: '1' }),
           page: String(pagination.page + 1),
           pageSize: String(pagination.pageSize),
         },
@@ -62,7 +65,7 @@ export function InfiniteProducts({
       if (controller.current === pending) active.current = false;
       if (!pending.signal.aborted) setLoading(false);
     }
-  }, [search, category, sort, pagination.hasMore, pagination.page, pagination.pageSize]);
+  }, [search, category, sort, offers, pagination.hasMore, pagination.page, pagination.pageSize]);
 
   useEffect(() => {
     if (
@@ -107,7 +110,10 @@ export function InfiniteProducts({
         {error && <p role="alert">{t('loadError')}</p>}
         {pagination.hasMore && (
           <a
-            href={localizedPath(locale, catalogHref(category, search, sort, pagination.page + 1))}
+            href={localizedPath(
+              locale,
+              catalogHref(category, search, sort, pagination.page + 1, offers),
+            )}
             className="catalog-load-more"
             aria-disabled={loading}
             onClick={(event) => {
@@ -127,7 +133,9 @@ export function InfiniteProducts({
           </a>
         )}
         {initial.page > 1 && (
-          <a href={localizedPath(locale, catalogHref(category, search, sort))}>{t('firstPage')}</a>
+          <a href={localizedPath(locale, catalogHref(category, search, sort, 1, offers))}>
+            {t('firstPage')}
+          </a>
         )}
       </div>
     </>

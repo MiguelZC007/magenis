@@ -1,5 +1,5 @@
-import { Controller, Inject, Query, Param } from '@nestjs/common';
 import { API_ENDPOINTS, parseCatalogSort } from '@magenis/api-contract';
+import { Controller, Inject, Param, Query } from '@nestjs/common';
 import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
 import { CatalogReader } from '../../../application/ports/catalog-reader.js';
 import { CatalogQuery } from './catalog-query.dto.js';
@@ -14,6 +14,7 @@ export class CatalogController {
       parseCatalogSort(query.sort),
       query.page,
       query.pageSize,
+      query.offers === '1',
     );
   }
   @HttpEndpoint(API_ENDPOINTS.catalog.products.index, 'PUBLIC')

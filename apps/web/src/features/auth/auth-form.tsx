@@ -1,16 +1,22 @@
 'use client';
-import { useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { API_ENDPOINTS, type SignInResult } from '@magenis/api-contract';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import { API_ENDPOINTS, type SignInResult, type Endpoint } from '@magenis/api-contract';
-import { remember } from '@/lib/api/session';
-import { request } from '@/lib/api/request';
-import { Link, useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { Feedback } from '@/components/feedback';
+import { Link, useRouter } from '@/i18n/navigation';
+import { request } from '@/lib/api/request';
+import { remember } from '@/lib/api/session';
+
+const endpoints = {
+  signIn: API_ENDPOINTS.auth.signIn,
+  signUp: API_ENDPOINTS.auth.register,
+  adminSignIn: API_ENDPOINTS.auth.adminSignIn,
+};
 
 export function AuthForm({
   mode,
@@ -19,6 +25,7 @@ export function AuthForm({
   mode: 'signIn' | 'signUp' | 'adminSignIn';
   from?: string;
 }>) {
+  const adminCopy = useTranslations('adminUi');
   const t = useTranslations('auth'),
     router = useRouter(),
     [error, setError] = useState<unknown>(null);
@@ -43,10 +50,9 @@ export function AuthForm({
   }
   let destination = from === 'cart' ? '/cart' : '/my-orders';
   if (admin) destination = '/admin';
-  let endpoint: Endpoint = registering ? API_ENDPOINTS.auth.register : API_ENDPOINTS.auth.signIn;
-  if (admin) endpoint = API_ENDPOINTS.auth.adminSignIn;
+  const endpoint = endpoints[mode];
   return (
-    <section className="narrow">
+    <section className={admin ? 'narrow admin-sign-in' : 'narrow'}>
       <h1>{t(mode)}</h1>
       <form
         noValidate
@@ -94,7 +100,7 @@ export function AuthForm({
           helperText={errors.password?.message}
         />
         <Button type="submit" variant="contained" disabled={isSubmitting}>
-          {t(mode)}
+          {admin ? adminCopy('openAdmin') : t(mode)}
         </Button>
         {!!error && <Feedback error={error} />}
         {!admin && (

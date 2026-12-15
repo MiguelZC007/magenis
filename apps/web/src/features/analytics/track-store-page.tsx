@@ -1,9 +1,15 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import {
+  type AnalyticsPage,
+  type AnalyticsSource,
+  API_ENDPOINTS,
+  type Endpoint,
+} from '@magenis/api-contract';
 import { usePathname } from 'next/navigation';
-import { API_ENDPOINTS, type AnalyticsPage, type Endpoint } from '@magenis/api-contract';
+import { useEffect, useRef } from 'react';
 import { request } from '@/lib/api/request';
+import { campaignSource } from './campaign-source';
 
 const tabKey = 'magenis.analytics.tab';
 let tab: Promise<string> | undefined;
@@ -80,6 +86,30 @@ function send(endpoint: Endpoint, details?: object) {
     });
 }
 
+// Only send a channel, never the referring URL, search terms or campaign identifiers.
+function channel(): AnalyticsSource {
+  const campaign = campaignSource(new URLSearchParams(window.location.search).get('utm_source'));
+  if (campaign) return campaign;
+  if (!document.referrer) return 'direct';
+  const referrer = new URL(document.referrer);
+  if (referrer.origin === window.location.origin) return 'direct';
+  const host = referrer.hostname;
+  if (/(^|\.)google\.(com(\.[a-z]{2})?|[a-z]{2}|co\.[a-z]{2})$/.test(host)) return 'google';
+  if (/(^|\.)(facebook\.com|fb\.com)$/.test(host)) return 'facebook';
+  if (/(^|\.)instagram\.com$/.test(host)) return 'instagram';
+  if (/(^|\.)(whatsapp\.com|wa\.me)$/.test(host)) return 'whatsapp';
+  return 'other';
+}
+
+export function trackQuotation() {
+  if (crypto.randomUUID)
+    send(API_ENDPOINTS.analytics.view, {
+      id: crypto.randomUUID(),
+      page: 'quotation',
+      reload: false,
+    });
+}
+
 export function TrackStorePage({
   page,
   productId,
@@ -101,7 +131,13 @@ export function TrackStorePage({
       ) as PerformanceNavigationTiming[];
       const reload = firstView && navigation?.type === 'reload';
       firstView = false;
-      send(API_ENDPOINTS.analytics.view, { id: crypto.randomUUID(), page, productId, reload });
+      send(API_ENDPOINTS.analytics.view, {
+        id: crypto.randomUUID(),
+        page,
+        productId,
+        reload,
+        source: channel(),
+      });
     }
     function restore(event: PageTransitionEvent) {
       if (!event.persisted) return;

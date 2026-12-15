@@ -14,6 +14,12 @@ export const API_ENDPOINTS = {
     me: route('GET', '/auth/me'),
   },
   catalog: {
+    discounts: {
+      list: route('GET', '/admin/discounts'),
+      save: route('POST', '/admin/discounts'),
+      assign: route('POST', '/admin/discounts/assign'),
+      remove: route('POST', '/admin/discounts/remove'),
+    },
     products: {
       list: route('GET', '/products'),
       index: route('GET', '/catalog/product-index'),
@@ -73,6 +79,8 @@ export const API_ENDPOINTS = {
     view: route('POST', '/analytics/views'),
     summary: route('GET', '/admin/analytics/summary'),
     ranking: route('GET', '/admin/analytics/products'),
+    device: route('POST', '/admin/analytics/device'),
+    review: route('POST', '/admin/analytics/review'),
   },
   cart: { review: route('POST', '/cart/review') },
   quotations: {

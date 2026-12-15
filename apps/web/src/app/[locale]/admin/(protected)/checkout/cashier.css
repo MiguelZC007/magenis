@@ -1,0 +1,385 @@
+.admin-main:has(.cashier) {
+  padding: 16px clamp(12px, 2vw, 32px);
+}
+.cashier .admin-heading {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+.cashier .admin-heading h1 {
+  font-size: 1.75rem;
+}
+.cashier-customer,
+.cashier-customer-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.cashier-customer {
+  flex: 1 1 32rem;
+  justify-content: end;
+}
+.cashier-customer-selected {
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+}
+.cashier-customer .MuiButton-root {
+  min-height: 40px;
+}
+.cashier-customer .cashier-search {
+  flex: 1 1 19rem;
+  max-width: 28rem;
+}
+.cashier-password {
+  position: relative;
+}
+.admin-dialog-fields .cashier-password input[name='password'] {
+  padding-right: 44px;
+}
+.cashier-password .MuiIconButton-root {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+}
+.cashier-search .MuiInputBase-root {
+  background: var(--brand-white);
+  font-size: 0.9375rem;
+  gap: 5px;
+}
+.cashier-search .MuiInputBase-root > svg {
+  color: var(--brand-purple);
+}
+.cashier-search input::placeholder {
+  color: var(--brand-ink);
+  opacity: 0.85;
+}
+.cashier-options.MuiAutocomplete-listbox {
+  max-height: min(38dvh, 320px);
+  padding: 4px 0;
+}
+.cashier-options.MuiAutocomplete-listbox .MuiAutocomplete-option {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cashier-options.MuiAutocomplete-listbox .MuiAutocomplete-option.Mui-focused {
+  background: var(--brand-lavender);
+}
+.cashier-options li > :last-child:not(:only-child) {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  text-align: end;
+}
+.cashier-options del,
+.cashier-options small,
+.cashier-lines small,
+.cashier-lines del {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--brand-ink);
+}
+.cashier-option-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+.cashier-option-action strong {
+  color: var(--brand-purple);
+}
+
+.cashier-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 23vw, 310px);
+  gap: 16px;
+}
+.cashier-items {
+  container: sale / inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.cashier-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.cashier-fields {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.cashier-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.cashier-fields :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 7px;
+  border: 1px solid var(--brand-outline);
+  border-radius: 5px;
+  background: var(--brand-white);
+  color: var(--brand-dark);
+  font: inherit;
+}
+.cashier-fields :is(input, select):disabled {
+  opacity: 0.65;
+}
+.cashier-fields input[aria-invalid='true'] {
+  border-color: var(--brand-error);
+}
+.cashier-empty {
+  text-align: center;
+  margin: 24px 0;
+  color: var(--brand-ink);
+}
+.cashier-lines {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.cashier-lines :is(th, td) {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--brand-border);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.cashier-lines th:first-child {
+  text-align: left;
+  font-weight: 500;
+  padding-left: 10px;
+}
+.cashier-lines thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--brand-surface);
+  color: var(--brand-purple);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.cashier-lines thead th:nth-child(2) {
+  width: 5.5rem;
+}
+.cashier-lines thead th:nth-child(3) {
+  width: 6.5rem;
+}
+.cashier-lines[data-discount] thead th:nth-child(4) {
+  width: 9rem;
+}
+.cashier-lines thead th:nth-last-child(2) {
+  width: 7rem;
+}
+.cashier-lines thead th:last-child {
+  width: 3rem;
+}
+.cashier-lines label span {
+  display: none;
+}
+.cashier-lines input {
+  text-align: right;
+}
+.cashier-lines input:focus-visible {
+  outline: 2px solid var(--brand-purple);
+  outline-offset: 0;
+}
+.cashier-lines input[readonly] {
+  background: var(--brand-surface);
+}
+.cashier-lines .error {
+  margin: 4px 0 0;
+}
+.cashier-discount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px;
+  gap: 4px;
+  align-items: end;
+}
+.cashier-summary {
+  align-self: start;
+  padding: 16px;
+  border: 1px solid var(--brand-border);
+  border-top: 3px solid var(--brand-lilac);
+  background: var(--brand-surface);
+  overflow-wrap: anywhere;
+}
+.cashier .cashier-summary h2 {
+  font-size: 1.125rem;
+  margin: 0 0 12px;
+}
+.cashier-receipt {
+  max-width: 420px;
+}
+.cashier-discount-mode .cashier-discount {
+  margin-top: 8px;
+}
+.cashier .sale-totals {
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.cashier .sale-totals > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+}
+.cashier .sale-totals dd {
+  margin: 0;
+  text-align: end;
+}
+.cashier .sale-totals .sale-total {
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--brand-border);
+  color: var(--brand-purple);
+  font-size: 1.45rem;
+  font-weight: 650;
+}
+.cashier-submit .MuiButton-root {
+  min-height: 44px;
+}
+
+@media (min-width: 1051px) and (min-height: 560px), (min-height: 740px) {
+  .admin-workarea:has(.cashier[data-current-sale]),
+  .cashier[data-current-sale] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .admin-workarea:has(.cashier[data-current-sale]) {
+    height: 100dvh;
+  }
+  .cashier[data-current-sale] {
+    height: 100%;
+  }
+  .cashier-grid,
+  .cashier-items {
+    min-height: 0;
+  }
+  .cashier-grid {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .cashier-grid .cashier-summary {
+    max-height: 100%;
+    overflow: auto;
+  }
+}
+@media (max-width: 1050px) {
+  .cashier[data-current-sale] {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .cashier-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 1fr) auto;
+  }
+  .cashier-submit {
+    position: fixed;
+    inset: auto 0 0 var(--sidebar-width);
+    z-index: 8;
+    background: var(--brand-white);
+    border-top: 1px solid var(--brand-border);
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 11rem);
+    justify-content: end;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .cashier-submit-total {
+    display: grid;
+    color: var(--brand-purple);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cashier-submit-total span {
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 1050px) and (max-height: 739px) {
+  .cashier-scroll {
+    max-height: 45dvh;
+  }
+}
+@media (max-width: 720px) {
+  .cashier-submit {
+    inset-inline-start: var(--rail-width);
+    justify-content: stretch;
+  }
+  .cashier .admin-heading {
+    position: relative;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+  .cashier .admin-heading h1 {
+    line-height: 40px;
+  }
+  .cashier-customer > .MuiButton-root {
+    position: absolute;
+    inset: 0 0 auto auto;
+  }
+  .cashier-customer {
+    justify-content: start;
+    flex-basis: 100%;
+  }
+  .cashier-customer .cashier-search {
+    max-width: none;
+  }
+  .cashier-summary {
+    padding: 12px;
+  }
+}
+@container sale (max-width: 660px) {
+  .cashier-lines,
+  .cashier-lines tbody {
+    display: block;
+  }
+  .cashier-lines thead {
+    display: none;
+  }
+  .cashier-lines tr {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 6px 8px;
+    border-bottom: 1px solid var(--brand-border);
+    padding: 8px 0;
+  }
+  .cashier-lines tr :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .cashier-lines tr th:first-child {
+    grid-column: 1 / -1;
+    padding: 0 44px 0 0;
+    grid-row: 1;
+  }
+  .cashier-lines td:last-child {
+    grid-area: 1 / 3;
+    align-self: start;
+    justify-self: end;
+  }
+  .cashier-lines label span {
+    display: block;
+    font-size: 0.8rem;
+    text-align: start;
+  }
+  .cashier-lines tr .cashier-line-total {
+    padding-bottom: 8px;
+  }
+  .cashier-line-discount {
+    grid-column: 1 / 3;
+  }
+}

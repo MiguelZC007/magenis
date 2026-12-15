@@ -1,25 +1,22 @@
 'use client';
 
-import { useEffect, useState, type SubmitEvent } from 'react';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import { useTranslations } from 'next-intl';
 import {
   API_ENDPOINTS,
   type AvailableOrigin,
   type ProductOrigins,
   type StockOrigin,
 } from '@magenis/api-contract';
+import { useTranslations } from 'next-intl';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api/request';
 import { authenticated } from '@/lib/api/session';
+import { AdminDialog } from './admin-ui';
 
 type StockLine = { productId: string; name: string; quantity: number };
 export type OriginChoice = StockLine & { sources: AvailableOrigin[] };
 export type OriginCounts = Record<string, string>;
 
-export const originKey = (id: string | null) => id ?? '';
+const originKey = (id: string | null) => id ?? '';
 
 export function requiresOrigin(sources: AvailableOrigin[], count: number) {
   const available = sources.filter((source) => source.quantity > 0);
@@ -110,16 +107,21 @@ export function OriginQuantities({
   counts: OriginCounts;
   onChange: (counts: OriginCounts) => void;
 }>) {
-  const t = useTranslations('lots');
+  const t = useTranslations();
+  const assigned = Object.values(counts).reduce(
+    (sum, value) => sum + Math.max(0, Number(value) || 0),
+    0,
+  );
   return (
     <fieldset className="stock-origins">
-      <legend>{t('allocate', { name, quantity })}</legend>
+      <legend>{t('lots.allocate', { name, quantity })}</legend>
       {sources
         .filter((source) => source.quantity > 0)
         .map(({ lotId, lotNumber, quantity: available }) => (
           <label key={originKey(lotId)}>
-            {t('originAvailability', {
-              origin: lotNumber === null ? t('unassigned') : t('number', { number: lotNumber }),
+            {t('lots.originAvailability', {
+              origin:
+                lotNumber === null ? t('lots.unassigned') : t('lots.number', { number: lotNumber }),
               available,
             })}
             <input
@@ -132,6 +134,11 @@ export function OriginQuantities({
             />
           </label>
         ))}
+      <output>
+        {t(assigned > quantity ? 'adminUi.unitsOver' : 'adminUi.unitsLeft', {
+          count: Math.abs(quantity - assigned),
+        })}
+      </output>
     </fieldset>
   );
 }
@@ -162,40 +169,24 @@ export function StockAllocationDialog({
     if (selected.length === choices.length) submit(selected);
   }
   return (
-    <Dialog
-      open
-      onClose={busy ? undefined : cancel}
-      fullWidth
-      maxWidth="sm"
-      aria-labelledby="stock-selection"
+    <AdminDialog
+      title={t('lots.chooseOrigin')}
+      action={t('lots.confirmOrigin')}
+      close={cancel}
+      submit={confirm}
+      busy={busy}
+      disabled={selected.length !== choices.length}
     >
-      <DialogTitle id="stock-selection">{t('lots.chooseOrigin')}</DialogTitle>
-      <DialogContent>
-        <form onSubmit={confirm} className="form">
-          {choices.map((row) => (
-            <OriginQuantities
-              key={row.productId}
-              {...row}
-              counts={byProduct[row.productId] ?? {}}
-              onChange={(counts) =>
-                setByProduct((previous) => ({ ...previous, [row.productId]: counts }))
-              }
-            />
-          ))}
-          <div className="actions">
-            <Button disabled={busy} onClick={cancel}>
-              {t('editor.close')}
-            </Button>
-            <Button
-              disabled={busy || selected.length !== choices.length}
-              variant="contained"
-              type="submit"
-            >
-              {t('lots.confirmOrigin')}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      {choices.map((row) => (
+        <OriginQuantities
+          key={row.productId}
+          {...row}
+          counts={byProduct[row.productId] ?? {}}
+          onChange={(counts) =>
+            setByProduct((previous) => ({ ...previous, [row.productId]: counts }))
+          }
+        />
+      ))}
+    </AdminDialog>
   );
 }

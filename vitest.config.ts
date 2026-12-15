@@ -1,9 +1,23 @@
-import { defineConfig } from 'vitest/config';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+import { apiSource, instrumenter } from './scripts/api-coverage.mjs';
+
 const requireWeb = createRequire(new URL('./apps/web/package.json', import.meta.url));
+const coverageEnabled = process.argv.includes('--coverage');
 
 export default defineConfig({
+  plugins: [
+    {
+      name: 'api-coverage',
+      enforce: 'pre',
+      transform(source, path) {
+        if (!coverageEnabled || !apiSource.test(path)) return;
+        const code = instrumenter.instrumentSync(source, path);
+        return { code, map: instrumenter.lastSourceMap() };
+      },
+    },
+  ],
   resolve: {
     alias: {
       ...Object.fromEntries(
@@ -26,17 +40,16 @@ export default defineConfig({
     },
   },
   test: {
+    // A focused test run can cache API modules without Istanbul counters.
+    fsModuleCache: !coverageEnabled,
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     environment: 'node',
     setupFiles: ['tests/unit/environment.ts'],
     environmentOptions: { jsdom: { pretendToBeVisual: true } },
     coverage: {
       provider: 'v8',
-      include: [
-        'apps/api/src/**/*.ts',
-        'apps/web/src/**/*.{ts,tsx}',
-        'packages/api-contract/src/**/*.ts',
-      ],
+      // API tests share the pre-transform counters above with bun:test.
+      include: ['apps/web/src/**/*.{ts,tsx}', 'packages/api-contract/src/**/*.ts'],
       exclude: ['apps/api/src/generated/**', '**/*.d.ts'],
       reporter: ['text', 'json', 'lcov'],
       reportsDirectory: 'coverage/unit',

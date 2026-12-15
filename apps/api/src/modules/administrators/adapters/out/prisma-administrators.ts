@@ -1,5 +1,5 @@
 import type { AdminAccounts, AdminCommand } from '../../application/ports/admin-accounts.js';
-import { hash } from 'argon2';
+import { passwords } from '../../../auth/adapters/out/passwords.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
 import { BusinessError } from '../../../shared/business-error.js';
@@ -12,7 +12,7 @@ export class PrismaAdministrators implements AdminAccounts {
       enabled: input.enabled,
     };
     if (!data.name) throw new BusinessError('INVALID_INPUT', 400);
-    const passwordHash = input.password ? await hash(input.password) : undefined;
+    const passwordHash = input.password ? await passwords.hash(input.password) : undefined;
     await serialTransaction(this.db, async (tx) => {
       if (!input.id) {
         if (!passwordHash) throw new BusinessError('INVALID_INPUT', 400);

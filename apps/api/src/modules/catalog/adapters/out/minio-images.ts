@@ -1,10 +1,4 @@
 import type { ProductImages } from '../../application/ports/product-images.js';
-import {
-  S3Client,
-  PutObjectCommand,
-  GetObjectCommand,
-  DeleteObjectCommand,
-} from '@aws-sdk/client-s3';
 import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
@@ -17,19 +11,19 @@ export class MinioImages implements ProductImages {
   private storage() {
     const {
       MINIO_ENDPOINT: endpoint,
-      MINIO_BUCKET: Bucket,
+      MINIO_BUCKET: bucket,
       MINIO_ACCESS_KEY: accessKeyId,
       MINIO_SECRET_KEY: secretAccessKey,
     } = process.env;
-    if (!endpoint || !Bucket || !accessKeyId || !secretAccessKey)
+    if (!endpoint || !bucket || !accessKeyId || !secretAccessKey)
       throw new BusinessError('STORAGE_UNAVAILABLE', 503);
-    const client = new S3Client({
+    return new Bun.S3Client({
       endpoint,
       region: process.env.MINIO_REGION ?? 'us-east-1',
-      forcePathStyle: true,
-      credentials: { accessKeyId, secretAccessKey },
+      bucket,
+      accessKeyId,
+      secretAccessKey,
     });
-    return { client, Bucket };
   }
   async upload(bytes: Buffer) {
     const type = await fileTypeFromBuffer(bytes);
@@ -41,19 +35,13 @@ export class MinioImages implements ProductImages {
       throw new BusinessError('INVALID_IMAGE', 400);
     }
     const key = randomUUID() + '.' + type.ext;
-    const { client, Bucket } = this.storage();
+    const client = this.storage();
+    await client.write(key, bytes, { type: type.mime });
     try {
-      await client.send(
-        new PutObjectCommand({ Bucket, Key: key, Body: bytes, ContentType: type.mime }),
-      );
-      try {
-        await this.db.uploadedImage.create({ data: { key, contentType: type.mime } });
-      } catch (error) {
-        await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
-        throw error;
-      }
-    } finally {
-      client.destroy();
+      await this.db.uploadedImage.create({ data: { key, contentType: type.mime } });
+    } catch (error) {
+      await client.delete(key);
+      throw error;
     }
     return { image: endpointPath(API_ENDPOINTS.catalog.media.image, { key }) };
   }
@@ -68,16 +56,13 @@ export class MinioImages implements ProductImages {
       }))
     )
       throw new BusinessError('NOT_FOUND', 404);
-    const { client, Bucket } = this.storage();
+    const file = this.storage().file(key);
     try {
-      const result = await client.send(new GetObjectCommand({ Bucket, Key: key }));
-      if (!result.Body) throw new BusinessError('NOT_FOUND', 404);
-      return {
-        bytes: Buffer.from(await result.Body.transformToByteArray()),
-        type: image.contentType,
-      };
-    } finally {
-      client.destroy();
+      return { bytes: Buffer.from(await file.arrayBuffer()), type: image.contentType };
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'NoSuchKey')
+        throw new BusinessError('NOT_FOUND', 404);
+      throw error;
     }
   }
 }

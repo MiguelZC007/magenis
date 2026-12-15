@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../../apps/api/src/modules/auth/adapters/out/passwords', () => ({
+  passwords: { hash: async () => 'fixture-hash' },
+}));
 const runtime = vi.hoisted(() => {
   const database = {
     category: { upsert: vi.fn(async ({ create }) => ({ id: create.name, ...create })) },

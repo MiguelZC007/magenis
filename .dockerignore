@@ -9,6 +9,7 @@
 apps/api/src/generated
 coverage
 .test-cache
+.e2e-seed
 .scannerwork
 test-results
 playwright-report

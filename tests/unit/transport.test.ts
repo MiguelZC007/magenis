@@ -2,12 +2,43 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '../../apps/web/src/app/api/[...path]/route';
 import { request } from '../../apps/web/src/lib/api/request';
 import { API_ENDPOINTS } from '../../packages/api-contract/src';
+
 const upstream = 'http://127.0.0.1:4310';
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 describe('same-origin API gateway', () => {
+  it('only relays the trusted last hop to storefront analytics', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+    async function forward(path: string, chain: string) {
+      await POST(
+        new Request(`https://public.example/api/${path}`, {
+          method: 'POST',
+          headers: { 'x-forwarded-for': chain },
+        }),
+      );
+      return new Headers(fetch.mock.lastCall![1]?.headers).get('x-forwarded-for');
+    }
+    vi.stubEnv('ANALYTICS_TRUST_PROXY', '0');
+    expect(await forward('analytics/views', '190.16.0.1')).toBeNull();
+    vi.stubEnv('ANALYTICS_TRUST_PROXY', '1');
+    expect(await forward('analytics/views', '8.8.8.8, 190.16.0.1')).toBe('190.16.0.1');
+    expect(await forward('analytics/activity', '2001:db8::1')).toBe('2001:db8::1');
+    expect(await forward('analytics/views', '8.8.8.8, invalid')).toBeNull();
+    expect(await forward('auth/sign-in', '190.16.0.1')).toBeNull();
+  });
+
+  it('does not turn an empty refresh POST into a chunked upload', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
+    const refresh = new Request('https://public.example/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'content-length': '0' },
+      body: new Uint8Array(),
+    });
+    await POST(refresh);
+    expect(fetch.mock.lastCall?.[1]?.body).toBeUndefined();
+  });
   it('forwards the path, query, safe headers, streaming body and all cookies', async () => {
     vi.stubEnv('API_ORIGIN', upstream);
     const headers = new Headers({ 'content-type': 'application/json' });

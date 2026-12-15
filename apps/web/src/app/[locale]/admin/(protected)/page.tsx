@@ -1,5 +1,5 @@
-import { Panel } from '@/features/admin/panel';
+import { AdminHome } from '@/features/admin/admin-home';
 
-export default function AdminHome() {
-  return <Panel section="products" />;
+export default function AdminPage() {
+  return <AdminHome />;
 }

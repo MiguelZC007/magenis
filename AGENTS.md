@@ -1,40 +1,34 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## E2E: describe the flow in Spanish
 
-- `apps/web/src/app/[locale]` contains the Next.js storefront and admin routes. UI features live in `apps/web/src/features`, translations in `apps/web/messages`, and static assets in `apps/web/public`.
-- `apps/api/src/modules` contains NestJS business modules, application ports, and Prisma and S3 adapters. The database schema and migrations live in `apps/api/prisma`.
-- `packages/api-contract` defines shared endpoints and transport types. `packages/tsconfig` holds shared compiler settings. See `docs/SRS.md` for product rules and `docs/DEPLOYMENT.md` for production setup.
+- When adding or editing a scenario in `tests/e2e/*.spec.ts`, title `test()` in Spanish with the actor and expected outcome, e.g. `Cliente comprador: envía una cotización y ve su aprobación en Mis pedidos`.
+- Wrap each meaningful action and its assertions in `await test.step('…', async () => { … })` so the Spanish descriptions appear in the Playwright report. Group fields for one action; start a new step whenever the actor or goal changes.
+- Example steps: `El cliente agrega un abrigo al carrito` → `El cliente envía la cotización y la ve pendiente` → `El vendedor aprueba la cotización` → `El cliente comprueba que figura como aprobada en Mis pedidos`.
+- Import `test` and `expect` from `./fixtures`. Use `adminPage` and `actors.customer(...)` for separate sessions. For cleanup, use `data` factories, prefix manually created product and customer names with `data.key`, and call `data.trackUploads(page)` before uploads.
 
-## Build, Test, and Development Commands
+## Workspace and contracts
 
-Use Node.js 26.13.1 and pnpm 12.23.0. Copy the root and web `.env.example` files to their corresponding `.env` files and configure local PostgreSQL and MinIO.
+- Bun 1.4.5 (`.bun-version`), Node.js 26.13.1 for Vitest/V8 and Playwright, `bun ci`. Copy each `.env.example` to its ignored `.env`: root for API/Prisma, `apps/web/` for web. Report vulnerabilities via `SECURITY.md`.
+- `bun run dev` runs `bun run prepare:workspace` once (build shared contract, generate Prisma client) before starting both apps. After contract or schema edits, rerun preparation. Apps consume `packages/api-contract/dist`; Vitest aliases the source.
+- Edit `apps/api/prisma/schema.prisma`, not `apps/api/src/generated`. Apply migrations with `bun run --cwd apps/api db:deploy` against the intended `DATABASE_URL`.
+- Define routes in `packages/api-contract/src/endpoints.ts` (`API_ENDPOINTS`) without `/api`; use the descriptor in controller and client. API money is in centavos. Product rules: `docs/SRS.md`.
+- Before editing Next.js, follow `apps/web/AGENTS.md` and read the relevant installed guide under `apps/web/node_modules/next/dist/docs/`. Keep `apps/web/messages/{es,en}.json` keys aligned.
 
-- `pnpm install --frozen-lockfile` installs the pinned dependencies.
-- `pnpm --filter @magenis/api db:deploy` applies migrations to the configured database.
-- `pnpm dev` prepares the workspace and starts both applications.
-- `pnpm build` builds the contract, API, and web app. `pnpm typecheck` checks the workspace and tests.
-- `pnpm test` checks the shared routes, translation keys, and test cache.
+## Verification
 
-## Coding Style & Naming Conventions
+- Run `bun run build` before contract, integration or E2E tests: they use compiled artifacts. `bun check` checks all four projects including tests; `bun check -p apps/web` checks only the web app. `bun run typecheck` also generates route types before checking.
+- `bun test` runs contract, cache and local hook checks. `bun run test:contract`, `bun run test:unit` and `bun run test:integration` cache successful runs; append `--force` to rerun. For one unit file use `bun run vitest run tests/unit/cashier-ui.test.tsx`.
+- Integration requires MinIO and a separate PostgreSQL database. With `TEST_DATABASE_URL` exported, run `DATABASE_URL="$TEST_DATABASE_URL" bun run --cwd apps/api db:deploy` first.
+- `bun run test:coverage` merges unit and integration coverage into `coverage/combined/lcov.info` for SonarQube and enforces ≥95% each for branches, functions, statements and lines.
+- Local E2E restores `.e2e-seed/` into temporary Docker services when present (see README). This is a private, frozen snapshot: never commit it or regenerate it unless explicitly requested. Without it or in CI, E2E uses `TEST_DATABASE_URL`, MinIO and the sample seed.
+- Playwright migrates and seeds the test database itself, then starts web/API on 3411/4311. Set `TEST_ADMIN_PASSWORD` or `SEED_ADMIN_PASSWORD`. Install Chromium with `bun run playwright install chromium`.
+- E2E runs locally: `bun run test:e2e` or `bun run test:e2e:ui`. Select one scenario by file and line: `bun run test:e2e tests/e2e/inventory.spec.ts:8`. Omit `:8` for the whole file.
+- `bun run biome:check` runs Biome on JS/TS/JSON; `bun run biome check --write <paths>` also organizes imports. Use `bun fmt <paths>` for Markdown, YAML and CSS.
+- `bun run hooks:install` enables `bun run quality` on the entire working tree at commit time (lint → build → typecheck → Knip → format check). `bun run quality:sonar` adds contract, unit, integration and SonarQube (≥97.1% coverage, zero issues, ≤0.9% duplication); `bun run quality:full` adds E2E.
 
-Use strict TypeScript, two-space indentation, kebab-case filenames, and PascalCase for components and classes. Biome checks JavaScript, TypeScript, and JSON with single quotes in code, trailing commas where allowed, and a 100-column print width. Run `pnpm check` and apply safe fixes and import sorting with `pnpm exec biome check --write <paths>`. Use Prettier for Markdown, YAML, and CSS.
+## Branches and deployment
 
-Read `apps/web/AGENTS.md` before editing Next.js code. Keep Spanish and English message keys aligned. Register new routes in `API_ENDPOINTS` and use centavos for API money values.
-
-## Testing Guidelines
-
-- `pnpm test:unit` runs Vitest files named `*.test.ts` or `*.test.tsx` under `tests/unit`.
-- `pnpm test:integration` runs Node tests named `*.integration.mjs` under `tests`. Apply migrations to the separate `TEST_DATABASE_URL` database first.
-- Run Playwright manually with `pnpm test:e2e` or `pnpm test:e2e:ui`. Build first and install Chromium with `pnpm exec playwright install chromium`. Browser specs live under `tests/e2e`.
-- `pnpm quality` runs Biome, the build, type checking, contract, unit and integration checks, and SonarQube. The thresholds are at least 97.1% coverage, zero issues, and at most 0.9% duplication.
-
-## Commit & Pull Request Guidelines
-
-Start from updated `develop` (`git pull --ff-only`). Commit on a task branch and open a PR to `develop`. Open PRs to `main` only from `develop`. `MiguelZC007` gives final approval and merges PRs into either branch. Preserve both branches and use fast-forward pushes.
-
-After a task PR merges, remove the task branch from GitHub. Update local `develop`, then delete the local branch with `git branch -d <task-branch>`.
-
-Use `gh-personal` for `MiguelZC007/magenis`. From a non-interactive shell, run commands like `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'`.
-
-Use imperative Spanish commit subjects (`feat:`, `fix:`, `docs:`). PRs should summarize changes, report verification, link issues, and include screenshots for visible UI changes. Store credentials in ignored `.env` files and follow `SECURITY.md` for vulnerability reports.
+- **Pushes to `develop` deploy to production after CI passes** (`docs/DEPLOYMENT.md`). Branch from updated `develop` (`git pull --ff-only`). PRs: task → `develop`, only `develop` → `main`. `MiguelZC007` gives final approval and merges. Preserve both branches; fast-forward pushes only.
+- Use imperative Spanish commit subjects (`feat:`, `fix:`, `docs:`). Include verification, linked issues and screenshots for UI changes in PRs. Use `bash -ic 'gh-personal pr list --repo github.com/MiguelZC007/magenis'` from non-interactive shells.
+- After merge, remove the remote task branch, update local `develop`, then `git branch -d <task-branch>`.

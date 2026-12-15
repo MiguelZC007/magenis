@@ -1,39 +1,41 @@
 // @vitest-environment jsdom
 import './web-setup';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serverLocale } from './web-setup';
-import { API_ENDPOINTS } from '../../packages/api-contract/src';
-import { ApiError } from '../../apps/web/src/lib/api/request';
-import { Catalog } from '../../apps/web/src/features/catalog/catalog';
-import { ProductGrid } from '../../apps/web/src/features/catalog/product-grid';
-import ProductPage, {
-  generateMetadata as productMetadata,
-} from '../../apps/web/src/app/[locale]/(storefront)/products/[slug]/page';
+import SignIn from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-in/page';
+import SignUp from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-up/page';
 import CategoryPage, {
   generateMetadata as categoryMetadata,
 } from '../../apps/web/src/app/[locale]/(storefront)/categories/[slug]/page';
+import StorefrontLayout from '../../apps/web/src/app/[locale]/(storefront)/layout';
+import Home from '../../apps/web/src/app/[locale]/(storefront)/page';
+import ProductPage, {
+  generateMetadata as productMetadata,
+} from '../../apps/web/src/app/[locale]/(storefront)/products/[slug]/page';
 import Products, {
   generateMetadata as catalogMetadata,
 } from '../../apps/web/src/app/[locale]/(storefront)/products/page';
-import sitemap from '../../apps/web/src/app/sitemap';
-import robots from '../../apps/web/src/app/robots';
-import { StoreFooter } from '../../apps/web/src/components/store-footer';
-import { StoreTheme } from '../../apps/web/src/theme/store-theme';
-import ErrorPage from '../../apps/web/src/app/[locale]/error';
-import NotFound from '../../apps/web/src/app/[locale]/not-found';
-import RootLayout from '../../apps/web/src/app/[locale]/layout';
-import StorefrontLayout from '../../apps/web/src/app/[locale]/(storefront)/layout';
-import AdminHome from '../../apps/web/src/app/[locale]/admin/(protected)/page';
 import AdminPage from '../../apps/web/src/app/[locale]/admin/(protected)/[section]/page';
 import ProtectedLayout from '../../apps/web/src/app/[locale]/admin/(protected)/layout';
+import AdminNotFound from '../../apps/web/src/app/[locale]/admin/(protected)/not-found';
+import AdminHome from '../../apps/web/src/app/[locale]/admin/(protected)/page';
 import AdminLayout from '../../apps/web/src/app/[locale]/admin/layout';
 import AdminSignInLayout from '../../apps/web/src/app/[locale]/admin/sign-in/layout';
 import AdminSignIn from '../../apps/web/src/app/[locale]/admin/sign-in/page';
-import SignIn from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-in/page';
-import SignUp from '../../apps/web/src/app/[locale]/(storefront)/(account)/sign-up/page';
+import ErrorPage from '../../apps/web/src/app/[locale]/error';
+import RootLayout from '../../apps/web/src/app/[locale]/layout';
+import NotFound from '../../apps/web/src/app/[locale]/not-found';
+import robots from '../../apps/web/src/app/robots';
+import sitemap from '../../apps/web/src/app/sitemap';
+import { StoreFooter } from '../../apps/web/src/components/store-footer';
+import { Catalog } from '../../apps/web/src/features/catalog/catalog';
+import { ProductGrid } from '../../apps/web/src/features/catalog/product-grid';
 import requestConfig from '../../apps/web/src/i18n/request';
+import { ApiError } from '../../apps/web/src/lib/api/request';
+import { StoreTheme } from '../../apps/web/src/theme/store-theme';
+import { API_ENDPOINTS } from '../../packages/api-contract/src';
+import { routing, serverLocale } from './web-setup';
 
 const network = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('@/lib/api/request', async (original) => ({
@@ -44,7 +46,7 @@ const category = {
   id: 'c',
   name: 'Ropa',
   slug: 'ropa',
-  products: [{ slug: 'p', name: 'P', image: '/cover.jpg' }],
+  products: [{ slug: 'p', name: 'P', image: '/cover.jpg', stock: 1 }],
 };
 const product = {
   id: 'p',
@@ -70,6 +72,38 @@ beforeEach(() => {
   });
 });
 describe('server catalog and metadata', () => {
+  it('redirige al catálogo localizado y conserva solo el primer origen normalizado', async () => {
+    const params = Promise.resolve({ locale: 'en' });
+    await Home({ params, searchParams: Promise.resolve({ utm_source: ['Google', 'ig'] }) });
+    expect(routing.redirect).toHaveBeenLastCalledWith('/en/products?utm_source=google');
+    await Home({ params, searchParams: Promise.resolve({ utm_source: 'unknown-campaign' }) });
+    expect(routing.redirect).toHaveBeenLastCalledWith('/en/products?utm_source=other');
+    await Home({ params, searchParams: Promise.resolve({}) });
+    expect(routing.redirect).toHaveBeenLastCalledWith('/en/products');
+  });
+  it('conserva el filtro de ofertas y muestra el precio anterior en prendas vendidas', async () => {
+    await Catalog({ search: 'P', category: 'ropa', offers: true });
+    expect(network.request).toHaveBeenCalledWith(API_ENDPOINTS.catalog.products.list, {
+      query: expect.objectContaining({ offers: '1', category: 'ropa' }),
+    });
+    const sale = {
+      ...product,
+      originalPrice: 200,
+      discount: { kind: 'PERCENT' as const, value: 5000 },
+      state: 'SOLD' as const,
+      stock: 0,
+      canAdd: false,
+    };
+    network.request.mockResolvedValueOnce(sale);
+    const detail = await ProductPage({ params: Promise.resolve({ locale: 'es', slug: 'p' }) });
+    expect(
+      JSON.parse(detail.props.children[0].props.dangerouslySetInnerHTML.__html).offers.price,
+    ).toBe('1.00');
+    render(await ProductGrid({ products: [sale] }));
+    expect(screen.getByText('−50%')).toBeTruthy();
+    expect(screen.getByText('Bs 2,00').tagName).toBe('DEL');
+    expect(screen.getByRole('button', { name: /Agregar/ }).hasAttribute('disabled')).toBe(true);
+  });
   it('renders the catalog with or without results and optional parameters', async () => {
     for (const input of [
       { search: '', category: '' },
@@ -162,6 +196,10 @@ describe('layouts and locale configuration', () => {
     expect(AdminLayout({ children })).toBe(children);
     expect(React.isValidElement(await AdminSignInLayout({ children }))).toBe(true);
     expect(React.isValidElement(AdminHome())).toBe(true);
+    render(await AdminNotFound());
+    expect(
+      screen.getByRole('link', { name: 'Volver al inicio del panel' }).getAttribute('href'),
+    ).toBe('/admin');
     expect(
       React.isValidElement(await AdminPage({ params: Promise.resolve({ section: 'products' }) })),
     ).toBe(true);

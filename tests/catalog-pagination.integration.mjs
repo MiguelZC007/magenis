@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
-import { createApp } from '../apps/api/dist/bootstrap.js';
-import { DATABASE } from '../apps/api/dist/app.module.js';
+import { test } from 'bun:test';
+import { DATABASE } from '../apps/api/src/app.module.ts';
+import { createApp } from '../apps/api/src/bootstrap.ts';
 
 test('catalog returns real pages, preserves filters and ordering, validates limits and keeps the sitemap complete', async () => {
   assert.ok(
@@ -64,6 +64,33 @@ test('catalog returns real pages, preserves filters and ordering, validates limi
     assert.equal(custom.items.length, 7);
     assert.equal(custom.items[0].name, key + '-07');
     assert.equal((await read('&page=4')).items.length, 0);
+    // Los extremos del rango de precios se agotan; la última página solo tiene vendidos.
+    await db.product.updateMany({
+      where: { categoryId: category.id, OR: [{ price: { lte: 500 } }, { price: 4500 }] },
+      data: { stock: 0 },
+    });
+    await db.product.update({ where: { slug: key + '-5' }, data: { inQuotation: true } });
+    await db.product.update({ where: { slug: key + '-6' }, data: { stock: 12 } });
+    for (const sort of ['name', 'price-asc', 'price-desc']) {
+      const pages = [];
+      for (const page of [1, 2, 3]) {
+        const result = await read(`&category=${key}&sort=${sort}&page=${page}`);
+        assert.equal(result.total, 45);
+        pages.push(...result.items);
+      }
+      const available = Array.from({ length: 39 }, (_, i) => (i + 6) * 100);
+      const sold = [100, 200, 300, 400, 500, 4500];
+      if (sort === 'price-desc') {
+        available.reverse();
+        sold.reverse();
+      }
+      assert.deepEqual(
+        pages.map(({ price }) => price),
+        [...available, ...sold],
+      );
+      assert.equal(pages.find(({ price }) => price === 600).state, 'IN_QUOTATION');
+      assert.ok(pages.slice(39).every((p) => p.state === 'SOLD' && !p.canAdd));
+    }
     const empty = await read('&category=missing-' + key);
     assert.equal(empty.total, 0);
     assert.equal(empty.hasMore, false);

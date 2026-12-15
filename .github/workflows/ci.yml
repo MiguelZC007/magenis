@@ -47,12 +47,13 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: .bun-version
       - name: Instalar dependencias
-        run: |
-          npm install --global pnpm@12.23.0
-          pnpm install --frozen-lockfile
+        run: bun ci
       - name: Verificar formato y lint con Biome
-        run: pnpm check
+        run: bun run biome:check
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.26.10'
@@ -65,10 +66,8 @@ jobs:
             > "$RUNNER_TEMP/magenis-minio.log" 2>&1 &
           curl --silent --show-error --fail --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 \
             "$MINIO_ENDPOINT/minio/health/ready"
-          node --input-type=module <<'JS'
-          import { createRequire } from 'node:module';
-          const require = createRequire(process.cwd() + '/apps/api/package.json');
-          const { S3Client, CreateBucketCommand } = require('@aws-sdk/client-s3');
+          bun - <<'JS'
+          import { S3Client, CreateBucketCommand } from '@aws-sdk/client-s3';
           const client = new S3Client({
             endpoint: process.env.MINIO_ENDPOINT,
             region: process.env.MINIO_REGION,
@@ -80,14 +79,14 @@ jobs:
           });
           await client.send(new CreateBucketCommand({ Bucket: process.env.MINIO_BUCKET }));
           JS
-          DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter @magenis/api db:deploy
+          DATABASE_URL="$TEST_DATABASE_URL" bun run --cwd apps/api db:deploy
       - name: Compilar y verificar
         run: |
-          pnpm build
-          pnpm typecheck
+          bun run build
+          bun check
           python3 -B tests/deployment.test.py
-          pnpm test
-          pnpm test:coverage
+          bun run test:contract
+          bun run test:coverage
 
   production:
     name: Desplegar producción

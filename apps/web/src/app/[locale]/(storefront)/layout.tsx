@@ -1,3 +1,4 @@
+import './shopping.css';
 import { Suspense } from 'react';
 import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
