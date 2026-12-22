@@ -16,7 +16,7 @@
   align-items: center;
   background: var(--brand-lavender);
   padding: 12px;
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   font-size: 0.9rem;
 }
 .discount-selection output {

@@ -1,4 +1,11 @@
 {
+  "theme": {
+    "title": "Tema",
+    "current": "Tema actual: {mode}",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
+  },
   "nav": {
     "products": "Catálogo",
     "cart": "Carrito",

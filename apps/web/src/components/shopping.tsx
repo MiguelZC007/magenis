@@ -73,18 +73,18 @@ function ShoppingBag({ kind }: Readonly<{ kind: 'cart' | 'orders' | 'locked' }>)
       {kind === 'cart' ? (
         <path
           d="M105 113c-7-7-23-15-23-27a12 12 0 0 1 23-5 12 12 0 0 1 23 5c0 12-16 20-23 27Z"
-          fill="white"
+          fill="var(--brand-paper)"
         />
       ) : (
         <g transform="rotate(10 121 80)">
-          <path d="M99 53h55v70l-7-5-7 5-7-5-7 5-7-5-7 5-7-5-6 5Z" fill="white" />
+          <path d="M99 53h55v70l-7-5-7 5-7-5-7 5-7-5-7 5-7-5-6 5Z" fill="var(--brand-paper)" />
           <path d="M110 69h32m-32 11h26m-26 11h32m-13 13h13" />
         </g>
       )}
       {kind === 'locked' ? (
         <g>
           <path d="M136 110V99a14 14 0 0 1 28 0v11" strokeWidth="6" />
-          <path d="M136 110V99a14 14 0 0 1 28 0v11" stroke="white" />
+          <path d="M136 110V99a14 14 0 0 1 28 0v11" stroke="var(--brand-paper)" />
           <rect x="128" y="105" width="44" height="34" rx="7" fill="var(--brand-gold)" />
           <circle cx="150" cy="119" r="3" fill="currentColor" />
           <path d="M150 122v5" strokeWidth="3" />

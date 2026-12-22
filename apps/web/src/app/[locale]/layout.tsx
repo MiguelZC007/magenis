@@ -2,13 +2,14 @@ import '@fontsource-variable/dm-sans';
 import '@fontsource/instrument-serif/400.css';
 import './store.css';
 import './receipt.css';
+import InitColorSchemeScript from '@mui/material/InitColorSchemeScript';
+import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
-import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import { routing } from '@/i18n/routing';
+import { modeStorageKey, schemeAttribute } from '@/theme/brand-colors';
 import { StoreTheme } from '@/theme/store-theme';
-import { brandCssVariables } from '@/theme/brand-colors';
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_ORIGIN ?? 'http://localhost:3000'),
   applicationName: 'Magenis Store',
@@ -29,8 +30,13 @@ export default async function Layout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   return (
-    <html lang={locale} style={brandCssVariables}>
+    <html lang={locale} suppressHydrationWarning>
       <body>
+        <InitColorSchemeScript
+          attribute={schemeAttribute}
+          modeStorageKey={modeStorageKey}
+          defaultMode="system"
+        />
         <NextIntlClientProvider>
           <AppRouterCacheProvider>
             <StoreTheme>{children}</StoreTheme>
