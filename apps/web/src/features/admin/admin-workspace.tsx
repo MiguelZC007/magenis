@@ -2,14 +2,45 @@
 
 import Tooltip from '@mui/material/Tooltip';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Feedback } from '@/components/feedback';
 import { HeaderPreferences } from '@/components/header-preferences';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { signOut } from '@/lib/api/session';
 import { NavigationIcon } from './navigation-icon';
 import { type AdminDestination, adminGroups } from './sections';
+
+function AdminBreadcrumbs() {
+  const t = useTranslations();
+  const path = usePathname();
+  const query = useSearchParams().toString();
+  const [, , section, detail] = path.split('/');
+  if (!section) return null;
+  const label = t('panel.' + section);
+  let current = label;
+  if (section === 'products' && detail) {
+    current = t(detail === 'new' ? 'adminUi.createProduct' : 'adminUi.editProduct');
+  } else if (section === 'lots' && detail) {
+    current = t('adminUi.lotDetails');
+  }
+  return (
+    <nav className="admin-breadcrumbs" aria-label={t('adminUi.breadcrumbs')}>
+      <ol>
+        <li>
+          <Link href="/admin">{t('adminUi.home')}</Link>
+        </li>
+        {detail && (
+          <li>
+            <Link href={'/admin/' + section + (query ? '?' + query : '')}>{label}</Link>
+          </li>
+        )}
+        <li aria-current="page">{current}</li>
+      </ol>
+    </nav>
+  );
+}
 
 export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNode }>) {
   const t = useTranslations();
@@ -125,6 +156,9 @@ export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNod
           <HeaderPreferences />
         </header>
         <main className="admin-main">
+          <Suspense>
+            <AdminBreadcrumbs />
+          </Suspense>
           {!!error && <Feedback error={error} />}
           {children}
         </main>

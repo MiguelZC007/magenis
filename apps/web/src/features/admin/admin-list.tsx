@@ -15,6 +15,8 @@ import { authenticated } from '@/lib/api/session';
 const sizes = [10, 25, 50];
 
 type ListOptions = {
+  initialPage?: number;
+  initialPageSize?: number;
   searchOnly?: boolean;
   period?: string;
   scopeFilters?: Record<string, string>;
@@ -53,12 +55,34 @@ export function useRouteAdminPage<T>(
   options: Omit<ListOptions, 'route'> = {},
 ) {
   const route = useAdminQuery(names, options.initialFilters);
-  return useAdminPage<T>(endpoint, { ...options, route });
+  const params = useSearchParams();
+  const remember = endpoint === API_ENDPOINTS.catalog.products.page;
+  const initialPage = Number(params.get('page'));
+  const initialPageSize = Number(params.get('pageSize'));
+  const list = useAdminPage<T>(endpoint, {
+    ...options,
+    route,
+    initialPage: remember && Number.isSafeInteger(initialPage) && initialPage > 0 ? initialPage : 1,
+    initialPageSize: remember && sizes.includes(initialPageSize) ? initialPageSize : sizes[0],
+  });
+  const { page, pageSize } = list;
+  useEffect(() => {
+    if (!remember) return;
+    const url = new URL(window.location.href);
+    if (page > 1) url.searchParams.set('page', String(page));
+    else url.searchParams.delete('page');
+    if (pageSize !== sizes[0]) url.searchParams.set('pageSize', String(pageSize));
+    else url.searchParams.delete('pageSize');
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+  }, [remember, page, pageSize]);
+  return list;
 }
 
 export function useAdminPage<T>(
   endpoint: Endpoint,
   {
+    initialPage = 1,
+    initialPageSize = sizes[0]!,
     period,
     scopeFilters,
     updatedAt,
@@ -79,8 +103,8 @@ export function useAdminPage<T>(
   }
   const scope = query.toString();
   const enabled = !searchOnly || query.has('q');
-  const [position, setPosition] = useState({ page: 1, scope });
-  const [pageSize, setPageSize] = useState(sizes[0]!);
+  const [position, setPosition] = useState({ page: initialPage, scope });
+  const [pageSize, setPageSize] = useState(initialPageSize);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{ key: string; data?: AdminPage<T>; error?: unknown }>();
   const page = position.scope === scope ? position.page : 1;

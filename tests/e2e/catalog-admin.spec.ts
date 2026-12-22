@@ -126,18 +126,44 @@ test('Administrador: publica un producto con galería y lo retira de la tienda d
   await test.step('El administrador registra la prenda con su categoría, precio y costo', async () => {
     await adminPage.goto('/admin/products');
     await adminPage.getByRole('searchbox', { name: 'Filtrar por nombre' }).fill(name);
-    await adminPage.getByRole('button', { name: 'Crear producto', exact: true }).click();
-    await dialog.getByLabel('Nombre', { exact: true }).fill(name);
-    await dialog.getByRole('combobox', { name: 'Categorías' }).selectOption({ label: 'Ropa' });
-    await dialog.getByLabel('Precio de venta (Bs)').fill('125');
-    await dialog.getByLabel('Costo de compra (Bs)').fill('45');
+    await adminPage.getByRole('link', { name: 'Crear producto', exact: true }).click();
+    await expect(adminPage.getByRole('heading', { name: 'Crear producto' })).toBeVisible();
+    await adminPage.getByLabel('Nombre', { exact: true }).fill(name);
+    await adminPage
+      .getByRole('combobox', { name: 'Categoría', exact: true })
+      .selectOption({ label: 'Ropa' });
+    await adminPage.getByLabel('Precio de venta (Bs)').fill('125');
+    await adminPage.getByLabel('Costo de compra (Bs)').fill('45');
   });
 
-  await test.step('El administrador sube dos fotos, publica la prenda y verifica el precio', async () => {
-    await dialog.getByLabel('Foto de portada').setInputFiles(photoFile(source.image));
-    await dialog.getByLabel('Fotos adicionales').setInputFiles(photoFile(secondPhoto));
-    await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await test.step('El administrador sube dos fotos y comprueba la vista previa sin el costo privado', async () => {
+    await adminPage
+      .locator('input[type=file][multiple]')
+      .setInputFiles([photoFile(source.image), photoFile(secondPhoto)]);
+    const preview = adminPage.locator('.product-live');
+    await expect(preview.getByRole('heading', { name })).toBeVisible();
+    await expect(preview).toContainText('Bs 125,00');
+    await expect(preview).not.toContainText('Bs 45,00');
+    await expect(preview.locator('img')).toBeVisible();
+  });
+
+  await test.step('El administrador cancela la salida para conservar los cambios sin guardar', async () => {
+    const warning = adminPage.waitForEvent('dialog');
+    const cancel = adminPage.getByRole('button', { name: 'Cancelar' }).click();
+    const prompt = await warning;
+    await prompt.dismiss();
+    await cancel;
+    expect(prompt.message()).toContain('cambios sin guardar');
+    await expect(adminPage.getByLabel('Nombre', { exact: true })).toHaveValue(name);
+    await expect(adminPage.locator('.product-gallery li')).toHaveCount(2);
+  });
+
+  await test.step('El administrador guarda la prenda y ve el nombre separado de las dos miniaturas', async () => {
+    await adminPage.getByRole('button', { name: 'Guardar producto' }).click();
     await expect(row).toContainText('Bs 125,00');
+    await expect(row.getByRole('rowheader', { name, exact: true })).toBeVisible();
+    await expect(row.locator('td[data-kind=preview] img')).toHaveCount(2);
+    await expect(row.locator('.more-photos')).toHaveCount(0);
   });
 
   const catalog = '/products?q=' + encodeURIComponent(name);
@@ -178,15 +204,52 @@ test('Administrador: publica un producto con galería y lo retira de la tienda d
     const edit = row.getByRole('button', { name: 'Editar', exact: true });
     await expect(edit).toBeInViewport();
     await edit.click();
-    const save = dialog.getByRole('button', { name: 'Guardar', exact: true });
+    await expect(adminPage).toHaveURL(/\/products\/[^/]+\/edit(\?|$)/);
+    await adminPage.reload();
+    const save = adminPage.getByRole('button', { name: 'Guardar producto' });
     await expect(save).toBeInViewport();
-    await expect(dialog.getByRole('img', { name: 'Foto de portada' })).toBeAttached();
+    await expect(adminPage.getByRole('img', { name: 'Portada', exact: true })).toBeVisible();
+    await expect(adminPage.getByLabel('Nombre', { exact: true })).toHaveValue(name);
+    await expect
+      .poll(() => adminPage.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(390);
   });
 
-  await test.step('El administrador desmarca Publicada y guarda el cambio', async () => {
-    await dialog.getByRole('checkbox', { name: 'Publicada', exact: true }).uncheck();
-    await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(dialog).toBeHidden();
+  await test.step('El administrador cambia la portada, guarda y vuelve al listado filtrado', async () => {
+    await adminPage.getByRole('button', { name: 'Usar foto 2 como portada' }).click();
+    await adminPage
+      .locator('input[type=file][multiple]')
+      .setInputFiles([photoFile('/samples/coat.jpg'), photoFile('/samples/lipstick.jpg')]);
+    await adminPage.getByRole('button', { name: 'Guardar producto' }).click();
+    await expect(adminPage.getByRole('searchbox')).toHaveValue(name);
+    await expect(row.getByRole('button', { name: 'Editar' })).toBeVisible();
+  });
+
+  await test.step('El administrador ve tres miniaturas y abre las cuatro fotos desde el signo más en modo oscuro', async () => {
+    await adminPage.emulateMedia({ colorScheme: 'dark' });
+    await expect(adminPage.locator('body')).toHaveCSS('background-color', 'rgb(28, 21, 33)');
+    await adminPage.setViewportSize({ width: 1280, height: 720 });
+    const grid = row.locator('.product-thumbnails');
+    await expect(grid.locator('img')).toHaveCount(3);
+    await expect(grid).toHaveCSS('width', '59px');
+    await expect(grid).toHaveCSS('height', '59px');
+    await expect(grid.locator('.more-photos')).toHaveText('+');
+    await grid.locator('.more-photos').click();
+    const gallery = dialog.locator('.record-photos');
+    await gallery.scrollIntoViewIfNeeded();
+    await expect(gallery.getByRole('img')).toHaveCount(4);
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+  });
+
+  await test.step('El administrador oculta el producto desde la tabla y conserva sus imágenes', async () => {
+    await row.getByRole('button', { name: 'Ocultar ' + name }).click();
+    await expect(row).toContainText('Oculto');
+    await expect(row.locator('td[data-kind=preview] img')).toHaveCount(3);
+    await adminPage.getByRole('button', { name: 'Deshacer' }).click();
+    await expect(row).toContainText('Publicado');
+    await row.getByRole('button', { name: 'Ocultar ' + name }).click();
+    await expect(row).toContainText('Oculto');
   });
 
   await test.step('El visitante ya no encuentra la prenda en el catálogo ni por su enlace directo', async () => {
@@ -194,5 +257,12 @@ test('Administrador: publica un producto con galería y lo retira de la tienda d
     await expect(page.getByText('No se encontraron productos.')).toBeVisible();
     await page.goto(detail);
     await expect(page.getByRole('heading', { name: 'Página no encontrada' })).toBeVisible();
+  });
+
+  await test.step('El administrador vuelve a publicar la prenda y el visitante recupera el acceso', async () => {
+    await row.getByRole('button', { name: 'Publicar ' + name }).click();
+    await expect(row).toContainText('Publicado');
+    await page.goto(detail);
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   });
 });

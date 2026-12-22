@@ -12,6 +12,8 @@ import { type ReactNode, useId, useState } from 'react';
 import { StoreIcon } from './store-icon';
 
 const paths = {
+  publish: 'M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
+  hide: 'M3 3l18 18M9 5q8-2 13 7l-3 4M6 7q-2 2-4 5 6 10 15 6M10 10a3 3 0 0 0 4 4',
   assign: 'M3 3h9l10 10-9 9L3 12z M7 7h.5 M10 13h6 M13 10v6',
   remove: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
   pause: 'M8 5v14M16 5v14',
@@ -94,8 +96,17 @@ export function ViewDetails({
   children,
   receipt = false,
   triggerLabel,
-}: Readonly<{ title: string; children: ReactNode; receipt?: boolean; triggerLabel?: string }>) {
-  const [open, setOpen] = useState(false);
+  disclosure,
+}: Readonly<{
+  disclosure?: { open: boolean; setOpen: (value: boolean) => void };
+  title: string;
+  children: ReactNode;
+  receipt?: boolean;
+  triggerLabel?: string;
+}>) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = disclosure?.open ?? localOpen;
+  const setOpen = disclosure?.setOpen ?? setLocalOpen;
   const t = useTranslations('adminUi');
   const id = useId();
   const close = () => setOpen(false);

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { API_ENDPOINTS, endpointPath } from '@magenis/api-contract';
+import type { Prisma } from '../../../../generated/prisma/client.js';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { serialTransaction } from '../../../../infrastructure/database/transaction.js';
 import { BusinessError } from '../../../shared/business-error.js';
@@ -22,6 +23,46 @@ function nameOf(name: string) {
   if (!name.trim()) throw new BusinessError('INVALID_INPUT', 400);
   return name.trim();
 }
+async function validateClassification(
+  tx: Prisma.TransactionClient,
+  categoryId: string,
+  subcategoryIds: string[],
+) {
+  const category = await tx.category.findFirst({
+    where: { id: categoryId, active: true },
+  });
+  const applicable = await tx.subcategory.count({
+    where: {
+      id: { in: subcategoryIds },
+      active: true,
+      OR: [{ categories: { none: {} } }, { categories: { some: { id: categoryId } } }],
+    },
+  });
+  if (!category || applicable !== subcategoryIds.length)
+    throw new BusinessError('INVALID_CLASSIFICATION');
+}
+
+async function changeDiscount(
+  tx: Prisma.TransactionClient,
+  input: ProductCommand,
+  current: string | null,
+) {
+  const { id, revision, assign } = input.discountChange!;
+  if (!input.id) throw new BusinessError('INVALID_INPUT', 400);
+  if (assign && current) throw new BusinessError('DISCOUNT_OCCUPIED');
+  if (!assign && current !== id) throw new BusinessError('DISCOUNT_CHANGED');
+  // Invalidate stale bulk selections when the product editor changes membership.
+  const updated = await tx.discount.updateMany({
+    where: { id, revision },
+    data: { revision: { increment: 1 } },
+  });
+  if (!updated.count) throw new BusinessError('DISCOUNT_CHANGED');
+  if (!assign) return null;
+  const discount = await tx.discount.findUniqueOrThrow({ where: { id } });
+  validOffer(input.price, discount);
+  return id;
+}
+
 export class PrismaCatalogEditor implements CatalogEditor {
   constructor(private readonly db: Database) {}
   category(input: CategoryCommand) {
@@ -74,6 +115,28 @@ export class PrismaCatalogEditor implements CatalogEditor {
         : tx.subcategory.create({ data: { ...data, categories: { connect: links } } });
     });
   }
+  publication(productId: string, active: boolean) {
+    return serialTransaction(this.db, async (tx) => {
+      const where = { id: productId };
+      const current = await tx.product.findUniqueOrThrow({
+        where,
+        select: {
+          id: true,
+          active: true,
+          categoryId: true,
+          subcategories: { select: { id: true } },
+        },
+      });
+      if (current.active === active) return { id: current.id, active };
+      if (active)
+        await validateClassification(
+          tx,
+          current.categoryId,
+          current.subcategories.map(({ id }) => id),
+        );
+      return tx.product.update({ where, data: { active }, select: { id: true, active: true } });
+    });
+  }
   product(input: ProductCommand) {
     return serialTransaction(this.db, async (tx) => {
       const previous = input.id
@@ -82,21 +145,14 @@ export class PrismaCatalogEditor implements CatalogEditor {
             include: { discount: true },
           })
         : null;
-      if (previous?.discount) validOffer(input.price, previous.discount);
+      const discountId = input.discountChange
+        ? await changeDiscount(tx, input, previous?.discountId ?? null)
+        : undefined;
+      if (discountId === undefined && previous?.discount)
+        validOffer(input.price, previous.discount);
       const stock = previous?.stock ?? input.initialStock ?? 1;
       if (input.active && (!previous || stock > 0 || !previous.active)) {
-        const category = await tx.category.findFirst({
-          where: { id: input.categoryId, active: true },
-        });
-        const applicable = await tx.subcategory.count({
-          where: {
-            id: { in: input.subcategoryIds },
-            active: true,
-            OR: [{ categories: { none: {} } }, { categories: { some: { id: input.categoryId } } }],
-          },
-        });
-        if (!category || applicable !== input.subcategoryIds.length)
-          throw new BusinessError('INVALID_CLASSIFICATION');
+        await validateClassification(tx, input.categoryId, input.subcategoryIds);
       }
       const additionalImages = input.additionalImages ?? previous?.additionalImages ?? [];
       const paths = [input.image, ...additionalImages];
@@ -130,7 +186,11 @@ export class PrismaCatalogEditor implements CatalogEditor {
       return previous
         ? tx.product.update({
             where: { id: previous.id },
-            data: { ...data, subcategories: { set: links } },
+            data: {
+              ...data,
+              ...(discountId !== undefined && { discountId }),
+              subcategories: { set: links },
+            },
           })
         : tx.product.create({
             data: {

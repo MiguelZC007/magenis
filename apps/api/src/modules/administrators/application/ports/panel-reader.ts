@@ -1,4 +1,9 @@
-import type { AdminPage, AdminRow, CatalogOptions } from '@magenis/api-contract';
+import type {
+  AdminPage,
+  AdminProductDetail,
+  AdminRow,
+  CatalogOptions,
+} from '@magenis/api-contract';
 import type { AdminPagination, CommerceListQuery } from '../../../shared/admin-pagination.js';
 export interface CatalogListQuery extends AdminPagination {
   state?: 'active' | 'inactive';
@@ -10,6 +15,7 @@ export interface CatalogListQuery extends AdminPagination {
   general?: 'yes' | 'no';
 }
 export abstract class PanelReader {
+  abstract product(productId: string): Promise<AdminProductDetail>;
   abstract productPage(query: CatalogListQuery): Promise<AdminPage<AdminRow>>;
   abstract subcategoryPage(query: CatalogListQuery): Promise<AdminPage<AdminRow>>;
   abstract accountPage(

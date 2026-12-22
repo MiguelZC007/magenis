@@ -1,4 +1,4 @@
-import { endpointPath, type Endpoint } from '@magenis/api-contract';
+import { type Endpoint, endpointPath } from '@magenis/api-contract';
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -13,6 +13,7 @@ export interface RequestOptions {
   body?: unknown;
   token?: string;
   signal?: AbortSignal;
+  responseType?: 'blob';
 }
 export async function request<T>(endpoint: Endpoint, options: RequestOptions = {}): Promise<T> {
   const base =
@@ -34,5 +35,5 @@ export async function request<T>(endpoint: Endpoint, options: RequestOptions = {
     const data = await res.json().catch(() => ({}));
     throw new ApiError(data.code ?? 'INTERNAL_ERROR', res.status);
   }
-  return res.json() as Promise<T>;
+  return (options.responseType === 'blob' ? res.blob() : res.json()) as Promise<T>;
 }

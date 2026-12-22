@@ -1,5 +1,5 @@
-import { Controller, Inject, Query } from '@nestjs/common';
 import { API_ENDPOINTS as routes } from '@magenis/api-contract';
+import { Controller, Inject, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
 import { PanelReader } from '../../../application/ports/panel-reader.js';
 import { CatalogAdminListQuery, SalesAdminListQuery } from './admin-list-query.dto.js';
@@ -10,6 +10,11 @@ export class PanelController {
     @Query() query: CatalogAdminListQuery,
   ) {
     return this.panel.productPage(query);
+  }
+  @HttpEndpoint(routes.catalog.products.detail, 'ADMIN') product(
+    @Param('productId', ParseUUIDPipe) productId: string,
+  ) {
+    return this.panel.product(productId);
   }
   @HttpEndpoint(routes.inventory.page, 'ADMIN') inventoryPage(
     @Query() query: CatalogAdminListQuery,

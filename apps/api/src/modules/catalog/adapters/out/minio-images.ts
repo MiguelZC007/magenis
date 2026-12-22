@@ -1,10 +1,10 @@
-import type { ProductImages } from '../../application/ports/product-images.js';
-import { fileTypeFromBuffer } from 'file-type';
-import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { API_ENDPOINTS, endpointPath } from '@magenis/api-contract';
+import { fileTypeFromBuffer } from 'file-type';
+import sharp from 'sharp';
 import type { Database } from '../../../../infrastructure/database/client.js';
 import { BusinessError } from '../../../shared/business-error.js';
+import type { ProductImages } from '../../application/ports/product-images.js';
 
 export class MinioImages implements ProductImages {
   constructor(private readonly db: Database) {}
@@ -46,12 +46,33 @@ export class MinioImages implements ProductImages {
     return { image: endpointPath(API_ENDPOINTS.catalog.media.image, { key }) };
   }
   async read(key: string) {
+    return this.readStored(key, true);
+  }
+
+  async preview(key: string, thumbnail: boolean) {
+    const image = await this.readStored(key, false);
+    return sharp(image.bytes)
+      .rotate()
+      .resize({
+        width: thumbnail ? 72 : 720,
+        height: thumbnail ? 90 : 900,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+      .webp()
+      .toBuffer();
+  }
+
+  private async readStored(key: string, publishedOnly: boolean) {
     const image = await this.db.uploadedImage.findUnique({ where: { key } });
     const path = endpointPath(API_ENDPOINTS.catalog.media.image, { key });
     if (
       !image ||
       !(await this.db.product.findFirst({
-        where: { active: true, OR: [{ image: path }, { additionalImages: { has: path } }] },
+        where: {
+          ...(publishedOnly && { active: true }),
+          OR: [{ image: path }, { additionalImages: { has: path } }],
+        },
         select: { id: true },
       }))
     )

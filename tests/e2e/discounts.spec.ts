@@ -83,3 +83,51 @@ test('Administrador: asigna una oferta exclusiva a varias prendas y el cliente c
     await expect(customer.getByRole('article').locator('del')).toHaveText('Bs 100,00');
   });
 });
+
+test('Administrador: asigna y quita un descuento desde la ficha y vuelve al listado filtrado', async ({
+  adminPage,
+  data,
+  db,
+  page,
+}) => {
+  const product = await data.product({ price: 10000, cost: 8500 });
+  const discount = await db.discount.create({
+    data: { name: data.key + ' Verano', kind: 'PERCENT', value: 2000 },
+  });
+  const row = adminPage.getByRole('row').filter({ hasText: product.name });
+  const trail = adminPage.getByRole('navigation', { name: 'Ruta de navegación' });
+  const selector = adminPage.getByRole('combobox', { name: 'Descuento', exact: true });
+  const save = adminPage.getByRole('button', { name: 'Guardar producto' });
+  await test.step('El administrador abre la edición desde la búsqueda y vuelve por la ruta de navegación', async () => {
+    await adminPage.goto('/admin/products?q=' + data.key);
+    await row.getByRole('button', { name: 'Editar' }).click();
+    await expect(trail).toContainText('Editar producto');
+    await trail.getByRole('link', { name: 'Productos' }).click();
+    await expect(adminPage.getByRole('searchbox')).toHaveValue(data.key);
+  });
+  await test.step('El administrador elige una promoción del 20 %, revisa el precio y guarda', async () => {
+    await row.getByRole('button', { name: 'Editar' }).click();
+    await selector.selectOption(discount.id);
+    await expect(adminPage.getByText('Precio inferior al costo')).toBeVisible();
+    await expect(adminPage.locator('.product-live del')).toHaveText('Bs 100,00');
+    await expect(adminPage.locator('.product-live')).toContainText('Bs 80,00');
+    await save.click();
+    await expect(row).toContainText('Bs 80,00');
+  });
+  await test.step('El visitante ve el precio rebajado en la tienda', async () => {
+    await page.goto('/products?q=' + data.key);
+    await expect(page.getByRole('article')).toContainText('Bs 80,00');
+  });
+  await test.step('El administrador comprueba la promoción en el celular y la retira', async () => {
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    await row.getByRole('button', { name: 'Editar' }).click();
+    await expect(selector).toHaveValue(discount.id);
+    await expect
+      .poll(() => adminPage.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(390);
+    await selector.selectOption('');
+    await save.click();
+    await expect(row).toContainText('Bs 100,00');
+    await expect(row.locator('del')).toHaveCount(0);
+  });
+});

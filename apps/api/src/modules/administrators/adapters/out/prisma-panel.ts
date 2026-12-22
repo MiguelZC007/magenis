@@ -139,6 +139,25 @@ function productCriteria(query: CatalogListQuery): Prisma.ProductWhereInput {
 
 export class PrismaPanel implements PanelReader {
   constructor(private readonly db: Database) {}
+  async product(productId: string) {
+    const [row, discounts] = await this.db.$transaction(
+      [
+        this.db.product.findUniqueOrThrow({ where: { id: productId }, include: productInclude }),
+        this.db.discount.findMany({ orderBy: [...alphabetical] }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    return {
+      ...productRow(row),
+      discountId: row.discountId,
+      discounts: discounts.map(({ startsAt, endsAt, ...discount }) => ({
+        ...discount,
+        startsAt: startsAt?.toISOString() ?? null,
+        endsAt: endsAt?.toISOString() ?? null,
+      })),
+    };
+  }
+
   async products() {
     return (
       await this.db.product.findMany({ include: productInclude, orderBy: [...alphabetical] })
@@ -268,9 +287,18 @@ export class PrismaPanel implements PanelReader {
     const select = { id: true, name: true, active: true };
     const [categories, subcategories] = await this.db.$transaction([
       this.db.category.findMany({ select, orderBy: [...alphabetical] }),
-      this.db.subcategory.findMany({ select, orderBy: [...alphabetical] }),
+      this.db.subcategory.findMany({
+        select: { ...select, categories: { select: { id: true } } },
+        orderBy: [...alphabetical],
+      }),
     ]);
-    return { categories, subcategories };
+    return {
+      categories,
+      subcategories: subcategories.map(({ categories: links, ...item }) => ({
+        ...item,
+        categoryIds: links.map(({ id }) => id),
+      })),
+    };
   }
 
   async sales() {

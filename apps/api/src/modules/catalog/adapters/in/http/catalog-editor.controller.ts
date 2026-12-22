@@ -1,8 +1,9 @@
-import { Body, Controller, Inject } from '@nestjs/common';
 import { API_ENDPOINTS } from '@magenis/api-contract';
+import { Body, Controller, Inject, Param, ParseUUIDPipe } from '@nestjs/common';
 import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
 import { CatalogEditor } from '../../../application/ports/catalog-editor.js';
-import { CategoryEdit, SubcategoryEdit, ProductEdit } from './edit.dto.js';
+import { CategoryEdit, ProductEdit, ProductPublication, SubcategoryEdit } from './edit.dto.js';
+
 const { catalog } = API_ENDPOINTS;
 @Controller()
 export class CatalogEditorController {
@@ -12,6 +13,12 @@ export class CatalogEditorController {
   }
   @HttpEndpoint(catalog.subcategories.save, 'ADMIN') subcategory(@Body() body: SubcategoryEdit) {
     return this.editor.subcategory(body);
+  }
+  @HttpEndpoint(catalog.products.publication, 'ADMIN') publication(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body() body: ProductPublication,
+  ) {
+    return this.editor.publication(productId, body.active);
   }
   @HttpEndpoint(catalog.products.save, 'ADMIN') product(@Body() body: ProductEdit) {
     return this.editor.product(body);

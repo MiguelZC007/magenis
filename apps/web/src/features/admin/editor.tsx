@@ -1,6 +1,5 @@
 'use client';
 import { type AdminRow, API_ENDPOINTS as api, type CatalogOptions } from '@magenis/api-contract';
-import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -48,35 +47,13 @@ function formText(data: FormData, key: string) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-async function upload(file: File) {
-  const payload = new FormData();
-  payload.append('image', file);
-  const result = await authenticated<{ image: string }>(api.catalog.media.upload, {
-    body: payload,
-  });
-  return result.image;
-}
-
-async function productImages(data: FormData, row: AdminRow | null) {
-  const cover = data.get('image');
-  const image = cover instanceof File && cover.size ? await upload(cover) : row?.image;
-  if (!image) throw new ApiError('INVALID_IMAGE', 400);
-  const removed = new Set(data.getAll('removedImages'));
-  const kept = (row?.additionalImages ?? []).filter((path) => !removed.has(path));
-  const files = data
-    .getAll('galleryFiles')
-    .filter((file): file is File => file instanceof File && file.size > 0);
-  const uploaded = await Promise.all(files.map(upload));
-  return { image, additionalImages: [...kept, ...uploaded] };
-}
-
 export function Editor({
   section,
   row,
   close,
   saved,
 }: Readonly<{
-  section: Section;
+  section: Exclude<Section, 'products'>;
   row: AdminRow | null;
   close: () => void;
   saved: () => void;
@@ -102,7 +79,7 @@ export function Editor({
   const inventoryPending =
     section === 'inventory' &&
     (!Number.isInteger(units) || units < 1 || !availability.sources || (split && !withdrawn));
-  const needsOptions = section === 'products' || section === 'subcategories';
+  const needsOptions = section === 'subcategories';
   const optionsPending = needsOptions && options === null;
   useEffect(() => {
     if (needsOptions)
@@ -115,7 +92,6 @@ export function Editor({
     setError(null);
     setBusy(true);
     const text = (key: string) => formText(data, key);
-    const num = (key: string) => z.number().parse(Number(text(key)));
     const name = text('name'),
       id = row?.id,
       active = data.has('active');
@@ -130,25 +106,6 @@ export function Editor({
             body: { id, name, active, categoryIds: data.getAll('categories') },
           });
           break;
-        case 'products': {
-          const { image, additionalImages } = await productImages(data, row);
-          const body = {
-            id,
-            name,
-            active,
-            image,
-            additionalImages,
-            categoryId: text('category'),
-            subcategoryIds: data.getAll('subcategories'),
-            description: text('description'),
-            price: Math.round(num('price') * 100),
-            cost: Math.round(num('cost') * 100),
-            inQuotation: data.has('inQuotation'),
-            ...(!row ? { initialStock: num('stock') } : {}),
-          };
-          await authenticated(api.catalog.products.save, { body });
-          break;
-        }
         case 'customers':
           await authenticated(api.customers.rename, {
             params: { customerId: row!.id },
@@ -218,119 +175,9 @@ export function Editor({
       submit={save}
       busy={busy}
       disabled={optionsPending || inventoryPending}
-      wide={section === 'products'}
       destructive={section === 'sales'}
     >
-      {!['sales', 'inventory', 'products'].includes(section) &&
-        field('name', 'auth.name', row?.name)}
-      {section === 'products' && (
-        <>
-          <fieldset className="admin-form-section">
-            <legend>{t('adminUi.data')}</legend>
-            {field('name', 'auth.name', row?.name)}
-            <label>
-              {t('panel.categories')}
-              <select
-                key={String(!!options)}
-                name="category"
-                required
-                disabled={!options}
-                defaultValue={row?.categoryId ?? ''}
-              >
-                <option value="">{t('editor.choose')}</option>
-                {options?.categories
-                  .filter((c) => c.active || c.id === row?.categoryId)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              {t('panel.subcategories')}
-              <select
-                key={String(!!options)}
-                name="subcategories"
-                multiple
-                disabled={!options}
-                defaultValue={row?.linkedIds ?? []}
-              >
-                {options?.subcategories
-                  .filter((s) => s.active || row?.linkedIds?.includes(s.id))
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              {t('editor.description')}
-              <textarea name="description" rows={3} defaultValue={row?.description} />
-            </label>
-            <label>
-              <input type="checkbox" name="active" defaultChecked={row?.active ?? true} />
-              {t('adminUi.published')}
-            </label>
-          </fieldset>
-          <fieldset className="admin-form-section">
-            <legend>{t('adminUi.pricing')}</legend>
-            {field('price', 'editor.price', (row?.amount ?? 0) / 100, 'number')}
-            {field('cost', 'editor.cost', (row?.cost ?? 0) / 100, 'number')}
-            {row ? (
-              <p>{t('cart.stock', { count: row.stock ?? 0 })}</p>
-            ) : (
-              field('stock', 'panel.stock', 1, 'number')
-            )}
-            <label>
-              <input type="checkbox" name="inQuotation" defaultChecked={row?.inQuotation} />
-              {t('states.IN_QUOTATION')}
-            </label>
-          </fieldset>
-          <fieldset className="admin-form-section">
-            <legend>{t('adminUi.photos')}</legend>
-            {row?.image && (
-              <Image
-                className="admin-photo-preview"
-                src={row.image}
-                width={72}
-                height={72}
-                alt={t('editor.image')}
-              />
-            )}
-            <label>
-              {t('editor.image')}
-              <input
-                type="file"
-                name="image"
-                accept="image/jpeg,image/png,image/webp"
-                required={!row?.image}
-                lang={locale}
-              />
-            </label>
-            <label>
-              {t('editor.galleryFiles')}
-              <input
-                type="file"
-                name="galleryFiles"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                lang={locale}
-              />
-            </label>
-            {row?.additionalImages?.map((path, index) => (
-              <div className="admin-photo-row" key={path}>
-                <Image className="admin-photo-preview" src={path} width={72} height={72} alt="" />
-                <label>
-                  <input type="checkbox" name="removedImages" value={path} />
-                  {t('editor.removeGalleryPhoto', { number: index + 2 })}
-                </label>
-              </div>
-            ))}
-          </fieldset>
-        </>
-      )}
+      {!['sales', 'inventory'].includes(section) && field('name', 'auth.name', row?.name)}
       {section === 'subcategories' && options && (
         <label>
           {t('editor.associated')}

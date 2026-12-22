@@ -1,10 +1,12 @@
-import { OptionalStockOrigins } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
+import type { ProductDiscountChange } from '@magenis/api-contract';
+import { Type } from 'class-transformer';
 import {
   ArrayUnique,
   IsArray,
   IsBoolean,
   IsEmail,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,7 +14,10 @@ import {
   Max,
   Min,
   MinLength,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { OptionalStockOrigins } from '../../../../inventory/adapters/in/http/stock-origin.dto.js';
 export class CategoryEdit {
   @IsOptional() @IsUUID() id?: string;
   @IsString() @Length(1, 120) name!: string;
@@ -21,7 +26,20 @@ export class CategoryEdit {
 export class SubcategoryEdit extends CategoryEdit {
   @IsArray() @ArrayUnique() @IsUUID(undefined, { each: true }) categoryIds!: string[];
 }
+export class ProductPublication {
+  @IsBoolean() active!: boolean;
+}
+class DiscountChange implements ProductDiscountChange {
+  @IsUUID() id!: string;
+  @IsInt() @Min(1) @Max(2147483647) revision!: number;
+  @IsBoolean() assign!: boolean;
+}
 export class ProductEdit extends CategoryEdit {
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => DiscountChange)
+  discountChange?: DiscountChange;
   @IsString() @Length(0, 4000) description!: string;
   @IsUUID() categoryId!: string;
   @IsArray() @ArrayUnique() @IsUUID(undefined, { each: true }) subcategoryIds!: string[];
