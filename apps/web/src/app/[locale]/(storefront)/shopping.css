@@ -73,7 +73,7 @@
   max-width: 260px;
 }
 .order-access h2 {
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   font-size: clamp(34px, 4vw, 44px);
 }
 .order-access p {
@@ -125,7 +125,7 @@
   padding-bottom: 10px;
 }
 .cart-list-heading strong {
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   font-size: 1.15rem;
 }
 .cart-list-heading .MuiButton-root {
@@ -159,7 +159,7 @@
   margin-bottom: 6px;
 }
 .cart-info strong {
-  color: var(--brand-dark);
+  color: var(--brand-strong);
 }
 .cart-info strong,
 .cart-info del {
@@ -168,7 +168,7 @@
 .cart-stock {
   gap: 4px;
   margin-top: 4px;
-  color: #30604e;
+  color: var(--brand-success);
 }
 .cart-stock svg {
   width: 17px;
@@ -190,7 +190,7 @@
 .cart-controls .money,
 .order-card .money {
   font-size: 1.16rem;
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   font-weight: 700;
 }
 .cart-controls > span,
@@ -293,7 +293,7 @@
 }
 .cart-submit > div {
   font-size: 1.2rem;
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   font-weight: 600;
 }
 .cart-submit > div strong {
@@ -317,7 +317,7 @@
 }
 .order-filters button {
   border: 1px solid var(--brand-border);
-  background: white;
+  background: var(--brand-paper);
   color: var(--brand-purple);
   border-radius: 24px;
   padding: 8px 16px;
@@ -331,7 +331,7 @@
 .order-filters [aria-pressed='true'] {
   background: var(--brand-lavender);
   border-color: var(--brand-purple);
-  color: var(--brand-dark);
+  color: var(--brand-strong);
 }
 .order-list {
   display: grid;
@@ -350,15 +350,15 @@
 .order-card h2 {
   font-size: 1.05rem;
   margin-bottom: 2px;
-  color: var(--brand-dark);
+  color: var(--brand-strong);
 }
 .order-status {
   display: inline-flex;
   white-space: nowrap;
   gap: 6px;
   align-items: center;
-  background: #eeedf1;
-  color: #54525b;
+  background: var(--brand-neutralBg);
+  color: var(--brand-neutral);
   border-radius: 18px;
   padding: 5px 12px;
   font-size: 0.86rem;
@@ -373,14 +373,14 @@
 }
 .order-status[data-state='PENDING'] {
   background: var(--brand-gold);
-  color: #765213;
+  color: var(--brand-warning);
 }
 .order-status:is([data-state='APPROVED'], [data-state='COMPLETED']) {
-  background: #dcf5eb;
-  color: #30604e;
+  background: var(--brand-successBg);
+  color: var(--brand-success);
 }
 .order-status[data-state='REJECTED'] {
-  background: #ffe5eb;
+  background: var(--brand-errorBg);
   color: var(--brand-error);
 }
 .order-card ul {
@@ -407,7 +407,7 @@
   min-height: 44px;
   padding-inline: 18px;
   background: var(--brand-wash);
-  color: var(--brand-dark);
+  color: var(--brand-strong);
 }
 .order-card .order-details:hover {
   background: var(--brand-pink);
@@ -434,9 +434,9 @@
     position: fixed;
     inset: auto 0 0;
     z-index: 2;
-    background: white;
+    background: var(--brand-paper);
     border-top: 1px solid var(--brand-border);
-    box-shadow: 0 -5px 24px rgb(89 57 101 / 8%);
+    box-shadow: 0 -5px 24px color-mix(in srgb, var(--brand-shadow) 8%, transparent);
     gap: 8px;
     padding: 12px 5vw calc(12px + env(safe-area-inset-bottom));
   }

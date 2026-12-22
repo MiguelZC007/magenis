@@ -19,6 +19,7 @@ for (const mobile of [false, true]) {
     });
     const confirm = page.getByRole('button', { name: 'Confirmar venta' });
     await test.step('El vendedor abre Caja y comprueba que no puede confirmar una venta vacía', async () => {
+      await page.emulateMedia({ colorScheme: mobile ? 'dark' : 'light' });
       await page.setViewportSize(
         mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
       );
@@ -199,7 +200,14 @@ for (const mobile of [false, true]) {
     await test.step('El vendedor comprueba que la impresión contiene solo el recibo con el importe cobrado', async () => {
       const detail = page.getByRole('dialog');
       await expect(detail.getByRole('button', { name: 'Imprimir' })).toBeVisible();
+      const paper = detail.locator('.receipt-body');
+      await expect(paper).toHaveCSS(
+        'background-color',
+        mobile ? 'rgb(42, 32, 49)' : 'rgb(255, 255, 255)',
+      );
       await page.emulateMedia({ media: 'print' });
+      await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(detail.locator('.receipt')).toHaveCSS('color', 'rgb(73, 57, 79)');
       await expect(page.locator('.admin-workspace')).toBeHidden();
       await expect(detail.getByRole('button')).toHaveCount(0);
       await expect(detail.getByText('Total', { exact: true }).locator('..')).toContainText(amount);

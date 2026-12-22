@@ -3,9 +3,9 @@
 import Tooltip from '@mui/material/Tooltip';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslations } from 'next-intl';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Feedback } from '@/components/feedback';
-import { LanguageSwitch } from '@/components/language-switch';
+import { HeaderPreferences } from '@/components/header-preferences';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { signOut } from '@/lib/api/session';
 import { NavigationIcon } from './navigation-icon';
@@ -122,9 +122,7 @@ export function AdminWorkspace({ children }: Readonly<{ children: React.ReactNod
           <Link href="/admin" aria-label={'Magenis Store ' + t('nav.admin')}>
             {t('nav.admin')}
           </Link>
-          <Suspense>
-            <LanguageSwitch />
-          </Suspense>
+          <HeaderPreferences />
         </header>
         <main className="admin-main">
           {!!error && <Feedback error={error} />}

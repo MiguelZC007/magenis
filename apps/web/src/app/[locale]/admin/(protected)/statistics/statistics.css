@@ -32,7 +32,7 @@
   color: var(--brand-muted);
 }
 .statistics-tabs .MuiTab-root.Mui-selected {
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   background: var(--brand-lavender);
   border-radius: 6px 6px 0 0;
 }
@@ -186,10 +186,10 @@
   margin-bottom: 0;
 }
 .statistics-review {
-  border-inline-start: 4px solid #b56811;
+  border-inline-start: 4px solid var(--brand-warning);
   padding: 12px 16px;
   margin-top: 14px;
-  background: color-mix(in srgb, #e69824 10%, var(--brand-surface));
+  background: color-mix(in srgb, var(--brand-warning) 10%, var(--brand-surface));
   font-size: 0.9rem;
 }
 .statistics-review p,
@@ -226,7 +226,7 @@
 .statistics-column .statistics-outside,
 .statistics-meter .statistics-outside,
 .statistics-legend span + span::before {
-  background: repeating-linear-gradient(135deg, #f5d89f 0 3px, #b56811 3px 5px);
+  background: repeating-linear-gradient(135deg, var(--brand-gold) 0 3px, var(--brand-warning) 3px 5px);
 }
 .statistics-plot {
   display: flex;
@@ -272,7 +272,7 @@
 }
 .statistics-column:hover,
 .statistics-column:focus-visible {
-  outline: 2px solid var(--brand-lilac);
+  outline: 2px solid var(--brand-outline);
   outline-offset: -2px;
 }
 button.statistics-column:enabled {
@@ -306,7 +306,7 @@ button.statistics-column:enabled {
 .statistics-world {
   width: 100%;
   max-height: 300px;
-  stroke: var(--brand-white);
+  stroke: var(--brand-paper);
   stroke-width: 2px;
 }
 .statistics-locations h3 {

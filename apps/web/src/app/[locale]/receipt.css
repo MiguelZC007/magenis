@@ -25,13 +25,13 @@
   border-radius: 8px 8px 0 0;
   background: transparent;
   box-shadow: none;
-  filter: drop-shadow(0 12px 25px rgb(48 23 59 / 22%));
+  filter: drop-shadow(0 12px 25px color-mix(in srgb, var(--brand-shadow) 22%, transparent));
 }
 .receipt-dialog .MuiDialog-paper::after {
   content: '';
   flex: none;
   height: 7px;
-  background: conic-gradient(from -45deg at bottom, white 90deg, transparent 0) center top / 14px
+  background: conic-gradient(from -45deg at bottom, var(--brand-paper) 90deg, transparent 0) center top / 14px
     7px;
 }
 .receipt-actions {
@@ -39,11 +39,11 @@
   justify-content: space-between;
   align-items: flex-start;
   padding: 16px 18px 4px;
-  background: white;
+  background: var(--brand-paper);
 }
 .receipt-dialog .receipt-body {
   padding: 0 clamp(18px, 6vw, 32px) 22px;
-  background: white;
+  background: var(--brand-paper);
 }
 .receipt {
   color: var(--brand-ink);
@@ -55,7 +55,7 @@
 .receipt-brand,
 .receipt footer {
   text-align: center;
-  color: var(--brand-dark);
+  color: var(--brand-strong);
 }
 .receipt-brand strong {
   font:
@@ -129,7 +129,7 @@
   font-size: 1.35rem;
 }
 .receipt .sale-total :is(dt, dd) {
-  color: var(--brand-dark);
+  color: var(--brand-strong);
   font-weight: 750;
 }
 .receipt footer {

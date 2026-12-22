@@ -1,11 +1,10 @@
 import './shopping.css';
-import { Suspense } from 'react';
 import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
-import { LanguageSwitch } from '@/components/language-switch';
-import { StoreIcon } from '@/components/store-icon';
+import { HeaderPreferences } from '@/components/header-preferences';
 import { StoreFooter } from '@/components/store-footer';
+import { StoreIcon } from '@/components/store-icon';
+import { Link } from '@/i18n/navigation';
 
 export default async function StorefrontLayout({
   children,
@@ -14,7 +13,7 @@ export default async function StorefrontLayout({
   return (
     <>
       <header className="masthead">
-        <Link href="/" className="wordmark">
+        <Link href="/" className="wordmark" aria-label="Magenis Store">
           <Image
             className="brand-logo"
             src="/brand/logo-circle.webp"
@@ -38,9 +37,7 @@ export default async function StorefrontLayout({
             <span>{t('cart')}</span>
           </Link>
         </nav>
-        <Suspense>
-          <LanguageSwitch />
-        </Suspense>
+        <HeaderPreferences />
       </header>
       <main className="store-main">{children}</main>
       <StoreFooter />

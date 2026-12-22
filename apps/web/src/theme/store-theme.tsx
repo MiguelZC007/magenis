@@ -1,16 +1,32 @@
 'use client';
-import { createTheme, ThemeProvider, type ThemeOptions } from '@mui/material/styles';
-import { esES, enUS } from '@mui/material/locale';
+import GlobalStyles from '@mui/material/GlobalStyles';
+import { enUS, esES } from '@mui/material/locale';
+import { createTheme, type ThemeOptions, ThemeProvider } from '@mui/material/styles';
 import { useLocale } from 'next-intl';
-import { brandColors } from './brand-colors';
+import {
+  brandStyles,
+  darkColors,
+  lightColors,
+  modeStorageKey,
+  schemeAttribute,
+} from './brand-colors';
+
+function palette(colors: typeof lightColors) {
+  return {
+    primary: { main: colors.purple, contrastText: colors.canvas },
+    secondary: { main: lightColors.pink, contrastText: lightColors.ink },
+    background: { default: colors.canvas, paper: colors.paper },
+    text: { primary: colors.ink, secondary: colors.muted },
+    divider: colors.border,
+    error: { main: colors.error },
+  };
+}
+
 const options: ThemeOptions = {
-  palette: {
-    primary: { main: brandColors.purple, dark: brandColors.dark, contrastText: brandColors.white },
-    secondary: { main: brandColors.pink, contrastText: brandColors.ink },
-    background: { default: brandColors.white, paper: brandColors.white },
-    text: { primary: brandColors.ink, secondary: brandColors.muted },
-    divider: brandColors.border,
-    error: { main: brandColors.error },
+  cssVariables: { colorSchemeSelector: schemeAttribute },
+  colorSchemes: {
+    light: { palette: palette(lightColors) },
+    dark: { palette: palette(darkColors) },
   },
   typography: {
     fontFamily: '"DM Sans Variable", sans-serif',
@@ -23,21 +39,31 @@ const options: ThemeOptions = {
       styleOverrides: {
         root: {
           '&.MuiButton-contained.MuiButton-colorPrimary:not(.Mui-disabled)': {
-            backgroundColor: brandColors.pink,
-            color: brandColors.dark,
-            '&:hover': { backgroundColor: brandColors.rose },
+            backgroundColor: 'var(--brand-accent)',
+            color: 'var(--brand-onAccent)',
+            '&:hover': { backgroundColor: 'var(--brand-accentHover)' },
           },
-          '&.Mui-focusVisible': { outline: `3px solid ${brandColors.purple}`, outlineOffset: 2 },
+          '&.Mui-focusVisible': { outline: '3px solid var(--brand-purple)', outlineOffset: 2 },
         },
       },
     },
     MuiOutlinedInput: {
-      styleOverrides: { notchedOutline: { borderColor: brandColors.outline } },
+      styleOverrides: { notchedOutline: { borderColor: 'var(--brand-outline)' } },
     },
   },
 };
 const themes = { es: createTheme(options, esES), en: createTheme(options, enUS) };
 export function StoreTheme({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = useLocale();
-  return <ThemeProvider theme={themes[locale === 'en' ? 'en' : 'es']}>{children}</ThemeProvider>;
+  return (
+    <ThemeProvider
+      theme={themes[locale === 'en' ? 'en' : 'es']}
+      modeStorageKey={modeStorageKey}
+      defaultMode="system"
+      disableTransitionOnChange
+    >
+      <GlobalStyles styles={brandStyles} />
+      {children}
+    </ThemeProvider>
+  );
 }

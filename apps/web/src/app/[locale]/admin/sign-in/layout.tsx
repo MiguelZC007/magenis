@@ -1,6 +1,5 @@
-import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
-import { LanguageSwitch } from '@/components/language-switch';
+import { HeaderPreferences } from '@/components/header-preferences';
 import { Link } from '@/i18n/navigation';
 
 export default async function AdminSignInLayout({
@@ -13,9 +12,7 @@ export default async function AdminSignInLayout({
         <Link href="/admin" className="admin-brand">
           Magenis Store <span>{t('admin')}</span>
         </Link>
-        <Suspense>
-          <LanguageSwitch />
-        </Suspense>
+        <HeaderPreferences />
       </header>
       <main className="admin-main">{children}</main>
     </div>
