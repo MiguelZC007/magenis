@@ -64,3 +64,22 @@ it('overlays on mobile, closes on Escape and recovers failed sign-out requests',
   });
   await screen.findByRole('alert');
 });
+
+it.each([
+  ['products/new', 'Productos', 'Crear producto'],
+  ['products/123/edit', 'Productos', 'Editar producto'],
+  ['lots/123', 'Lotes', 'Detalle del lote'],
+])('conserva la búsqueda del listado en la ruta de %s', (path, section, current) => {
+  routing.pathname = '/admin/' + path;
+  routing.params = new URLSearchParams('q=ropa');
+  render(
+    <AdminWorkspace>
+      <h1>Panel</h1>
+    </AdminWorkspace>,
+  );
+  const nav = within(screen.getByRole('navigation', { name: 'Ruta de navegación' }));
+  expect(nav.getByText(current).getAttribute('aria-current')).toBe('page');
+  expect(nav.getByRole('link', { name: section }).getAttribute('href')).toBe(
+    '/admin/' + path.split('/')[0] + '?q=ropa',
+  );
+});

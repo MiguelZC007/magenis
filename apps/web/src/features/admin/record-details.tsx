@@ -1,9 +1,9 @@
 import type { AdminRow, CatalogOption } from '@magenis/api-contract';
-import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { DetailFields } from '@/components/record-dialog';
 import { money } from '@/lib/money';
 import { AdminLoadError } from './admin-list';
+import { AdminPhoto } from './admin-photo';
 import { useProductOrigins } from './stock-selection';
 
 function InventoryOrigins({ productId }: Readonly<{ productId: string }>) {
@@ -62,12 +62,9 @@ export function ProductDetails({
       {photos.length > 0 && (
         <div className="record-photos">
           {photos.map((src, index) => (
-            <Image
+            <AdminPhoto
               key={src}
               src={src}
-              width={360}
-              height={450}
-              sizes="(max-width: 600px) 42vw, 260px"
               alt={t('catalog.galleryPhoto', {
                 name: row.name,
                 position: index + 1,

@@ -26,6 +26,8 @@ export const API_ENDPOINTS = {
       bySlug: route('GET', '/products/:slug'),
       manage: route('GET', '/admin/products'),
       page: route('GET', '/admin/products/page'),
+      detail: route('GET', '/admin/products/:productId'),
+      publication: route('POST', '/admin/products/:productId/publication'),
       save: route('POST', '/admin/products'),
     },
     categories: {
@@ -36,7 +38,11 @@ export const API_ENDPOINTS = {
       save: route('POST', '/admin/categories'),
     },
     options: route('GET', '/admin/catalog/options'),
-    media: { upload: route('POST', '/admin/media'), image: route('GET', '/media/:key') },
+    media: {
+      preview: route('GET', '/admin/media/:key'),
+      upload: route('POST', '/admin/media'),
+      image: route('GET', '/media/:key'),
+    },
     subcategories: {
       manage: route('GET', '/admin/subcategories'),
       page: route('GET', '/admin/subcategories/page'),

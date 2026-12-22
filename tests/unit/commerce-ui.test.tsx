@@ -12,6 +12,7 @@ import Cart, {
 import { AdminAccess } from '../../apps/web/src/features/admin/admin-access';
 import { Editor } from '../../apps/web/src/features/admin/editor';
 import { AdminQuotations, Panel } from '../../apps/web/src/features/admin/panel';
+import { ProductForm } from '../../apps/web/src/features/admin/product-editor';
 import { AuthForm } from '../../apps/web/src/features/auth/auth-form';
 import { AddProduct } from '../../apps/web/src/features/cart/add-product';
 import { CartPage } from '../../apps/web/src/features/cart/cart-page';
@@ -429,25 +430,25 @@ describe('administrative editor and panels', () => {
   }
   it('conserva las asociaciones inactivas del producto existente y oculta las ajenas', async () => {
     const inactive = { id: 'other', name: 'Archivada', active: false };
-    network.authenticated.mockResolvedValue({
+    const options = {
       categories: [{ id: 'c', name: 'Ropa', active: false }, inactive],
-      subcategories: [{ id: 's', name: 'Invierno', active: false }, inactive],
-    });
+      subcategories: [
+        { id: 's', name: 'Invierno', active: false, categoryIds: [] },
+        { ...inactive, categoryIds: [] },
+      ],
+    };
     const saved = vi.fn();
     render(
-      <Editor
-        section="products"
-        row={{ ...row, stock: undefined }}
-        saved={saved}
-        close={vi.fn()}
+      <ProductForm
+        options={options}
+        row={{ ...row, stock: 0, discounts: [], discountId: null }}
+        back={saved}
       />,
     );
-    fireEvent.submit(document.querySelector('form')!);
-    expect(await screen.findByDisplayValue('Ropa')).toBeTruthy();
-    expect(screen.getByDisplayValue('Invierno')).toBeTruthy();
+    expect(screen.getByDisplayValue('Ropa')).toBeTruthy();
+    expect(screen.getByText('Invierno')).toBeTruthy();
     expect(screen.queryByText('Archivada')).toBeNull();
     expect(screen.getByText('Unidades disponibles: 0')).toBeTruthy();
-    expect(network.authenticated).toHaveBeenCalledOnce();
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(saved).toHaveBeenCalledOnce());
     expect(network.authenticated).toHaveBeenLastCalledWith(API_ENDPOINTS.catalog.products.save, {
@@ -474,7 +475,7 @@ describe('administrative editor and panels', () => {
       return testPage([{ ...row, active: false, stock: undefined, offerPrice: 80 }]);
     });
     render(<Panel section="products" />);
-    await screen.findByText('Despublicada');
+    await screen.findByRole('cell', { name: /Oculto/ });
     expect(screen.getByText('Bs 1,00').tagName).toBe('DEL');
     expect(screen.getByText('Bs 0,80')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
@@ -482,7 +483,7 @@ describe('administrative editor and panels', () => {
     await screen.findByText('No hay resultados para estos filtros.');
     expect(window.location.search).toBe('?subcategory=s');
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    await screen.findByText('Despublicada');
+    await screen.findByRole('cell', { name: /Oculto/ });
     expect(window.location.search).toBe('');
   });
   it('conserva el detalle de una venta anulada sin desglose ni importe', async () => {
@@ -507,7 +508,6 @@ describe('administrative editor and panels', () => {
   it.each([
     'categories',
     'subcategories',
-    'products',
     'customers',
     'administrators',
     'inventory',
@@ -529,7 +529,7 @@ describe('administrative editor and panels', () => {
     const saved = vi.fn(),
       close = vi.fn();
     render(<Editor section={section} row={row} saved={saved} close={close} />);
-    if (section === 'products' || section === 'subcategories')
+    if (section === 'subcategories')
       await waitFor(() => expect(screen.queryAllByRole('option').length).toBeGreaterThan(1));
     if (section === 'inventory') {
       fireEvent.change(screen.getByLabelText('Tipo de ajuste'), { target: { value: 'remove' } });
@@ -564,27 +564,22 @@ describe('administrative editor and panels', () => {
     await screen.findByRole('alert');
   });
   it('rejects a product without a cover', async () => {
-    vi.mocked(window.matchMedia).mockImplementation(
-      (query) =>
-        ({
-          matches: true,
-          media: query,
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-        }) as never,
-    );
-    network.authenticated.mockResolvedValue({
-      categories: [{ id: 'c', name: 'C', active: true }],
-      subcategories: [],
-    });
     const saved = vi.fn();
-    render(<Editor section="products" row={null} saved={saved} close={vi.fn()} />);
-    expect(screen.getByRole('dialog').classList.contains('MuiDialog-paperFullScreen')).toBe(true);
+    render(
+      <ProductForm
+        options={{ categories: [{ id: 'c', name: 'C', active: true }], subcategories: [] }}
+        back={saved}
+      />,
+    );
     fill('name', 'Product');
-    await screen.findAllByRole('option', { name: 'C' });
     fill('category', 'c');
+    fill('price', '1');
+    fill('cost', '0');
     fireEvent.submit(document.querySelector('form')!);
-    await screen.findByRole('alert');
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      'Agrega al menos una foto.',
+    );
     expect(saved).not.toHaveBeenCalled();
   });
   it('filters rows, opens editors and reloads after saving', async () => {
@@ -639,7 +634,9 @@ describe('administrative editor and panels', () => {
           ? 'Ajustar inventario'
           : 'Editar';
     fireEvent.click(screen.getByRole('button', { name: action }));
-    await screen.findByRole('dialog');
+    if (section === 'products')
+      expect(routing.push).toHaveBeenCalledWith('/admin/products/' + product.id + '/edit');
+    else await screen.findByRole('dialog');
   });
   it('returns to the last available page after a filtered record is disabled', async () => {
     const item = { ...row, name: 'First category', state: 'ACTIVE' };

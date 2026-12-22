@@ -7,7 +7,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, type SubmitEvent, useId } from 'react';
+import { type ReactNode, type SubmitEvent, useId, useState } from 'react';
 import { DetailFields, ViewDetails } from '@/components/record-dialog';
 
 export function AdminHeading({
@@ -39,7 +39,9 @@ export function AdminTable<Row>({
   receipt = false,
   renderDetails,
   renderActions,
+  preview,
 }: Readonly<{
+  preview?: { heading: string; render: (row: Row, open: () => void) => ReactNode };
   rows: readonly Row[];
   rowKey: (row: Row) => string;
   columns: readonly Column<Row>[];
@@ -49,12 +51,18 @@ export function AdminTable<Row>({
   renderActions?: (row: Row) => ReactNode;
 }>) {
   const t = useTranslations('adminTable');
+  const [selected, setSelected] = useState<string>();
   return (
     <div className="admin-records">
       {/* biome-ignore lint/a11y/noRedundantRoles: Keep table semantics when CSS uses a grid. */}
-      <table role="table" className="admin-record-table">
+      <table role="table" className="admin-record-table" data-preview={!!preview}>
         <thead>
           <tr>
+            {preview && (
+              <th scope="col" data-kind="preview">
+                {preview.heading}
+              </th>
+            )}
             {columns.map(({ heading, kind }) => (
               <th key={heading} scope="col" data-kind={kind}>
                 {heading}
@@ -67,9 +75,12 @@ export function AdminTable<Row>({
         </thead>
         <tbody>
           {rows.map((row) => {
+            const id = rowKey(row);
+            const setOpen = (open: boolean) => setSelected(open ? id : undefined);
             const cells = columns.map((column) => ({ ...column, value: column.renderCell(row) }));
             return (
               <tr key={rowKey(row)}>
+                {preview && <td data-kind="preview">{preview.render(row, () => setOpen(true))}</td>}
                 {cells.map(({ heading, value, kind }, index) => {
                   const content =
                     typeof value === 'string' && (index === 0 || kind === 'detail') ? (
@@ -94,7 +105,11 @@ export function AdminTable<Row>({
                 })}
                 <td data-kind="action">
                   <div className="record-actions">
-                    <ViewDetails title={title(row)} receipt={receipt}>
+                    <ViewDetails
+                      title={title(row)}
+                      receipt={receipt}
+                      disclosure={{ open: selected === id, setOpen }}
+                    >
                       {!receipt && (
                         <DetailFields
                           fields={cells.slice(1).map(({ heading, value }) => [heading, value])}

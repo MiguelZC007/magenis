@@ -6,12 +6,13 @@ import {
   type QuoteView,
 } from '@magenis/api-contract';
 import Button from '@mui/material/Button';
+import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Feedback } from '@/components/feedback';
 import { Receipt } from '@/components/receipt';
 import { TableAction } from '@/components/record-dialog';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { authenticated } from '@/lib/api/session';
 import { money } from '@/lib/money';
 import {
@@ -24,6 +25,7 @@ import {
 } from './admin-list';
 import { AdminDialog, AdminHeading, AdminStatus, AdminTable } from './admin-ui';
 import { Editor, editorAction, editorTitle } from './editor';
+import { ProductPhotos, usePublication } from './product-list';
 import { ProductDetails } from './record-details';
 import type { Section } from './sections';
 import { loadOriginChoices, type OriginChoice, StockAllocationDialog } from './stock-selection';
@@ -246,6 +248,10 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
   const date = dateFormatter(locale);
   const isSales = section === 'sales';
   const list = useRouteAdminPage<AdminRow>(lists[section], recordFilters[section]);
+  const publication = usePublication(list.refresh);
+  const router = useRouter();
+  const search = useSearchParams().toString();
+  const suffix = search ? `?${search}` : '';
   const catalog = useCatalogOptions(['products', 'inventory', 'subcategories'].includes(section));
   const [editor, setEditor] = useState<{ row: AdminRow | null } | null>(null);
   const states = [
@@ -283,7 +289,14 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
       },
     ],
     products: [
-      { ...state, label: t('adminTable.publication') },
+      {
+        ...state,
+        label: t('adminTable.publication'),
+        options: [
+          { value: 'active', label: t('productForm.published') },
+          { value: 'inactive', label: t('productForm.hidden') },
+        ],
+      },
       category,
       {
         name: 'subcategory',
@@ -329,7 +342,7 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
     administrators: t('adminTable.administratorSearch'),
   };
   const label = searchLabels[section as keyof typeof searchLabels] ?? t('editor.filter');
-  const create = ['products', 'categories', 'subcategories', 'administrators'].includes(section);
+  const create = ['categories', 'subcategories', 'administrators'].includes(section);
   const names = {
     categories: t('adminUi.category'),
     subcategories: t('adminUi.subcategory'),
@@ -368,25 +381,28 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
       </AdminStatus>
     ) : null;
 
+  function createAction() {
+    if (isSales || section === 'products') {
+      const href = isSales ? '/admin/checkout' : `/admin/products/new${suffix}`;
+      return (
+        <Button component={Link} href={href} variant="contained">
+          {t(isSales ? 'checkout.newSale' : 'adminUi.createProduct')}
+        </Button>
+      );
+    }
+    if (!create) return null;
+    return (
+      <Button variant="contained" onClick={() => setEditor({ row: null })}>
+        {t(editorTitle(section, false))}
+      </Button>
+    );
+  }
+
   return (
-    <section className="admin-page">
-      <AdminHeading
-        title={t('panel.' + section)}
-        action={
-          isSales ? (
-            <Button component={Link} href="/admin/checkout" variant="contained">
-              {t('checkout.newSale')}
-            </Button>
-          ) : (
-            create && (
-              <Button variant="contained" onClick={() => setEditor({ row: null })}>
-                {t(editorTitle(section, false))}
-              </Button>
-            )
-          )
-        }
-      />
+    <section className="admin-page" data-section={section}>
+      <AdminHeading title={t('panel.' + section)} action={createAction()} />
       <AdminFilters {...list} fields={[{ name: 'q', label, type: 'search' }, ...fields[section]]} />
+      {section === 'products' && publication.feedback}
       {!!catalog.error && <AdminLoadError error={catalog.error} retry={catalog.refresh} />}
       <AdminListStatus {...list} />
       {!!list.data?.items.length && (
@@ -394,6 +410,14 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
           rows={list.data.items}
           rowKey={({ id }) => id}
           title={(row) => `${isSales ? t('orders.sale') : names[section]} · ${row.name}`}
+          preview={
+            section === 'products'
+              ? {
+                  heading: t('adminUi.photos'),
+                  render: (row, open) => <ProductPhotos row={row} open={open} />,
+                }
+              : undefined
+          }
           receipt={isSales}
           renderDetails={(row) => {
             if (isSales) return <Receipt order={row} date={date} status={status(row)} />;
@@ -409,11 +433,18 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
           }}
           renderActions={(row) =>
             row.state !== 'CANCELLED' && (
-              <TableAction
-                icon={actionIcon(section)}
-                label={t(editorAction(section))}
-                onClick={() => setEditor({ row })}
-              />
+              <>
+                <TableAction
+                  icon={actionIcon(section)}
+                  label={t(editorAction(section))}
+                  onClick={() =>
+                    section === 'products'
+                      ? router.push(`/admin/products/${row.id}/edit${suffix}`)
+                      : setEditor({ row })
+                  }
+                />
+                {section === 'products' && publication.action(row)}
+              </>
             )
           }
           columns={[
@@ -445,9 +476,9 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
             },
             ...(section === 'products'
               ? [
-                  { heading: t('editor.price'), kind: 'number' as const, renderCell: amount },
+                  { heading: t('productForm.price'), kind: 'number' as const, renderCell: amount },
                   {
-                    heading: t('adminTable.stock'),
+                    heading: t('panel.stock'),
                     kind: 'number' as const,
                     renderCell: (row: AdminRow) => row.stock ?? '—',
                   },
@@ -456,7 +487,7 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
                     kind: 'status' as const,
                     renderCell: (row: AdminRow) => (
                       <AdminStatus tone={row.active ? 'positive' : undefined}>
-                        {t(row.active ? 'adminUi.published' : 'adminUi.unpublished')}
+                        {t(row.active ? 'productForm.published' : 'productForm.hidden')}
                       </AdminStatus>
                     ),
                   },
@@ -475,7 +506,7 @@ function Records({ section }: Readonly<{ section: Exclude<Section, 'quotations'>
         />
       )}
       <AdminPageControls {...list} />
-      {editor && (
+      {editor && section !== 'products' && (
         <Editor
           section={section}
           row={editor.row}

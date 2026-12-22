@@ -1,3 +1,4 @@
+import type { Discount } from './discounts.js';
 import type { ManualSaleDetails, SaleDiscount } from './sales.js';
 
 export * from './discounts.js';
@@ -105,6 +106,15 @@ export interface AdminRow {
 }
 export * from './analytics.js';
 
+export interface AdminProductDetail extends AdminRow {
+  discountId: string | null;
+  discounts: Omit<Discount, 'productIds'>[];
+}
+export interface ProductDiscountChange {
+  id: string;
+  revision: number;
+  assign: boolean;
+}
 export interface AdminPage<T> {
   items: T[];
   total: number;
@@ -115,7 +125,7 @@ export interface AdminPage<T> {
 
 export interface CatalogOptions {
   categories: CatalogOption[];
-  subcategories: CatalogOption[];
+  subcategories: (CatalogOption & { categoryIds: string[] })[];
 }
 
 export interface CatalogOption {

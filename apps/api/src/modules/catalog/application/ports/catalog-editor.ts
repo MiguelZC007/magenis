@@ -1,3 +1,4 @@
+import type { ProductDiscountChange } from '@magenis/api-contract';
 export interface CategoryCommand {
   id?: string;
   name: string;
@@ -16,9 +17,14 @@ export interface ProductCommand extends CategoryCommand {
   additionalImages?: string[];
   inQuotation: boolean;
   initialStock?: number;
+  discountChange?: ProductDiscountChange;
 }
 export abstract class CatalogEditor {
   abstract category(input: CategoryCommand): Promise<unknown>;
   abstract subcategory(input: SubcategoryCommand): Promise<unknown>;
+  abstract publication(
+    productId: string,
+    active: boolean,
+  ): Promise<{ id: string; active: boolean }>;
   abstract product(input: ProductCommand): Promise<unknown>;
 }

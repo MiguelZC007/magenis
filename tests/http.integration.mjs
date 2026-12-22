@@ -1,8 +1,8 @@
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { test } from 'bun:test';
+import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { DATABASE } from '../apps/api/src/app.module.ts';
 import { createApp } from '../apps/api/src/bootstrap.ts';
 import { passwords } from '../apps/api/src/modules/auth/adapters/out/passwords.ts';
@@ -122,26 +122,45 @@ test('HTTP authentication, permissions, catalog management and quotation lifecyc
     assert.equal(upload.statusCode, 201, upload.body);
     const image = upload.json().image;
     keys.push(image.split('/').pop());
-    const p = (
-      await call(
-        'POST',
-        '/admin/products',
-        {
-          name: key,
-          active: true,
-          image,
-          additionalImages: [],
-          description: 'Fixture',
-          price: 100,
-          cost: 50,
-          categoryId: category.id,
-          subcategoryIds: [sub.id],
-          inQuotation: false,
-        },
-        admin,
-        201,
-      )
-    ).json();
+    const productInput = {
+      name: key,
+      active: true,
+      image,
+      additionalImages: [],
+      description: 'Fixture',
+      price: 100,
+      cost: 50,
+      categoryId: category.id,
+      subcategoryIds: [sub.id],
+      inQuotation: false,
+    };
+    const p = (await call('POST', '/admin/products', productInput, admin, 201)).json();
+    const itemUrl = `/admin/products/${p.id}`;
+    const publicationUrl = `${itemUrl}/publication`;
+    const previewUrl = `/admin/media/${keys[0]}?size=thumb`;
+    await call('GET', itemUrl, undefined, customer, 403);
+    await call('GET', previewUrl, undefined, customer, 403);
+    await call('POST', publicationUrl, { active: false }, customer, 403);
+    await call('POST', publicationUrl, { active: 'false' }, admin, 400);
+    await call('POST', publicationUrl, { active: false, price: 1 }, admin, 400);
+    const before = (await call('GET', itemUrl, undefined, admin)).json();
+    assert.deepEqual(before.linkedIds, [sub.id]);
+    assert.equal(before.cost, 50);
+    await call('POST', publicationUrl, { active: false }, admin, 201);
+    await call('POST', publicationUrl, { active: false }, admin, 201);
+    assert.deepEqual((await call('GET', itemUrl, undefined, admin)).json(), {
+      ...before,
+      active: false,
+    });
+    await call('GET', image.slice('/api'.length), undefined, undefined, 404);
+    const thumbnail = await call('GET', previewUrl, undefined, admin);
+    assert.equal(thumbnail.headers['content-type'], 'image/webp');
+    assert.equal(thumbnail.headers['cache-control'], 'private, no-store');
+    await db.subcategory.update({ where: { id: sub.id }, data: { active: false } });
+    await call('POST', publicationUrl, { active: true }, admin, 409);
+    await db.subcategory.update({ where: { id: sub.id }, data: { active: true } });
+    await call('POST', publicationUrl, { active: true }, admin, 201);
+    assert.deepEqual((await call('GET', itemUrl, undefined, admin)).json(), before);
     const promotion = { name: key, kind: 'PERCENT', value: 2000, active: false };
     await call('POST', '/admin/discounts', promotion, customer, 403);
     await call('POST', '/admin/discounts', { ...promotion, value: 10000 }, admin, 400);
@@ -168,6 +187,31 @@ test('HTTP authentication, permissions, catalog management and quotation lifecyc
       403,
     );
     await call('POST', '/admin/discounts/remove', { id, revision: selected.revision }, admin, 201);
+    const promo = (
+      await call('POST', '/admin/discounts', { ...promotion, active: true }, admin, 201)
+    ).json();
+    const change = { id: promo.id, revision: 1, assign: true };
+    const saveProduct = (patch, status) =>
+      call('POST', '/admin/products', { ...productInput, id: p.id, ...patch }, admin, status);
+    await saveProduct({ discountChange: { ...change, assign: 'yes' } }, 400);
+    await saveProduct({ price: 1, discountChange: change }, 409);
+    await saveProduct({ discountChange: change }, 201);
+    const edited = (await call('GET', itemUrl, undefined, admin)).json();
+    assert.equal(edited.discountId, promo.id);
+    assert.equal(edited.offerPrice, 80);
+    assert.equal(edited.discounts.find((d) => d.id === promo.id).revision, 2);
+    await saveProduct({ discountChange: change }, 409);
+    await saveProduct({ price: 75, discountChange: { ...change, assign: false } }, 409);
+    assert.equal((await call('GET', itemUrl, undefined, admin)).json().amount, 100);
+    await call(
+      'POST',
+      '/admin/discounts/assign',
+      { id: promo.id, revision: 1, productIds: [] },
+      admin,
+      409,
+    );
+    await saveProduct({ discountChange: { ...change, assign: false, revision: 2 } }, 201);
+    assert.equal((await call('GET', itemUrl, undefined, admin)).json().discountId, null);
     const photo = await server.inject({ method: 'GET', url: image });
     assert.equal(photo.statusCode, 200);
     assert.equal(photo.headers['content-type'], 'image/jpeg');

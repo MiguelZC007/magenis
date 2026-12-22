@@ -1,6 +1,6 @@
-import { Controller, Inject, Req, Res, Param } from '@nestjs/common';
-import type { FastifyRequest, FastifyReply } from 'fastify';
 import { API_ENDPOINTS } from '@magenis/api-contract';
+import { Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { HttpEndpoint } from '../../../../../infrastructure/http/endpoint.js';
 import { BusinessError } from '../../../../shared/business-error.js';
 import { ProductImages } from '../../../application/ports/product-images.js';
@@ -14,6 +14,15 @@ export class MediaController {
     });
     if (!file) throw new BusinessError('INVALID_IMAGE', 400);
     return this.images.upload(await file.toBuffer());
+  }
+  @HttpEndpoint(API_ENDPOINTS.catalog.media.preview, 'ADMIN')
+  async preview(
+    @Param('key') key: string,
+    @Query('size') size: string | undefined,
+    @Res() reply: FastifyReply,
+  ) {
+    const bytes = await this.images.preview(key, size === 'thumb');
+    return reply.header('Cache-Control', 'private, no-store').type('image/webp').send(bytes);
   }
   @HttpEndpoint(API_ENDPOINTS.catalog.media.image, 'PUBLIC')
   async read(@Param('key') key: string, @Res() reply: FastifyReply) {
