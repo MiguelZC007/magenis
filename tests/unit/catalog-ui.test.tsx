@@ -29,14 +29,43 @@ describe('product gallery', () => {
     expect(screen.getByRole('img', { name: 'P, foto 1 de 3' })).toBeTruthy();
   });
   it('changes the large photo through accessible thumbnails', () => {
-    const { container, rerender } = render(<ProductGallery {...gallery} />);
+    const { container } = render(<ProductGallery {...gallery} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar foto' }));
     fireEvent.click(screen.getByRole('button', { name: 'P, foto 3 de 3' }));
     expect(container.querySelector('img')?.src).toContain('third.jpg');
+    expect(screen.getByRole('button', { name: 'Ampliar foto' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'P, foto 3 de 3' }).getAttribute('aria-pressed'),
     ).toBe('true');
-    rerender(<ProductGallery name="P" images={['/cover.jpg']} />);
-    expect(screen.queryByRole('button')).toBeNull();
+  });
+  it('amplía una foto única y permite recorrerla con las flechas y salir con Escape', () => {
+    render(<ProductGallery name="P" images={['/cover.jpg']} />);
+    const button = screen.getByRole('button', { name: 'Ampliar foto' });
+    const photo = screen.getByRole('img', { name: 'P' });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.keyDown(button, { key: 'ArrowLeft' });
+    fireEvent.click(button);
+    expect(photo.style.transformOrigin).toBe('50% 50%');
+    fireEvent.keyDown(button, { key: 'ArrowUp' });
+    fireEvent.keyDown(button, { key: 'ArrowRight' });
+    fireEvent.keyDown(button, { key: 'Tab' });
+    expect(photo.style.transformOrigin).toBe('60% 40%');
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(photo.style.transform).toBe('');
+  });
+  it('acerca la zona elegida y sigue al puntero hasta los bordes', () => {
+    render(<ProductGallery {...gallery} />);
+    const button = screen.getByRole('button', { name: 'Ampliar foto' });
+    const photo = screen.getByRole('img');
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 40, 200, 400));
+    fireEvent.pointerMove(button, { clientX: 70, clientY: 340 });
+    expect(photo.style.transform).toBe('');
+    fireEvent.click(photo, { detail: 1, clientX: 70, clientY: 340 });
+    expect(photo.style.transformOrigin).toBe('25% 75%');
+    fireEvent.pointerMove(button, { clientX: 250, clientY: 10 });
+    expect(photo.style.transformOrigin).toBe('100% 0%');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver foto completa' }));
+    expect(photo.style.transform).toBe('');
   });
 });
 describe('catalog card', () => {

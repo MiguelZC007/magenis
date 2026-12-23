@@ -44,6 +44,8 @@
     "previousPhoto": "Imagen anterior de {name}",
     "nextPhoto": "Imagen siguiente de {name}",
     "galleryPhoto": "{name}, foto {position} de {total}",
+    "zoomIn": "Ampliar foto",
+    "zoomOut": "Ver foto completa",
     "exploreCategories": "Explorar categorías",
     "previousCategories": "Categorías anteriores",
     "nextCategories": "Categorías siguientes",
